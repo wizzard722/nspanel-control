@@ -505,6 +505,23 @@ async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     await hass.async_block_till_done()
 
 
+async def test_hyphen_in_device_name(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    custom_device: dr.DeviceEntry,
+    hass_storage_profiles: Any,
+) -> None:
+    """ESPHome registers the actions of "nspanel-dev" as esphome.nspanel_dev_..."""
+    done = async_mock_service(hass, "esphome", "nspanel_dev_config_done")
+    await _setup(hass, config_entry)
+    hass.bus.async_fire(
+        cf.CUSTOM_EVENT,
+        {"device_id": custom_device.id, "device_name": "nspanel-dev", "api_version": "1", "type": "boot"},
+    )
+    await hass.async_block_till_done()
+    assert len(done) == 1
+
+
 async def test_config_flow_accepts_custom_firmware(hass: HomeAssistant, custom_device: dr.DeviceEntry) -> None:
     assert _check_device(custom_device) is None
 

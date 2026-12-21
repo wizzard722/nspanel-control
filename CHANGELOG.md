@@ -9,6 +9,10 @@
 - Custom firmware panels get the display file of the first firmware release, v0.9.0, instead of `main`.
 - README: a section on panels with the custom firmware.
 
+**Fixed**
+- Panels with a `-` in their ESPHome name (such as `nspanel-dev`) got no configuration: ESPHome names their actions
+  with `_` (`esphome.nspanel_dev_...`).
+
 ## v0.29.1 – 2026-12-08
 
 **New**

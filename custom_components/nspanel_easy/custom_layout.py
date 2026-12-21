@@ -1,9 +1,9 @@
 """The HMI editor for the custom firmware: its layout and the changes made in the editor (firmware ADR 0038).
 
 The firmware publishes ``layout/layout.json`` (every page and component). The editor may change only the position,
-size and font of a component; those changes are kept here and exported as the firmware's ``layout/overrides.json``,
-from which CI builds the display file. The same checks as the firmware's generator run here, so a saved layout
-always builds.
+size, font, theme roles and icon of a component (firmware ADR 0038 and its amendment); those changes are kept here
+and exported as the firmware's ``layout/overrides.json``, from which CI builds the display file. The same checks as
+the firmware's generator run here, so a saved layout always builds.
 """
 
 from __future__ import annotations
@@ -19,13 +19,16 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
 
 from .custom_release import CUSTOM_REF
+from .hardware import icon_char
 
 _LOGGER = logging.getLogger(__name__)
 
 LAYOUT_URL = "https://raw.githubusercontent.com/wizzard722/nspanel-custom-firmware/{ref}/layout/layout.json"
 STORE_KEY = "nspanel_easy.custom_layout"
 LAYOUT_CACHE: HassKey[dict[str, Any]] = HassKey("nspanel_easy_custom_layout")
-EDITABLE = ("x", "y", "w", "h", "font")
+EDITABLE = ("x", "y", "w", "h", "font", "bg", "fg", "icon")
+BG_ROLES = ("bg", "tile", "nav", "accent")
+FG_ROLES = ("text", "muted")
 MIN_SIZE = 4
 
 
@@ -90,6 +93,19 @@ def check(layout: Mapping[str, Any], overrides: Mapping[str, Mapping[str, Any]])
             problems.append(f"{key}: only {', '.join(EDITABLE)} can change, not {', '.join(bad)}")
         if "font" in change and change["font"] not in fonts:
             problems.append(f"{key}: unknown font {change['font']}")
+        comp = components[key][1]
+        for field, roles in (("bg", BG_ROLES), ("fg", FG_ROLES)):
+            if field not in change:
+                continue
+            if comp.get(field) is None:
+                problems.append(f"{key}: its {field} colour is fixed, it has no theme role")
+            elif change[field] not in roles:
+                problems.append(f"{key}: unknown {field} role {change[field]}")
+        if "icon" in change:
+            if not str(comp.get("font") or "").startswith("Icons"):
+                problems.append(f"{key}: not an icon")
+            elif not icon_char(change["icon"]):
+                problems.append(f"{key}: unknown icon {change['icon']}")
         box = boxes[key]
         try:
             x, y, w, h = (int(box[k]) for k in ("x", "y", "w", "h"))
@@ -127,5 +143,11 @@ def clean(layout: Mapping[str, Any], overrides: Mapping[str, Mapping[str, Any]])
 
 
 def overrides_file(components: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
-    """The firmware's layout/overrides.json."""
-    return {"version": 1, "components": {k: dict(components[k]) for k in sorted(components)}}
+    """The firmware's layout/overrides.json; an icon goes there as its glyph (txt)."""
+    result: dict[str, dict[str, Any]] = {}
+    for key in sorted(components):
+        change = dict(components[key])
+        if "icon" in change:
+            change["txt"] = icon_char(change.pop("icon"))
+        result[key] = change
+    return {"version": 1, "components": result}

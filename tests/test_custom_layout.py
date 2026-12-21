@@ -52,13 +52,41 @@ def test_check() -> None:
     )
     assert problems == [
         "home.nope: no such component",
-        "home.t_label: only x, y, w, h, font can change, not txt",
+        "home.t_label: only x, y, w, h, font, bg, fg, icon can change, not txt",
         "home.t_label: unknown font Comic",
         "home.t_label: must stay between y 0 and 320",
         "home.t_label: smaller than 4 x 4",
     ]
     assert cl.check(LAYOUT, {"home.t_label": {"x": 400}}) == ["home.t_label: must stay between x 0 and 450"]
     assert cl.check(LAYOUT, {"home.t_label": {"x": "a"}}) == ["home.t_label: position and size must be whole numbers"]
+
+
+def test_roles_and_icons() -> None:
+    layout = {
+        **LAYOUT,
+        "pages": [
+            {
+                "name": "home",
+                "components": [
+                    {**_comp("t_label", 10, 100, 100, 20), "bg": "bg", "fg": "muted"},
+                    {**_comp("b_home", 10, 10, 40, 40, font="Icons32"), "bg": "nav", "fg": "text"},
+                    _comp("qr", 200, 10, 100, 100),  # fixed colours: no roles
+                ],
+            }
+        ],
+    }
+    assert cl.check(layout, {"home.t_label": {"bg": "tile", "fg": "text"}, "home.b_home": {"icon": "mdi:home"}}) == []
+    assert cl.check(layout, {"home.t_label": {"bg": "pink", "icon": "mdi:home"}, "home.qr": {"fg": "text"}}) == [
+        "home.t_label: unknown bg role pink",
+        "home.t_label: not an icon",
+        "home.qr: its fg colour is fixed, it has no theme role",
+    ]
+    assert cl.check(layout, {"home.b_home": {"icon": "mdi:no-such-icon"}}) == [
+        "home.b_home: unknown icon mdi:no-such-icon"
+    ]
+    assert cl.overrides_file({"home.b_home": {"icon": "mdi:home"}})["components"]["home.b_home"] == {
+        "txt": "\ue2db"  # mdi:home, as the firmware's ICON_HOME
+    }
 
 
 def test_clean_and_file() -> None:

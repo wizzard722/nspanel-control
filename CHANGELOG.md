@@ -8,6 +8,7 @@
   another room takes that room's profile (ADR 0031).
 - Custom firmware panels get the display file of the first firmware release, v0.9.0, instead of `main`.
 - README: a section on panels with the custom firmware.
+- Custom firmware: a button marked *confirm* asks "Are you sure?" on the panel first; *Yes* runs it.
 
 **Fixed**
 - Panels with a `-` in their ESPHome name (such as `nspanel-dev`) got no configuration: ESPHome names their actions

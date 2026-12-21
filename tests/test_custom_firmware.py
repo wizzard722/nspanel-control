@@ -676,6 +676,47 @@ async def test_taps_and_buttons(
     assert any(item["kind"] == "notification" and "door ok" in item["detail"] for item in coordinator.log)
 
 
+async def test_confirm_asks_first(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    custom_device: dr.DeviceEntry,
+    custom_calls: dict[str, list[ServiceCall]],
+    hass_storage_profiles: Any,
+) -> None:
+    hass_storage_profiles["nspanel_easy.profiles"]["data"]["profiles"]["p1"]["settings"]["button_pages"][0]["buttons"][
+        0
+    ]["confirm"] = True
+    toggles = async_mock_service(hass, "light", "toggle")
+    notify = async_mock_service(hass, "esphome", f"{PREFIX}_notify")
+    hass.states.async_set("light.plafond", "on", {"friendly_name": "Plafond"})
+    await _setup(hass, config_entry)
+    _event(hass, custom_device.id, type="tap", page="1", slot="1", action="short")
+    await hass.async_block_till_done()
+    assert toggles == []
+    message = notify[-1].data
+    assert message["title"] == "Plafond"
+    assert message["action"] == "Yes"
+    # No: nothing; Yes: the button runs
+    _event(hass, custom_device.id, type="notify_closed", reason="timeout", notify_id=message["notify_id"])
+    await hass.async_block_till_done()
+    assert toggles == []
+    _event(hass, custom_device.id, type="notify_closed", reason="action", notify_id=message["notify_id"])
+    await hass.async_block_till_done()
+    assert len(toggles) == 1
+
+
+def test_confirmed_click() -> None:
+    message = cf.confirm_message("Poort", "buttonpage01", "button03", "nl")
+    assert message["message"] == "Weet je het zeker?"
+    assert cf.confirmed_click(message["notify_id"]) == {
+        "command": "short_click",
+        "page": "buttonpage01",
+        "component": "button03",
+    }
+    assert cf.confirmed_click("door") is None
+    assert cf.confirmed_click("confirm:") is None
+
+
 async def test_unsupported_api_raises_issue(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,

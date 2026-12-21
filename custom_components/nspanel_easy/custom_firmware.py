@@ -781,6 +781,35 @@ def config_calls(
     ]
 
 
+CONFIRM_PREFIX = "confirm:"  # id of a confirm message; page and component follow
+CONFIRM_LABELS = {"en": ("Are you sure?", "Yes"), "nl": ("Weet je het zeker?", "Ja")}
+
+
+def confirm_message(label: str, page: str, component: str, language: str) -> dict[str, Any]:
+    """The message that asks before a button marked confirm runs (as NSPanel Easy's confirm popup)."""
+    question, yes = CONFIRM_LABELS.get(language, CONFIRM_LABELS["en"])
+    return {
+        "title": label,
+        "message": question,
+        "timeout_s": 15,
+        "level": "info",
+        "notify_id": f"{CONFIRM_PREFIX}{page}:{component}",
+        "beep": False,
+        "priority": 90,  # in front of other messages: the person is waiting for it
+        "action": yes,
+    }
+
+
+def confirmed_click(notify_id: str) -> dict[str, Any] | None:
+    """The click a confirm message stands for, once its Yes button is pressed."""
+    if not notify_id.startswith(CONFIRM_PREFIX):
+        return None
+    page, _, component = notify_id[len(CONFIRM_PREFIX) :].partition(":")
+    if not page or not component:
+        return None
+    return {"command": "short_click", "page": page, "component": component}
+
+
 def click_data(data: Mapping[str, Any]) -> dict[str, Any] | None:
     """A custom firmware tap or hardware button as the NSPanel Easy button_click the coordinator handles."""
     action = str(data.get("action") or "")

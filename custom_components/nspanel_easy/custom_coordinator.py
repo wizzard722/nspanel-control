@@ -395,8 +395,12 @@ class CustomPanelCoordinator(NSPanelCoordinator):
     async def _message_closed(self, data: Mapping[str, Any]) -> None:
         """The Stop button of a ringing alarm clock message stops the clock (RoomControl)."""
         notify_id = str(data.get("notify_id") or "")
-        if data.get("reason") == "action" and notify_id.startswith(rc.MESSAGE_PREFIX):
+        if data.get("reason") != "action":
+            return
+        if notify_id.startswith(rc.MESSAGE_PREFIX):
             await self._stop_clock(notify_id[len(rc.MESSAGE_PREFIX) :])
+        elif (click := cf.confirmed_click(notify_id)) is not None:
+            await super()._handle_button_click(click)
 
     async def _stop_clock(self, clock: str) -> bool:
         if (button := rc.stop_button(self.hass, clock)) is None:
@@ -406,13 +410,19 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         return True
 
     async def _handle_button_click(self, data: Mapping[str, Any], *, remote: bool = False) -> dict[str, Any] | None:
-        """A long press on the slot of a ringing RoomControl alarm clock stops it; the rest as usual."""
+        """A long press on the slot of a ringing RoomControl alarm clock stops it; a tap on a button marked confirm
+        asks first (the message's Yes runs it); the rest as usual."""
+        page, component = str(data.get("page", "")), str(data.get("component", ""))
+        button = s.find_button(self.settings, page, component) or s.find_home_button(self.settings, page, component)
         if data.get("command") == "long_click":
-            page, component = str(data.get("page", "")), str(data.get("component", ""))
-            button = s.find_button(self.settings, page, component) or s.find_home_button(self.settings, page, component)
             entity = str((button or {}).get("entity") or "")
             if entity and rc.is_ringing(self.hass, entity) and await self._stop_clock(entity):
                 return {"kind": "actions"}
+        if data.get("command") == "short_click" and not remote and button and button.get("confirm"):
+            entity = str(button.get("entity") or "")
+            label = str(button.get("name") or (self._friendly_name(entity) if entity else ""))
+            await self.async_notify(cf.confirm_message(label, page, component, self._language()))
+            return {"kind": "confirm"}
         return await super()._handle_button_click(data, remote=remote)
 
     def _room(self) -> str:

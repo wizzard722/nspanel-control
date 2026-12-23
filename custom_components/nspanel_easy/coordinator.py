@@ -389,7 +389,9 @@ class NSPanelCoordinator:
         if not prefix:
             return
         try:
-            await self.hass.services.async_call("esphome", f"{prefix}_{action}", data, blocking=True)
+            # ESPHome names a device's actions with "-" in its name as "_" (nspanel-dev -> esphome.nspanel_dev_...)
+            service = f"{prefix.replace('-', '_')}_{action}"
+            await self.hass.services.async_call("esphome", service, data, blocking=True)
         except HomeAssistantError as err:
             _LOGGER.warning("NSPanel %s: action %s failed: %s", prefix, action, err)
             self._record("action_failed", f"{action}: {err}", error=True)

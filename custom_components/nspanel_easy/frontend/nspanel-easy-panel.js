@@ -100,6 +100,9 @@ const TEXTS = {
     hmi_pick: "Tap a component to select it. Drag it to move it, drag its corner to resize it.",
     hmi_touch: "touch area",
     hmi_font: "Font",
+    hmi_bg: "Background",
+    hmi_fg: "Text colour",
+    hmi_icon: "Icon",
     hmi_reset: "Back to the firmware's",
     hmi_changed: "{n} component(s) changed",
     hmi_bezel: "Behind the bezel of the EU panel",
@@ -249,6 +252,9 @@ const TEXTS = {
     hmi_pick: "Tik op een onderdeel om het te kiezen. Sleep het om het te verplaatsen, sleep de hoek om het groter of kleiner te maken.",
     hmi_touch: "aanraakvlak",
     hmi_font: "Lettertype",
+    hmi_bg: "Achtergrond",
+    hmi_fg: "Tekstkleur",
+    hmi_icon: "Icoon",
     hmi_reset: "Terug naar de firmware",
     hmi_changed: "{n} onderdeel/onderdelen gewijzigd",
     hmi_bezel: "Achter de rand van het EU-paneel",
@@ -1343,6 +1349,11 @@ class NSPanelEasyPanel extends HTMLElement {
             <b>${esc(sel)}</b> <span class="note">${esc(comp.type)}${comp.touch ? ` \u00b7 ${esc(this._t("hmi_touch"))}` : ""}</span>
             <div class="hmi-fields">${["x", "y", "w", "h"].map(num).join("")}
               ${b.font ? `<label>${esc(this._t("hmi_font"))}<select class="hmi-font">${layout.fonts.map((f) => `<option ${f === b.font ? "selected" : ""}>${esc(f)}</option>`).join("")}</select></label>` : ""}
+              ${[["bg", ["bg", "tile", "nav", "accent"]], ["fg", ["text", "muted"]]]
+                .filter(([k]) => comp[k])
+                .map(([k, roles]) => `<label>${esc(this._t(`hmi_${k}`))}<select class="hmi-role" data-hmi-key="${k}">${roles.map((r) => `<option ${r === b[k] ? "selected" : ""}>${r}</option>`).join("")}</select></label>`)
+                .join("")}
+              ${String(b.font || "").startsWith("Icons") ? `<label>${esc(this._t("hmi_icon"))}<input class="hmi-icon" placeholder="mdi:home" value="${esc(b.icon || "")}" /></label>` : ""}
               <button class="primary ghost" data-act="hmi-reset" ${hmi.overrides[sel] ? "" : "disabled"}>${esc(this._t("hmi_reset"))}</button>
             </div>
           </div>`;
@@ -1443,18 +1454,20 @@ class NSPanelEasyPanel extends HTMLElement {
     try {
       const r = await this._hass.connection.sendMessagePromise({ type: "nspanel_easy/custom/layout/save", overrides: this._hmi.overrides });
       this._hmi.overrides = r.overrides;
+      this._hmi.file = r.file;
       this._toast(this._t("hmi_saved"));
     } catch (err) {
+      this._hmi.file = null;
       this._toast(this._t("save_failed", { error: err?.message || err?.code || err }));
     }
     this._busy = false;
     this._renderBody();
   }
 
-  _hmiDownload() {
-    const components = {};
-    for (const key of Object.keys(this._hmi.overrides).sort()) components[key] = this._hmi.overrides[key];
-    this._saveFile("overrides.json", `${JSON.stringify({ version: 1, components }, null, 1)}\n`, "application/json");
+  // Saved first: Home Assistant writes the file (an icon's name becomes its glyph).
+  async _hmiDownload() {
+    await this._hmiSave();
+    if (this._hmi?.file) this._saveFile("overrides.json", `${JSON.stringify(this._hmi.file, null, 1)}\n`, "application/json");
   }
 
   // Dragging a box moves it; dragging its corner resizes it. Steps of 2 pixels keep alignment easy.
@@ -1736,6 +1749,18 @@ class NSPanelEasyPanel extends HTMLElement {
     if (ev.target.id === "hmi-page") {
       this._hmi.page = ev.target.value;
       this._hmi.sel = null;
+      this._renderBody();
+      return;
+    }
+    if (ev.target.classList?.contains("hmi-role") || ev.target.classList?.contains("hmi-icon")) {
+      const field = ev.target.dataset.hmiKey || "icon";
+      const value = ev.target.value.trim();
+      if (field === "icon" && !value) {
+        const change = { ...(this._hmi.overrides[this._hmi.sel] || {}) };
+        delete change.icon;
+        if (Object.keys(change).length) this._hmi.overrides[this._hmi.sel] = change;
+        else delete this._hmi.overrides[this._hmi.sel];
+      } else this._hmiSet(this._hmi.sel, field, value);
       this._renderBody();
       return;
     }

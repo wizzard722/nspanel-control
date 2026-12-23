@@ -8,6 +8,14 @@
   another room takes that room's profile (ADR 0031).
 - Custom firmware panels get the display file of the first firmware release, v0.9.0, instead of `main`.
 - README: a section on panels with the custom firmware.
+- Custom firmware: a button marked *confirm* asks "Are you sure?" on the panel first; *Yes* runs it.
+- HMI editor: also the theme roles (background, text colour) and the icon of a component (firmware ADR 0038
+  amendment); *Download overrides.json* saves first, and an icon goes in as its glyph. Shown once the pinned
+  firmware release has a `layout.json` with roles.
+
+**Fixed**
+- Panels with a `-` in their ESPHome name (such as `nspanel-dev`) got no configuration: ESPHome names their actions
+  with `_` (`esphome.nspanel_dev_...`).
 
 ## v0.29.1 – 2026-12-08
 

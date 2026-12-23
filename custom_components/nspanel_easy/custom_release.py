@@ -21,8 +21,8 @@ from homeassistant.helpers.network import NoURLAvailableError, get_url
 
 _LOGGER = logging.getLogger(__name__)
 
-# The firmware release the integration pins: a tag such as "v0.9.0", or "main" before the first release.
-CUSTOM_REF = "v0.9.0"
+# The firmware release the integration pins: a tag such as "v0.10.0", or "main" before the first release.
+CUSTOM_REF = "v0.10.0"
 SOURCE_URL = "https://raw.githubusercontent.com/wizzard722/nspanel-custom-firmware/{ref}/hmi/nspanel_custom.tft"
 VIEW_URL = "/api/nspanel_easy/custom/{ref}/nspanel_custom.tft"
 REF_RE = re.compile(r"^(main|v\d+\.\d+\.\d+)$")

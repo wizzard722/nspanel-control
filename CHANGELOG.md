@@ -6,6 +6,9 @@
 - The live preview and *Now on the panel* draw the custom firmware's own screen (home and button pages), from the
   firmware's layout file and in the panel's theme. A profile shared by both firmwares gets a choice in its preview
   (ADR 0032).
+- Custom firmware panels get the display file of firmware release v0.10.0, about 3 MB smaller; the HMI editor and the
+  preview use its layout, so the editor now shows the theme roles and icons. Update a panel's firmware to v0.10.0
+  before its display file: v0.9.0 can fail to receive the file at its default upload speed.
 
 **Fixed**
 - *Now on the panel* showed no picture for a panel with the custom firmware once it had reported a page change.

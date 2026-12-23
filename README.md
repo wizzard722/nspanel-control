@@ -8,7 +8,7 @@ It replaces the NSPanel Easy blueprint: no more automation per panel, but setup 
 shared **profiles** for many panels and rooms, and an **NSPanels** page in the sidebar.
 
 > Status: NSPanel Easy panels: the home page, chips, button and entity pages, details, climate, weather,
-> QR code, hardware buttons, screensaver, date/time and icons work. Custom firmware panels (v0.9.0): all pages and
+> QR code, hardware buttons, screensaver, date/time and icons work. Custom firmware panels (v0.10.0): all pages and
 > features are built; they still need testing on a real panel. See [Known limitations](#known-limitations).
 
 ## What it does
@@ -39,7 +39,7 @@ shared **profiles** for many panels and rooms, and an **NSPanels** page in the s
 | --- | --- |
 | Sonoff NSPanel (EU/US, landscape) with NSPanel Easy firmware ≥ 2026.11.18 | Yes |
 | NSPanel with older NSPanel Easy firmware | No: update the firmware first |
-| Sonoff NSPanel EU with the [NSPanel custom firmware](https://github.com/wizzard722/nspanel-custom-firmware) v0.9.0 (API 1) | Yes, see [Panels with the custom firmware](#panels-with-the-custom-firmware) (ADR 0023) |
+| Sonoff NSPanel EU with the [NSPanel custom firmware](https://github.com/wizzard722/nspanel-custom-firmware) v0.10.0 (API 1) | Yes, see [Panels with the custom firmware](#panels-with-the-custom-firmware) (ADR 0023) |
 | NSPanel Pro, or an NSPanel with other firmware | No |
 
 The integration follows NSPanel Easy **v2026.12.0**, API version **4.0** (see `upstream.json`).
@@ -340,8 +340,9 @@ What the integration does for it:
 - **Messages**: `nspanel_easy.notify` (below) with priority, sound, an action button and the
   `nspanel_easy_message_closed` event.
 - **RoomControl alarm clocks** of the panel's room: a ringing clock shows a message; Stop or a long press stops it.
-- **Display file**: Home Assistant serves the display file of the pinned firmware release (now v0.9.0) itself;
+- **Display file**: Home Assistant serves the display file of the pinned firmware release (now v0.10.0) itself;
   **Upload display** on the NSPanels page updates one panel or the selected ones over the local network (ADR 0028).
+  Update the firmware to v0.10.0 first: v0.9.0 can fail to receive the display file at its default upload speed.
   Firmware updates go through the ESPHome Device Builder, as for NSPanel Easy.
 - **HMI editor** (General tab): move and resize the components of each screen and change their font on a
   480 x 320 canvas, with the strip behind the EU bezel marked. Problems (outside the screen, overlapping touch

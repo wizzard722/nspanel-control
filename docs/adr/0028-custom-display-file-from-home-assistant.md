@@ -24,6 +24,6 @@ one panel or many at once.
 ## Consequences
 
 - Display updates work without internet once the file is cached, and are faster.
-- Since the first firmware release the integration pins `v0.9.0`; a new firmware release means a new `CUSTOM_REF`
-  here, so the display file always fits the integration's driver.
+- Since the first firmware release the integration pins a tag (now `v0.10.0`); a new firmware release means a new
+  `CUSTOM_REF` here, so the display file always fits the integration's driver.
 - Home Assistant needs an internal URL the panels can reach; without one the command answers `no_url`.

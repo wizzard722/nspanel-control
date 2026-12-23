@@ -3,6 +3,15 @@
 ## Unreleased
 
 **New**
+- Custom firmware panels get the display file of firmware release v0.11.0, about 2 MB smaller; the HMI editor follows
+  its layout and no longer offers the 48 px icon font.
+- *Upload display* refuses a panel whose firmware is not the version of the display file, also when several panels are
+  selected, and says why: firmware before v0.11.0 cannot talk to the new display file, so its screen would stay dark.
+  Each panel shows its own result.
+
+## v0.31.0 – Preview of the custom firmware
+
+**New**
 - The live preview and *Now on the panel* draw the custom firmware's own screen (home and button pages), from the
   firmware's layout file and in the panel's theme. A profile shared by both firmwares gets a choice in its preview
   (ADR 0032).

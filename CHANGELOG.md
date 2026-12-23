@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.31.0 – Preview of the custom firmware
 
 **New**
 - The live preview and *Now on the panel* draw the custom firmware's own screen (home and button pages), from the

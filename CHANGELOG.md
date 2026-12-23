@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+**New**
+- The live preview and *Now on the panel* draw the custom firmware's own screen (home and button pages), from the
+  firmware's layout file and in the panel's theme. A profile shared by both firmwares gets a choice in its preview
+  (ADR 0032).
+
+**Fixed**
+- *Now on the panel* showed no picture for a panel with the custom firmware once it had reported a page change.
+
 ## v0.30.0 – Rooms and panels with a hyphen
 
 **New**

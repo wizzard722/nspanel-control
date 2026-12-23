@@ -65,5 +65,4 @@ integration speaks only the NSPanel Easy contract.
 - Layout (ADR 0029): the HMI editor on the General tab changes the position, size and font of the custom firmware's
   components and exports the firmware's `layout/overrides.json`.
 - Later features of the custom firmware (alarm, timers, ...) need driver work here, with tests.
-- Pages of the sidebar that draw the NSPanel Easy screen show the Easy layout for a custom panel until the custom
-  firmware has its own preview.
+- The sidebar page draws the custom firmware's own screen ([ADR 0032](0032-preview-of-the-custom-firmware.md)).

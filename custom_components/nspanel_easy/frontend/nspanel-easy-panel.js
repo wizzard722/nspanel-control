@@ -34,8 +34,10 @@ const WEATHER_PAGES = ["weather01", "weather02", "weather03", "weather04", "weat
 // The preview's page buttons: the swipe pages, then the pages opened from the home page.
 const PV_TABS = [...PV_PAGES, "weather01", "climate", "utilities", "qrcode", "screensaver"];
 /** The page a swipe goes to: weather pages swipe among themselves, the others like the panel's main pages. */
-const swipeTarget = (current, step) => {
-  const ring = WEATHER_PAGES.includes(current) ? WEATHER_PAGES : PV_PAGES;
+const swipeTarget = (current, step, pages) => {
+  // "pages": the pages drawn for a panel with the custom firmware; from another page a swipe goes home.
+  if (pages && !pages.includes(current)) return pages[0];
+  const ring = pages || (WEATHER_PAGES.includes(current) ? WEATHER_PAGES : PV_PAGES);
   const index = Math.max(ring.indexOf(current), 0);
   return ring.includes(current) ? ring[(index + step + ring.length) % ring.length] : current;
 };
@@ -78,6 +80,7 @@ const TEXTS = {
     live_page: "Page on the panel: {page}. Drawn from its settings and the current states; refreshed every 2 seconds.",
     live_unknown: "The panel has not reported a page change since Home Assistant started; showing the home page.",
     live_unsupported: "The panel shows the page \"{page}\", which this view can't draw yet.",
+    live_layout: "The screen layout of the custom firmware could not be downloaded from GitHub; trying again every minute.",
     live_sleeping: "The panel is asleep (screensaver).",
     live_offline: "The panel is offline.",
     live_error: "Could not read the panel: {error}",
@@ -171,6 +174,14 @@ const TEXTS = {
     live_p_switch: "Switch details",
     live_p_media_player: "Media player",
     live_p_alarm: "Alarm",
+    live_p_boot: "Start-up screen",
+    live_p_notification: "Message",
+    live_p_details: "Details",
+    live_p_graph: "Graph",
+    live_p_timer: "Kitchen timer",
+    live_p_countdown: "Countdown",
+    live_p_thermostat: "Thermostat",
+    live_p_diagnostics: "Diagnostics",
     settings: "Settings",
     online_state: "Online",
     offline_state: "Offline",
@@ -230,6 +241,7 @@ const TEXTS = {
     live_page: "Pagina op het paneel: {page}. Getekend uit de instellingen en de huidige standen; elke 2 seconden ververst.",
     live_unknown: "Het paneel heeft sinds de start van Home Assistant nog geen paginawissel gemeld; de startpagina wordt getoond.",
     live_unsupported: "Het paneel toont de pagina \"{page}\"; die kan deze weergave nog niet tekenen.",
+    live_layout: "De schermindeling van de eigen firmware kon niet van GitHub gehaald worden; elke minuut opnieuw geprobeerd.",
     live_sleeping: "Het paneel slaapt (screensaver).",
     live_offline: "Het paneel is offline.",
     live_error: "Paneel uitlezen mislukt: {error}",
@@ -323,6 +335,14 @@ const TEXTS = {
     live_p_switch: "Schakelaardetails",
     live_p_media_player: "Mediaspeler",
     live_p_alarm: "Alarm",
+    live_p_boot: "Opstartscherm",
+    live_p_notification: "Melding",
+    live_p_details: "Details",
+    live_p_graph: "Grafiek",
+    live_p_timer: "Kookwekker",
+    live_p_countdown: "Aftellen",
+    live_p_thermostat: "Thermostaat",
+    live_p_diagnostics: "Diagnose",
     settings: "Instellingen",
     online_state: "Online",
     offline_state: "Offline",
@@ -372,7 +392,9 @@ const screenSvg = (r, live = false) => {
     // A crop shows the part of a full-screen picture at the component's place (Nextion "picc").
     const box = it.crop
       ? `<svg x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" viewBox="${it.x} ${it.y} ${it.w} ${it.h}"><image href="${esc(it.crop)}" width="${r.width}" height="${r.height}" /></svg>`
-      : "";
+      : it.box
+        ? `<rect x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" fill="${esc(it.box)}" />`
+        : "";
     let content = "";
     if (it.qr) {
       // Only a sign of the code: its text stays on the server
@@ -743,7 +765,7 @@ class NSPanelEasyPanel extends HTMLElement {
     const live = this._live;
     if (!live?.data?.online) return;
     const current = live.page || live.data.render?.page || live.data.page || "home";
-    live.page = swipeTarget(current, step);
+    live.page = swipeTarget(current, step, live.data.pages);
     live.note = "";
     this._loadLive();
   }
@@ -784,7 +806,7 @@ class NSPanelEasyPanel extends HTMLElement {
     if (page.startsWith("buttonpage")) return this._t("live_p_buttons", { n });
     if (page.startsWith("entitypage")) return this._t("live_p_entities", { n });
     if (page.startsWith("weather")) return this._t("live_p_weather", { n });
-    if (["utilities", "qrcode", "screensaver", "climate", "light", "cover", "fan", "switch", "media_player", "alarm"].includes(page)) {
+    if (["utilities", "qrcode", "screensaver", "climate", "light", "cover", "fan", "switch", "media_player", "alarm", "boot", "notification", "details", "graph", "timer", "countdown", "thermostat", "diagnostics"].includes(page)) {
       return this._t(`live_p_${page}`);
     }
     return page;
@@ -809,7 +831,9 @@ class NSPanelEasyPanel extends HTMLElement {
       note = this._t("live_offline");
     } else if (d && !d.render) {
       screen = `<div class="pv-screen live-off"><ha-icon icon="mdi:monitor-off"></ha-icon></div>`;
-      note = this._t(d.page === "screensaver" ? "live_sleeping" : "live_unsupported", { page: d.page || "" });
+      note = d.error === "layout"
+        ? this._t("live_layout")
+        : this._t(d.page === "screensaver" ? "live_sleeping" : "live_unsupported", { page: this._pageName(d.page || "") });
     } else if (d) {
       screen = screenSvg(d.render, true);
       note = live.page
@@ -2111,6 +2135,10 @@ Object.assign(TEXTS.en, {
   pv_change: "With your change",
   pv_hint: "Tap a button, chip or value to open its setting. Swipe to go to another page.",
   pv_note: "Layout of NSPanel Easy {release}; fonts and button pictures are close, not exact.",
+  pv_note_custom: "Layout of the custom firmware {release}; fonts are close, not exact. Only the home and button pages are drawn so far.",
+  pv_no_layout: "The screen layout of the custom firmware could not be downloaded from GitHub.",
+  pv_fw_easy: "NSPanel Easy",
+  pv_fw_custom: "Custom firmware",
   back: "Back",
   unsaved: "Not saved",
   save: "Save",
@@ -2415,6 +2443,10 @@ Object.assign(TEXTS.nl, {
   pv_change: "Met je wijziging",
   pv_hint: "Tik op een knop, chip of waarde om de instelling te openen. Swipe om naar een andere pagina te gaan.",
   pv_note: "Indeling van NSPanel Easy {release}; lettertypen en knopafbeeldingen lijken, maar zijn niet exact.",
+  pv_note_custom: "Indeling van de eigen firmware {release}; lettertypen lijken, maar zijn niet exact. Alleen de startpagina en de knoppenpagina's worden al getekend.",
+  pv_no_layout: "De schermindeling van de eigen firmware kon niet van GitHub gehaald worden.",
+  pv_fw_easy: "NSPanel Easy",
+  pv_fw_custom: "Eigen firmware",
   back: "Terug",
   unsaved: "Niet opgeslagen",
   save: "Opslaan",
@@ -3514,7 +3546,7 @@ class NSPanelEasyEditor extends HTMLElement {
 
   /** Next (+1) or previous (-1) page, wrapping around like the panel. */
   _swipePage(step) {
-    this._setPvPage(swipeTarget(this._pvPage, step));
+    this._setPvPage(swipeTarget(this._pvPage, step, this._pv.now?.pages));
   }
 
   _setPvPage(page) {
@@ -3620,14 +3652,6 @@ class NSPanelEasyEditor extends HTMLElement {
   // ----- live preview ----------------------------------------------------
 
   _renderPreview() {
-    const pages = PV_TABS;
-    const shown = WEATHER_PAGES.includes(this._pvPage) ? "weather01" : this._pvPage;
-    const label = (pg) =>
-      pg === "home"
-        ? this._t("pv_page_home")
-        : PV_PAGES.includes(pg)
-          ? this._t(pg.startsWith("entity") ? "pv_page_entities" : "pv_page_buttons", { n: Number(pg.slice(-2)) })
-          : this._t(`pv_page_${pg.replace(/0\d$/, "")}`);
     return `
       <div class="pv">
         <div class="pv-head">
@@ -3637,13 +3661,40 @@ class NSPanelEasyEditor extends HTMLElement {
             <label class="pv-compare"><input type="checkbox" data-pv-compare ${this._pvCompare ? "checked" : ""} />${esc(this._t("pv_compare"))}</label>
           </span>
         </div>
+        <div class="pv-pages pv-firmware">${this._pvFirmwares()}</div>
         <div class="pv-screens">${this._previewScreens()}</div>
-        <div class="pv-pages">${pages
-          .map((pg) => `<button class="${shown === pg ? "on" : ""}" data-pv-page="${pg}">${esc(label(pg))}</button>`)
-          .join("")}</div>
+        <div class="pv-pages pv-tabs">${this._pvTabs()}</div>
         <p class="note">${esc(this._t("pv_hint"))}</p>
-        <p class="note pv-release">${esc(this._t("pv_note", { release: this._pv.now?.release || "" }))}</p>
+        <p class="note pv-release">${esc(this._pvNote())}</p>
       </div>`;
+  }
+
+  /** The choice of firmware, for a profile that serves panels with both. */
+  _pvFirmwares() {
+    const { firmware, firmwares = [] } = this._pv.now || {};
+    if (firmwares.length < 2) return "";
+    return firmwares
+      .map((fw) => `<button class="${fw === firmware ? "on" : ""}" data-pv-fw="${esc(fw)}">${esc(this._t(`pv_fw_${fw}`))}</button>`)
+      .join("");
+  }
+
+  _pvNote() {
+    const now = this._pv.now;
+    return this._t(now?.firmware === "custom" ? "pv_note_custom" : "pv_note", { release: now?.release || "" });
+  }
+
+  _pvTabs() {
+    const pages = this._pv.now?.pages || PV_TABS;
+    const shown = WEATHER_PAGES.includes(this._pvPage) ? "weather01" : this._pvPage;
+    const label = (pg) =>
+      pg === "home"
+        ? this._t("pv_page_home")
+        : PV_PAGES.includes(pg)
+          ? this._t(pg.startsWith("entity") ? "pv_page_entities" : "pv_page_buttons", { n: Number(pg.slice(-2)) })
+          : this._t(`pv_page_${pg.replace(/0\d$/, "")}`);
+    return pages
+      .map((pg) => `<button class="${shown === pg ? "on" : ""}" data-pv-page="${pg}">${esc(label(pg))}</button>`)
+      .join("");
   }
 
   _previewScreens() {
@@ -3672,17 +3723,25 @@ class NSPanelEasyEditor extends HTMLElement {
     if (!this._data || !this._hass) return;
     const source = this._mode === "profile" ? { profile_id: this._id } : { entry_id: this._id };
     const base = { type: "nspanel_easy/preview/render", page: this._pvPage, ...source };
+    if (this._pvFirmware) base.firmware = this._pvFirmware;
     try {
       const now = await this._ws(base);
       const draft = this.dirty && !this._invalid() ? await this._ws({ ...base, settings: this._draft }) : null;
       this._pv = { now, draft };
-    } catch (_err) {
+      if (now.pages) this._pvPage = now.page; // a page that is not drawn for this firmware: its home page
+    } catch (err) {
+      const note = this.querySelector(".pv-release");
+      if (err?.code === "unavailable" && note) note.textContent = this._t("pv_no_layout");
       return; // keep the last preview; invalid unsaved settings are shown once they are valid
     }
     const host = this.querySelector(".pv-screens");
     if (host) host.innerHTML = this._previewScreens();
     const release = this.querySelector(".pv-release");
-    if (release) release.textContent = this._t("pv_note", { release: this._pv.now.release || "" });
+    if (release) release.textContent = this._pvNote();
+    const firmwares = this.querySelector(".pv-firmware");
+    if (firmwares) firmwares.innerHTML = this._pvFirmwares();
+    const tabs = this.querySelector(".pv-tabs");
+    if (tabs) tabs.innerHTML = this._pvTabs();
     const tools = this.querySelector(".pv-tools");
     if (tools) tools.classList.toggle("hidden", !this.dirty);
     this._fitTexts();
@@ -4176,6 +4235,11 @@ class NSPanelEasyEditor extends HTMLElement {
     }
     const el = ev.target.closest("button");
     if (!el || el.disabled) return;
+    if (el.dataset.pvFw) {
+      this._pvFirmware = el.dataset.pvFw;
+      this._schedulePreview(0);
+      return;
+    }
     if (el.dataset.etab) {
       this._tab = el.dataset.etab;
       if (this._tab === "diagnostics") this._diag = null;
@@ -4506,6 +4570,8 @@ const STYLE = `
   .pv-hit { cursor: pointer; }
   .pv-hit:hover > rect:last-child { stroke: var(--primary-color); stroke-width: 2; }
   .pv-pages { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .pv-firmware { margin: 0 0 8px; }
+  .pv-firmware:empty { display: none; }
   .pv-pages button { background: none; border: 1px solid var(--divider-color); border-radius: 14px; padding: 3px 10px; font-size: 13px; color: var(--secondary-text-color); }
   .pv-pages button.on { background: var(--primary-color); color: var(--text-primary-color, #fff); border-color: var(--primary-color); }
   .seg { margin-left: auto; display: inline-flex; border: 1px solid var(--divider-color); border-radius: 16px; overflow: hidden; }

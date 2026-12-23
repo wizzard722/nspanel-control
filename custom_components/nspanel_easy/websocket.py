@@ -18,7 +18,7 @@ from homeassistant.helpers import floor_registry as fr
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.loader import async_get_integration
 
-from . import backup, custom_layout, templates, upstream
+from . import backup, custom_layout, custom_preview, templates, upstream
 from . import esphome_config as esp
 from .blueprint_import import async_find
 from .const import (
@@ -33,6 +33,7 @@ from .const import (
 )
 from .coordinator import NSPanelCoordinator
 from .custom_firmware import is_custom_model
+from .custom_layout import LayoutError
 from .firmware import get_manager
 from .models import NSPanelConfigEntry
 from .page import CONF_ADMIN_ONLY, PAGE_SETTINGS
@@ -232,6 +233,17 @@ async def ws_page_settings_update(hass: HomeAssistant, connection: ActiveConnect
 
 def _entries(hass: HomeAssistant) -> list[NSPanelConfigEntry]:
     return hass.config_entries.async_entries(DOMAIN)
+
+
+def _firmware(hass: HomeAssistant, entry: NSPanelConfigEntry) -> str:
+    device = dr.async_get(hass).async_get(entry.data[CONF_DEVICE_ID])
+    return custom_preview.CUSTOM if device and is_custom_model(device.model) else custom_preview.EASY
+
+
+def _room(hass: HomeAssistant, entry: NSPanelConfigEntry) -> str:
+    """The room name in the top bar of the custom firmware: the panel's area, else its name."""
+    panel = _panel(hass, entry)
+    return str(panel["area"] or panel["name"])
 
 
 def _loaded_entry(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> NSPanelConfigEntry | None:
@@ -449,20 +461,26 @@ async def ws_panel_set_profile(hass: HomeAssistant, connection: ActiveConnection
         vol.Exclusive("entry_id", "source"): str,
         vol.Exclusive("profile_id", "source"): str,
         vol.Optional("settings"): SETTINGS_SCHEMA,
+        vol.Optional("firmware"): vol.In(custom_preview.FIRMWARES),
     }
 )
 @async_response
 async def ws_preview_render(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
-    """The panel screen for a panel or profile, optionally with unsaved settings on top."""
+    """The panel screen for a panel or profile, optionally with unsaved settings on top.
+
+    A profile can serve panels with both firmwares: "firmwares" says which ones, "firmware" chooses (ADR 0032).
+    """
     if not _may_read(hass, connection, msg):
         return
     store = await async_get_profile_store(hass)
     base: dict[str, Any] = {}
     source: NSPanelConfigEntry | None = None
+    users: list[NSPanelConfigEntry] = []
     if "entry_id" in msg:
         if (entry := _loaded_entry(hass, connection, msg)) is None:
             return
         source = entry
+        users = [entry]
         base = merge_settings(
             store.get_settings(entry.data.get(CONF_PROFILE_ID)), entry.options.get(CONF_OVERRIDES, {})
         )
@@ -471,11 +489,32 @@ async def ws_preview_render(hass: HomeAssistant, connection: ActiveConnection, m
             connection.send_error(msg["id"], "not_found", "Profile not found")
             return
         base = merge_settings(store.get_settings(msg["profile_id"]), {})
-        # The panel's own parts (temperature, relays) come from the first panel with the profile.
-        source = next((e for e in _entries(hass) if e.data.get(CONF_PROFILE_ID) == msg["profile_id"]), None)
+        users = [e for e in _entries(hass) if e.data.get(CONF_PROFILE_ID) == msg["profile_id"]]
     else:
         base = merge_settings({}, {})
     settings = {**base, **msg.get("settings", {})}
+    # A profile without panels can be meant for any firmware in the house.
+    firmwares = sorted({_firmware(hass, e) for e in users or _entries(hass)}, reverse=True) or [custom_preview.EASY]
+    firmware = msg.get("firmware")
+    if firmware not in firmwares:
+        firmware = _firmware(hass, users[0]) if users else firmwares[0]
+    # The panel's own parts (temperature, relays) come from the first panel with the profile and this firmware.
+    source = next((e for e in users if _firmware(hass, e) == firmware), None)
+    if firmware == custom_preview.CUSTOM:
+        own = (
+            {**panel_entities(hass, source.data[CONF_DEVICE_ID], settings), "room": _room(hass, source)}
+            if source
+            else {}
+        )
+        page = msg["page"] if msg["page"] in custom_preview.PAGES else "home"
+        try:
+            render = await custom_preview.async_render(hass, settings, page, panel=own)
+        except LayoutError as err:
+            connection.send_error(msg["id"], "unavailable", str(err))
+            return
+        pages = list(custom_preview.PAGES)
+        connection.send_result(msg["id"], {**render, "firmware": firmware, "firmwares": firmwares, "pages": pages})
+        return
     data = await async_get_preview_data(hass)
     panel: dict[str, Any] = {}
     if source is not None:
@@ -483,7 +522,30 @@ async def ws_preview_render(hass: HomeAssistant, connection: ActiveConnection, m
         panel["online"] = source.state is ConfigEntryState.LOADED and source.runtime_data.available
         if source.state is ConfigEntryState.LOADED:
             panel["chips_buttons"] = source.runtime_data.chips_on_button_pages
-    connection.send_result(msg["id"], await async_render(hass, data, settings, msg["page"], panel=panel))
+    render = await async_render(hass, data, settings, msg["page"], panel=panel)
+    connection.send_result(msg["id"], {**render, "firmware": firmware, "firmwares": firmwares})
+
+
+async def _custom_live(
+    hass: HomeAssistant, entry: NSPanelConfigEntry, online: bool, number: str | None, asked: str | None
+) -> dict[str, Any]:
+    """The live view of a panel with the custom firmware, which reports its pages by number (ADR 0032)."""
+    page = custom_preview.PAGE_NAMES.get(number, number) if number else None
+    result: dict[str, Any] = {"online": online, "page": page, "render": None}
+    if not online:
+        return result
+    store = await async_get_profile_store(hass)
+    settings = merge_settings(
+        store.get_settings(entry.data.get(CONF_PROFILE_ID)), entry.options.get(CONF_OVERRIDES, {})
+    )
+    result["pages"] = custom_preview.live_pages(settings)
+    if (shown := asked or page or "home") in custom_preview.PAGES:
+        panel = {**panel_entities(hass, entry.data[CONF_DEVICE_ID], settings), "room": _room(hass, entry)}
+        try:
+            result["render"] = await custom_preview.async_render(hass, settings, shown, panel=panel)
+        except LayoutError:
+            result["error"] = "layout"
+    return result
 
 
 @websocket_command(
@@ -502,6 +564,9 @@ async def ws_panel_live(hass: HomeAssistant, connection: ActiveConnection, msg: 
     loaded = entry.state is ConfigEntryState.LOADED
     online = loaded and entry.runtime_data.available
     page = entry.runtime_data.current_page if loaded else None
+    if _firmware(hass, entry) == custom_preview.CUSTOM:
+        connection.send_result(msg["id"], await _custom_live(hass, entry, online, page, msg.get("page")))
+        return
     result: dict[str, Any] = {"online": online, "page": page, "render": None}
     shown = msg.get("page") or page or "home"
     if online and shown in PAGES:

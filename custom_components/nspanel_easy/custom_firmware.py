@@ -303,7 +303,8 @@ def slot_entities(settings: Mapping[str, Any]) -> dict[str, list[tuple[int, int]
     return result
 
 
-def _number(value: Any, settings: Mapping[str, Any]) -> str:
+def temperature(value: Any, settings: Mapping[str, Any]) -> str:
+    """A temperature as the panel shows it; "" when it is no number."""
     try:
         number = float(value)
     except (TypeError, ValueError):
@@ -321,17 +322,17 @@ def home_text_calls(
     if settings.get("show_outdoor_temp", True) is False:
         outdoor = ""
     elif is_entity(outdoor_entity) and not outdoor_entity.startswith("weather."):
-        outdoor = _number(get_state(outdoor_entity), settings)
+        outdoor = temperature(get_state(outdoor_entity), settings)
     else:
         source = outdoor_entity if is_entity(outdoor_entity) else weather
-        outdoor = _number(get_attr(source, "temperature"), settings) if source else ""
+        outdoor = temperature(get_attr(source, "temperature"), settings) if source else ""
     indoor_entity = str(settings.get("indoor_temp_entity") or "")
     if settings.get("show_indoor_temp", True) is False:
         indoor = " "  # a space: show nothing, not the panel's own sensor
     elif indoor_entity.startswith("climate."):
-        indoor = _number(get_attr(indoor_entity, "current_temperature"), settings)
+        indoor = temperature(get_attr(indoor_entity, "current_temperature"), settings)
     elif is_entity(indoor_entity):
-        indoor = _number(get_state(indoor_entity), settings)
+        indoor = temperature(get_state(indoor_entity), settings)
     else:
         indoor = ""  # the panel's own sensor
     condition = get_state(weather) if weather else None

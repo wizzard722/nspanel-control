@@ -36,3 +36,4 @@ set the status to *Proposed* until it is accepted.
 | [0029](0029-hmi-editor-for-the-custom-firmware.md) | An HMI editor for the custom firmware, with the firmware's own rules | Accepted |
 | [0030](0030-preview-replays-firmware-actions.md) | The preview draws action pages by replaying the firmware actions | Accepted |
 | [0031](0031-room-aware-panels.md) | Room-aware panels: a profile can belong to rooms | Accepted |
+| [0032](0032-preview-of-the-custom-firmware.md) | The preview draws the custom firmware from its own layout file | Accepted |

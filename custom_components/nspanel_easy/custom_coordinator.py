@@ -21,7 +21,7 @@ from homeassistant.util import dt as dt_util
 from . import custom_alarm as ca
 from . import custom_details as cd
 from . import custom_firmware as cf
-from . import custom_release, screen
+from . import custom_preview, custom_release, screen
 from . import custom_roomcontrol as rc
 from . import home_values as hv
 from . import settings as s
@@ -424,6 +424,9 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             await self.async_notify(cf.confirm_message(label, page, component, self._language()))
             return {"kind": "confirm"}
         return await super()._handle_button_click(data, remote=remote)
+
+    def _remote_component(self, page: str, name: str) -> str | None:
+        return custom_preview.remote_component(page, name, cf.grid_page_count(self.settings))
 
     def _room(self) -> str:
         """The panel's area, else its name, for the top bar of home."""

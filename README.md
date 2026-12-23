@@ -260,6 +260,8 @@ Next to the settings of a profile or panel (above them on narrow screens) the pa
   entity), Utilities, QR code and Screensaver. Opening a card jumps to its page (a button page card shows that page).
 - **Tap** a button, chip or value in the preview to open its setting.
 - **Swipe** left or right over the preview to go to the next or previous page, as on the panel.
+- **NSPanel Easy / Custom firmware**: for a profile that serves panels with both firmwares, choose which screen is
+  drawn. A panel's own preview follows its firmware.
 
 The layout (position, size, colour and font size of every component) is read from the NSPanel Easy TFT source
 files of the release the integration follows, and the icons follow the firmware's icon rules. The background,
@@ -450,8 +452,9 @@ don't ask at the same moment.
   in the automation traces.
 - NSPanel Easy panels: the alarm page (code, arm and disarm) is handled by the panel firmware itself; the
   integration only sends the page's snapshot.
-- Custom firmware panels: the live preview still draws the NSPanel Easy layout, and the HMI editor exports a file
-  for the firmware repository instead of building the display file itself.
+- Custom firmware panels: the live preview and *Now on the panel* draw the home and button pages only, from the
+  layout of the firmware release the integration follows; the HMI editor exports a file for the firmware repository
+  instead of building the display file itself.
 - Taking over from the blueprint reads `automations.yaml`; blueprint automations kept in YAML packages are not
   found.
 - The live preview does not draw the select lists, the notification page and the settings page.

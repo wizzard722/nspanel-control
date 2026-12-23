@@ -920,13 +920,16 @@ class NSPanelCoordinator:
             await self._call(action_name, call_data)
         self._record("details", f"open {entity_id}")
 
+    def _remote_component(self, page: str, name: str) -> str | None:
+        return remote_component(page, name)
+
     async def async_remote_tap(self, page: str, name: str, hold: bool) -> dict[str, Any]:
         """A tap on the drawn screen of the NSPanels page, carried out as the same tap on the panel would be.
 
         The real panel stays on its page: where the panel would open a details page, the browser shows Home
         Assistant's more-info dialog instead.
         """
-        component = remote_component(page, name)
+        component = self._remote_component(page, name)
         if component is None:
             return {"kind": "none"}
         if component.startswith("page:"):

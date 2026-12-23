@@ -32,6 +32,7 @@ from .const import (
     SIGNAL_PANELS_UPDATED,
 )
 from .coordinator import NSPanelCoordinator
+from .custom_firmware import is_custom_model
 from .firmware import get_manager
 from .models import NSPanelConfigEntry
 from .page import CONF_ADMIN_ONLY, PAGE_SETTINGS
@@ -118,7 +119,10 @@ def _panel(hass: HomeAssistant, entry: NSPanelConfigEntry) -> dict[str, Any]:
         "last_event": coordinator.last_event.isoformat() if coordinator and coordinator.last_event else None,
         "api_version": coordinator.api_version if coordinator else None,
         "errors": coordinator.errors if coordinator else 0,
-        "update_available": upstream.release(hass).newer_than(device.sw_version if device else None),
+        # The release is NSPanel Easy's; the custom firmware has its own version numbers.
+        "update_available": device is not None
+        and not is_custom_model(device.model)
+        and upstream.release(hass).newer_than(device.sw_version),
     }
 
 

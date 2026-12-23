@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.30.0 – Rooms and panels with a hyphen
 
 **New**
 - **Rooms**: a profile can belong to rooms (Home Assistant areas), set under its name in the editor. Setting up a
@@ -16,6 +16,7 @@
 **Fixed**
 - Panels with a `-` in their ESPHome name (such as `nspanel-dev`) got no configuration: ESPHome names their actions
   with `_` (`esphome.nspanel_dev_...`).
+- Panels with the custom firmware no longer get the update button for a newer NSPanel Easy release.
 
 ## v0.29.1 – 2026-12-08
 

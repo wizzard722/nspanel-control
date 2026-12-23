@@ -2,6 +2,7 @@ name: Release
 
 # A release is made for the version in manifest.json when it has no release yet.
 # Bump the version and add its section to CHANGELOG.md on main to release.
+# The section's heading ("## vX.Y.Z – Short name") is the release title, as in RoomControl.
 on:
   push:
     branches: [main]
@@ -36,6 +37,7 @@ jobs:
             /^## / { if (found) exit; if (index($0, "## " tag " ") == 1 || $0 == "## " tag) { found=1; next } }
             found { print }
           ' CHANGELOG.md > notes.md
+          grep -m1 -E "^## $TAG( |$)" CHANGELOG.md | sed 's/^## //' > title.txt
           test -s notes.md || { echo "No section for $TAG in CHANGELOG.md"; exit 1; }
       - name: Build zip
         if: steps.version.outputs.exists != 'true'
@@ -45,4 +47,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
-        run: gh release create "$TAG" nspanel_easy.zip --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md
+        run: gh release create "$TAG" nspanel_easy.zip --target "$GITHUB_SHA" --title "$(cat title.txt)" --notes-file notes.md

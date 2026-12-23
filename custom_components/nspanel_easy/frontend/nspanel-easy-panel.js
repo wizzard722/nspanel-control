@@ -430,7 +430,7 @@ const screenSvg = (r, live = false) => {
     return `<g${card}>${box}${content}${it.card || live ? `<rect x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" fill="transparent" />` : ""}</g>`;
   });
   const svg = `<svg class="pv-screen" viewBox="0 0 ${r.width} ${r.height}" xmlns="http://www.w3.org/2000/svg" font-family="Sarasa Gothic, Noto Sans, Roboto, sans-serif">
-      <rect width="${r.width}" height="${r.height}" rx="8" fill="${esc(r.background)}" />${
+      <rect width="${r.width}" height="${r.height}" fill="${esc(r.background)}" />${
         r.background_picture ? `<image href="${esc(r.background_picture)}" width="${r.width}" height="${r.height}" />` : ""
       }${parts.join("")}</svg>`;
   // The screen in the panel's housing, black or white as the user chose; the two hardware buttons below it.
@@ -2186,8 +2186,8 @@ Object.assign(TEXTS.en, {
   f_custom_home_after_s: "Back to home after (0 = never)",
   o_lang_en: "English",
   o_lang_nl: "Dutch",
-  o_theme_default_dark: "Default (dark blue)",
-  o_theme_graphite: "Graphite (dark)",
+  o_theme_default_dark: "Dark blue",
+  o_theme_graphite: "Graphite (default, dark)",
   o_theme_linen: "Linen (white panel)",
   o_theme_frost: "Frost (white panel)",
   o_theme_sage: "Sage (white panel)",
@@ -2494,8 +2494,8 @@ Object.assign(TEXTS.nl, {
   f_custom_home_after_s: "Terug naar home na (0 = nooit)",
   o_lang_en: "Engels",
   o_lang_nl: "Nederlands",
-  o_theme_default_dark: "Standaard (donkerblauw)",
-  o_theme_graphite: "Grafiet (donker)",
+  o_theme_default_dark: "Donkerblauw",
+  o_theme_graphite: "Grafiet (standaard, donker)",
   o_theme_linen: "Linnen (wit paneel)",
   o_theme_frost: "Frost (wit paneel)",
   o_theme_sage: "Salie (wit paneel)",
@@ -2889,7 +2889,7 @@ const entityList = (key, max) => ({
 
 /** The group cards of the settings, with the setting keys they own. */
 // Ready-made themes of the custom firmware (custom_firmware.THEMES); the light ones suit the white panel.
-const CUSTOM_THEMES = ["default-dark", "graphite", "linen", "frost", "sage", "light", "light-blue", "sand"];
+const CUSTOM_THEMES = ["graphite", "default-dark", "linen", "frost", "sage", "light", "light-blue", "sand"];
 
 const CARDS = [
   {
@@ -3192,8 +3192,8 @@ const CARDS = [
         key: "custom_theme",
         selector: { select: { options: CUSTOM_THEMES, mode: "dropdown" } },
         labels: Object.fromEntries(CUSTOM_THEMES.map((t) => [t, `o_theme_${t.replace("-", "_")}`])),
-        get: (s) => (typeof s.custom_theme === "string" ? s.custom_theme : s.custom_theme?.base || "default-dark"),
-        set: (s, v) => (s.custom_theme = v || "default-dark"),
+        get: (s) => (typeof s.custom_theme === "string" ? s.custom_theme : s.custom_theme?.base || "graphite"),
+        set: (s, v) => (s.custom_theme = v || "graphite"),
       },
       {
         key: "custom_language",
@@ -3222,7 +3222,7 @@ const CARDS = [
       { ...plain("custom_alarm_exit_s", { number: { min: 1, max: 3600, mode: "box", unit_of_measurement: "s" } }), get: (s) => s.custom_alarm_exit_s ?? 30 },
       { ...plain("custom_alarm_entry_s", { number: { min: 1, max: 3600, mode: "box", unit_of_measurement: "s" } }), get: (s) => s.custom_alarm_entry_s ?? 30 },
     ],
-    summary: (s, t) => [t._t(`o_theme_${String(typeof s.custom_theme === "string" ? s.custom_theme : s.custom_theme?.base || "default-dark").replace("-", "_")}`)],
+    summary: (s, t) => [t._t(`o_theme_${String(typeof s.custom_theme === "string" ? s.custom_theme : s.custom_theme?.base || "graphite").replace("-", "_")}`)],
   },
   {
     id: "system",
@@ -4557,13 +4557,14 @@ const STYLE = `
   .pv-compare input { margin: 0; }
   .pv-screens { position: relative; touch-action: pan-y; user-select: none; }
   .pv-screen { width: 100%; height: auto; display: block; border-radius: 8px; background: #000; aspect-ratio: 3 / 2; }
-  .pv-housing { border-radius: 16px; padding: 6%; padding-bottom: 3%; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); }
-  .pv-housing-black { background: #1b1c1f; border: 1px solid #2c2e33; }
-  .pv-housing-white { background: #f3f3f1; border: 1px solid #d6d6d2; }
-  .pv-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 6%; padding: 5% 4% 2%; }
-  .pv-keys span { height: 6px; border-radius: 3px; }
-  .pv-housing-black .pv-keys span { background: #33363c; }
-  .pv-housing-white .pv-keys span { background: #d8d8d4; }
+  /* Sizes in % of the 590 px wide front in the mockups (docs/mockups): screen 480 x 320, button strip 550 x 140. */
+  .pv-housing { border-radius: 8px; padding: 8.8% 3.4% 3.4%; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); }
+  .pv-housing .pv-screen { width: 87.3%; margin: 0 auto; border-radius: 0; }
+  .pv-housing-black { --pv-plate: #101113; --pv-seam: #23262b; background: #0a0a0b; border: 1px solid #1e2024; }
+  .pv-housing-white { --pv-plate: #e9e9e5; --pv-seam: #c8c8c2; background: #f1f1ee; border: 1px solid #d3d3ce; }
+  .pv-keys { display: grid; grid-template-columns: 1fr 1fr; margin-top: 9.1%; aspect-ratio: 550 / 140; box-sizing: border-box;
+    background: var(--pv-plate); border: 1px solid var(--pv-seam); }
+  .pv-keys span + span { border-left: 1px solid var(--pv-seam); }
   .pv-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .pv-pair figure { margin: 0; }
   .pv-pair figcaption { text-align: center; font-size: 12px; color: var(--secondary-text-color); }

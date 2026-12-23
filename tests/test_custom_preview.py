@@ -30,8 +30,10 @@ URL = LAYOUT_URL.format(ref=CUSTOM_REF)
 # The firmware's layout.json (0.10.0), its home and grid page.
 LAYOUT: dict[str, Any] = json.loads((Path(__file__).parent / "fixtures" / "custom_layout.json").read_text())
 NOW = datetime(2026, 12, 23, 23, 26)
-DARK = cf.THEMES["default-dark"]
-ACCENT, NAV, TILE, MUTED = (cp.rgb565_hex(rgb565(DARK[key])) for key in ("accent", "nav", "tile", "muted"))
+DARK = cf.THEMES[cf.DEFAULT_THEME]
+ACCENT, NAV, TILE, MUTED, TEXT = (
+    cp.rgb565_hex(rgb565(DARK[key])) for key in ("accent", "nav", "tile", "muted", "text_color")
+)
 
 
 @pytest.fixture
@@ -114,7 +116,7 @@ async def test_grid(hass: HomeAssistant, layout: None) -> None:
     assert (items["t_title"]["text"], items["t_title"]["card"]) == ("Boven", "buttons_1")
     assert (items["t_index"]["text"], items["t_index"]["align"]) == ("1/1", "right")
     assert (items["gs2i"]["color"], items["gs2i"]["card"], items["gs2i"]["entity"]) == (
-        "#ffffff",
+        TEXT,
         "buttons_1",
         "light.a",
     )

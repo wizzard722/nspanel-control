@@ -324,15 +324,15 @@ Settings are validated by the integration (entity ids, at most 4 values, 7 chips
 The [NSPanel custom firmware](https://github.com/wizzard722/nspanel-custom-firmware) is an own ESPHome firmware and
 Nextion display for the NSPanel EU, made to be driven by this integration (ADR 0023). The panel only draws; the
 integration fills it from the same profiles as NSPanel Easy panels. The device model `nspanel-custom-firmware`
-picks this driver. Screens: see the [mockups](https://github.com/wizzard722/nspanel-custom-firmware#mockups).
+picks this driver. Design: see the [mockups](docs/mockups/README.md).
 
 What the integration does for it:
 
 - **Pages**: home (room name, 7 chips, clock, weather, 4 values, 7 buttons, hardware button bars), button pages,
   entity pages, weather (5 days), details with controls, QR code, utilities (energy, water, waste) and a 24-hour
   graph behind each home value.
-- **Custom firmware card** in the editor: theme by name (`default-dark`, `graphite`, and for the white panel
-  `linen`, `frost`, `sage`, `light`, `light-blue`, `sand`) or own colours, language, brightness by day and night,
+- **Custom firmware card** in the editor: theme by name (`graphite`, the default, `default-dark`, and for the white
+  panel `linen`, `frost`, `sage`, `light`, `light-blue`, `sand`) or own colours, language, brightness by day and night,
   screen off, clock screensaver, back to home, kitchen timer, thermostat relay and temperature offset, alarm
   entity with exit and entry delay.
 - **Alarm**: the panel's keypad arms and disarms the chosen alarm; the code goes straight to the alarm and is never

@@ -57,7 +57,8 @@ DAY_NAMES = {
 TODAY = {"en": "Today", "nl": "Vandaag"}
 
 # Ready-made themes for the custom firmware (its theme action): one colour per role, as RGB. "default-dark" is
-# what the compiled screen shows. The light themes suit the white housing (ADR 0025).
+# what the compiled screen shows; "graphite", the default, has the colours of the mockups (ADR 0033). The light
+# themes suit the white housing (ADR 0025).
 THEMES: dict[str, dict[str, Any]] = {
     "default-dark": {
         "background": [11, 26, 46],
@@ -69,13 +70,13 @@ THEMES: dict[str, dict[str, Any]] = {
         "tile_pressed": [42, 85, 133],
     },
     "graphite": {
-        "background": [13, 16, 21],
+        "background": [16, 16, 24],  # the mockups' #0d1015; the 16-bit screen would show that one greenish
         "tile": [26, 31, 39],
         "nav": [21, 26, 33],
         "text_color": [232, 236, 242],
         "muted": [142, 152, 168],
         "accent": [245, 165, 36],
-        "tile_pressed": [44, 52, 64],
+        "tile_pressed": [46, 38, 21],
     },
     "light": {
         "background": [244, 245, 242],
@@ -134,7 +135,7 @@ THEMES: dict[str, dict[str, Any]] = {
 }
 # Themes for the white housing; linen, frost and sage come from the white-housing mockups.
 LIGHT_THEMES = ("linen", "frost", "sage", "light", "light-blue", "sand")
-DEFAULT_THEME: dict[str, Any] = {"name": "default-dark", **THEMES["default-dark"]}
+DEFAULT_THEME = "graphite"
 THEME_COLORS = ("background", "tile", "nav", "text_color", "muted", "accent", "tile_pressed")
 
 UNAVAILABLE = ("unavailable", "unknown")
@@ -207,13 +208,13 @@ def _slot(
 
 
 def theme(settings: Mapping[str, Any]) -> dict[str, Any]:
-    """The theme: a ready-made one by name, or own colours on top of one (key "base", default "default-dark")."""
+    """The theme: a ready-made one by name, or own colours on top of one (key "base", default DEFAULT_THEME)."""
     own = settings.get(CONF_THEME) or {}
     if isinstance(own, str):
         own = {"base": own}
-    base = str(own.get("base") or "default-dark")
+    base = str(own.get("base") or DEFAULT_THEME)
     if base not in THEMES:
-        base = "default-dark"
+        base = DEFAULT_THEME
     colours = {k: v for k, v in own.items() if k in THEME_COLORS and v is not None}
     name = str(own.get("name") or (base if not colours else "custom"))
     return {**THEMES[base], **colours, "name": name}

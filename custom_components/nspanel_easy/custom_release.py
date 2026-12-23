@@ -19,10 +19,12 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.http import HomeAssistantView
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 
+from .versions import parse_firmware_version
+
 _LOGGER = logging.getLogger(__name__)
 
-# The firmware release the integration pins: a tag such as "v0.10.0", or "main" before the first release.
-CUSTOM_REF = "v0.10.0"
+# The firmware release the integration pins: a tag such as "v0.11.0", or "main" before the first release.
+CUSTOM_REF = "v0.11.0"
 SOURCE_URL = "https://raw.githubusercontent.com/wizzard722/nspanel-custom-firmware/{ref}/hmi/nspanel_custom.tft"
 VIEW_URL = "/api/nspanel_easy/custom/{ref}/nspanel_custom.tft"
 REF_RE = re.compile(r"^(main|v\d+\.\d+\.\d+)$")
@@ -64,6 +66,15 @@ async def async_fetch(hass: HomeAssistant, ref: str) -> Path | None:
         return path if await hass.async_add_executor_job(path.is_file) else None
     await hass.async_add_executor_job(_write, path, data)
     return path
+
+
+def fits(sw_version: str | None, ref: str = CUSTOM_REF) -> bool:
+    """Whether the display file is of the panel's firmware version (they share one number, firmware ADR 0037).
+
+    With another version the display can stay dark: firmware before 0.11.0 talks at 115200 baud, newer files at 921600.
+    """
+    # A tag always parses, so an unknown firmware version (None) never equals it.
+    return ref == "main" or parse_firmware_version(sw_version) == parse_firmware_version(ref.lstrip("v"))
 
 
 def tft_url(hass: HomeAssistant, ref: str = CUSTOM_REF) -> str | None:

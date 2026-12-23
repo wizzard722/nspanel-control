@@ -34,6 +34,7 @@ from .const import (
 from .coordinator import NSPanelCoordinator
 from .custom_firmware import is_custom_model
 from .custom_layout import LayoutError
+from .custom_release import CUSTOM_REF
 from .firmware import get_manager
 from .models import NSPanelConfigEntry
 from .page import CONF_ADMIN_ONLY, PAGE_SETTINGS
@@ -748,7 +749,7 @@ async def ws_display_upload(hass: HomeAssistant, connection: ActiveConnection, m
             results[entry_id] = "not_found"
             continue
         results[entry_id] = await entry.runtime_data.async_upload_display()
-    connection.send_result(msg["id"], {"results": results})
+    connection.send_result(msg["id"], {"results": results, "release": CUSTOM_REF})
 
 
 @websocket_command({vol.Required("type"): f"{DOMAIN}/custom/layout"})

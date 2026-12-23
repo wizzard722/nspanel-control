@@ -98,9 +98,18 @@ async def test_display_upload_command(
         "nope": "not_found",
     }
 
-    dr.async_get(hass).async_update_device(panel_device.id, model="nspanel-custom-firmware", sw_version="0.9.0")
+    dr.async_get(hass).async_update_device(
+        panel_device.id, model="nspanel-custom-firmware", sw_version="0.10.0 (ESPHome 2026.12.0)"
+    )
     await hass.config_entries.async_reload(config_entry.entry_id)
     await hass.async_block_till_done()
+    # Older firmware cannot talk to the pinned display file: refused, nothing sent
+    assert await upload([config_entry.entry_id, "nope"]) == {
+        config_entry.entry_id: "firmware_mismatch",
+        "nope": "not_found",
+    }
+    assert not uploads
+    dr.async_get(hass).async_update_device(panel_device.id, sw_version=f"{cr.CUSTOM_REF[1:]} (ESPHome 2026.12.0)")
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(cr, "tft_url", lambda _hass: None)
         assert await upload([config_entry.entry_id]) == {config_entry.entry_id: "no_url"}
@@ -112,3 +121,8 @@ async def test_display_upload_command(
     path = cr.tft_path(hass, cr.CUSTOM_REF)
     await hass.async_add_executor_job(path.unlink)
     assert await upload([config_entry.entry_id]) == {config_entry.entry_id: "download_failed"}
+
+
+def test_fits() -> None:
+    assert cr.fits("0.11.0 (ESPHome 2026.12.0)", "v0.11.0") and cr.fits("0.1.0", "main")
+    assert not any(cr.fits(version, "v0.11.0") for version in ("0.10.0", "0.12.0 (ESPHome 2026.12.0)", "dev", None))

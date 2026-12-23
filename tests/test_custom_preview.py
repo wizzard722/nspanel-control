@@ -27,7 +27,7 @@ from custom_components.nspanel_easy.utilities import rgb565
 from .conftest import PREFIX
 
 URL = LAYOUT_URL.format(ref=CUSTOM_REF)
-# The firmware's layout.json (0.10.0), its home and grid page.
+# The firmware's layout.json (0.10.0; the same in 0.11.0), its home and grid page.
 LAYOUT: dict[str, Any] = json.loads((Path(__file__).parent / "fixtures" / "custom_layout.json").read_text())
 NOW = datetime(2026, 12, 23, 23, 26)
 DARK = cf.THEMES["default-dark"]

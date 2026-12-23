@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+**New**
+- Custom firmware panels get the display file of firmware release v0.11.0, about 2 MB smaller; the HMI editor follows
+  its layout and no longer offers the 48 px icon font.
+- *Upload display* refuses a panel whose firmware is not the version of the display file, also when several panels are
+  selected, and says why: firmware before v0.11.0 cannot talk to the new display file, so its screen would stay dark.
+  Each panel shows its own result.
+
 ## v0.31.0 – Preview of the custom firmware
 
 **New**

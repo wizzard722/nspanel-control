@@ -136,6 +136,7 @@ const TEXTS = {
     display_n: "Upload display ({n})",
     display_hint: "Custom firmware: put the display file on the panels, served by Home Assistant.",
     display_started: "Display upload started on {ok} of {n} panel(s) (NSPanel Easy panels use their own button).",
+    display_mismatch: "{n} refused: the display file is for firmware {tag}, and with other firmware the screen can stay dark. Install firmware {tag} first; if the panel's firmware is newer, update this integration.",
     build_title: "Firmware",
     build_hint: "Builds the firmware in the ESPHome Device Builder and installs it on the panel over Wi-Fi, with progress. The panel restarts afterwards.",
     build_log: "Last lines of output",
@@ -200,6 +201,12 @@ const TEXTS = {
     result_not_connected: "not connected",
     result_not_loaded: "not loaded",
     result_not_found: "not found",
+    result_started: "display upload started",
+    result_firmware_mismatch: "firmware does not fit the display file",
+    result_not_supported: "use the panel's own button",
+    result_offline: "offline",
+    result_no_url: "Home Assistant has no local URL",
+    result_download_failed: "display file not downloaded",
     compat_unknown: "Waiting for panel",
     compat_compatible: "Compatible",
     compat_firmware_unknown: "Firmware unknown",
@@ -297,6 +304,7 @@ const TEXTS = {
     display_n: "Scherm uploaden ({n})",
     display_hint: "Eigen firmware: zet het schermbestand op de panelen, geleverd door Home Assistant.",
     display_started: "Scherm-upload gestart op {ok} van {n} paneel/panelen (NSPanel Easy-panelen hebben een eigen knop).",
+    display_mismatch: "{n} geweigerd: het schermbestand hoort bij firmware {tag}, en met andere firmware kan het scherm donker blijven. Installeer eerst firmware {tag}; is de firmware van het paneel nieuwer, werk dan deze integratie bij.",
     build_title: "Firmware",
     build_hint: "Bouwt de firmware in de ESPHome Device Builder en installeert die via wifi op het paneel, met voortgang. Het paneel herstart daarna.",
     build_log: "Laatste regels van de uitvoer",
@@ -361,6 +369,12 @@ const TEXTS = {
     result_not_connected: "niet verbonden",
     result_not_loaded: "niet geladen",
     result_not_found: "niet gevonden",
+    result_started: "scherm-upload gestart",
+    result_firmware_mismatch: "firmware past niet bij het schermbestand",
+    result_not_supported: "gebruik de knop van het paneel zelf",
+    result_offline: "offline",
+    result_no_url: "Home Assistant heeft geen lokale URL",
+    result_download_failed: "schermbestand niet gedownload",
     compat_unknown: "Wacht op paneel",
     compat_compatible: "Compatibel",
     compat_firmware_unknown: "Firmware onbekend",
@@ -594,9 +608,13 @@ class NSPanelEasyPanel extends HTMLElement {
   async _uploadDisplay(entryIds) {
     if (!entryIds.length) return;
     try {
-      const { results } = await this._hass.connection.sendMessagePromise({ type: "nspanel_easy/panel/display/upload", entry_ids: entryIds });
-      const started = Object.values(results).filter((r) => r === "started").length;
-      this._toast(this._t("display_started", { ok: started, n: entryIds.length }));
+      const { results, release } = await this._hass.connection.sendMessagePromise({ type: "nspanel_easy/panel/display/upload", entry_ids: entryIds });
+      this._results = results;
+      const count = (result) => Object.values(results).filter((r) => r === result).length;
+      const refused = count("firmware_mismatch");
+      const started = this._t("display_started", { ok: count("started"), n: entryIds.length });
+      this._toast(refused ? `${started} ${this._t("display_mismatch", { n: refused, tag: release })}` : started);
+      this._renderBody();
     } catch (err) {
       this._toast(this._t("save_failed", { error: err?.message || err?.code || err }));
     }
@@ -1648,7 +1666,7 @@ class NSPanelEasyPanel extends HTMLElement {
         <div class="row-text">
           <div class="row-title"><button class="link name" data-open-panel="${esc(p.entry_id)}">${esc(p.name)}</button>
             <span class="chip ${compatOk ? "ok" : "bad"}">${esc(this._t(`compat_${p.compatibility}`))}</span>
-            ${result ? `<span class="chip ${result === "ok" ? "ok" : "warn"}">${esc(this._t(`result_${result}`))}</span>` : ""}
+            ${result ? `<span class="chip ${["ok", "started"].includes(result) ? "ok" : "warn"}">${esc(this._t(`result_${result}`))}</span>` : ""}
           </div>
           <div class="row-meta">${esc(this._t(state))} \u00b7 ${esc(meta)}</div>
           ${this._recentBuild(p.entry_id) ? this._buildBar(this._builds[p.entry_id], true) : ""}

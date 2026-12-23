@@ -267,6 +267,11 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         """Upload the pinned release's display file from Home Assistant (firmware ADR 0019, 0037)."""
         if self._resolve_prefix(None) is None:
             return "offline"
+        device = self._device()
+        firmware = device.sw_version if device else None
+        if not custom_release.fits(firmware):
+            self._record("display", f"refused: firmware {firmware}, file {custom_release.CUSTOM_REF}", error=True)
+            return "firmware_mismatch"
         if (url := custom_release.tft_url(self.hass)) is None:
             return "no_url"
         if await custom_release.async_fetch(self.hass, custom_release.CUSTOM_REF) is None:

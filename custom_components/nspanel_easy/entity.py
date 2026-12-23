@@ -1,4 +1,4 @@
-"""Base entity of the NSPanel Easy integration."""
+"""Base entity of the NSPanel Control integration."""
 
 from __future__ import annotations
 

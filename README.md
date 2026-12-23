@@ -1,11 +1,14 @@
-<img src="docs/images/icon.png" alt="NSPanel Easy integration icon" width="128" align="right">
+<img src="docs/images/icon.png" alt="NSPanel Control integration icon" width="128" align="right">
 
-# NSPanel Easy – Home Assistant integration
+# NSPanel Control – Home Assistant integration
 
 A Home Assistant integration for Sonoff NSPanels running the [NSPanel Easy](https://github.com/edwardtfn/NSPanel-Easy)
 firmware, and for NSPanels with the [NSPanel custom firmware](https://github.com/wizzard722/nspanel-custom-firmware).
 It replaces the NSPanel Easy blueprint: no more automation per panel, but setup through **Devices & services**,
 shared **profiles** for many panels and rooms, and an **NSPanels** page in the sidebar.
+
+NSPanel Control was called *NSPanel Easy* until v0.31.0. The domain is still `nspanel_easy`, so existing setups,
+entities and automations keep working (ADR 0034). *NSPanel Easy* now only means Edward Firmo's firmware and blueprint.
 
 > Status: NSPanel Easy panels: the home page, chips, button and entity pages, details, climate, weather,
 > QR code, hardware buttons, screensaver, date/time and icons work. Custom firmware panels (v0.10.0): all pages and
@@ -48,12 +51,12 @@ The integration follows NSPanel Easy **v2026.12.0**, API version **4.0** (see `u
 
 Requirements: Home Assistant 2026.11 or newer, and the panel must already be in the ESPHome integration.
 
-1. HACS: add this repository as a custom repository (category *Integration*) and install **NSPanel Easy**. Until it is in the HACS default list (see [docs/hacs-default.md](docs/hacs-default.md)), this step is needed.
+1. HACS: add this repository as a custom repository (category *Integration*) and install **NSPanel Control**. Until it is in the HACS default list (see [docs/hacs-default.md](docs/hacs-default.md)), this step is needed.
    Or copy `custom_components/nspanel_easy` to `config/custom_components/`, or unzip `nspanel_easy.zip` from the
-   [latest release](https://github.com/wizzard722/nspanel-easy-integration/releases/latest) there.
+   [latest release](https://github.com/wizzard722/nspanel-control/releases/latest) there.
 2. Restart Home Assistant.
 3. New panels show up under **Settings → Devices & services** as *Discovered*. Or choose
-   **Add integration → NSPanel Easy**.
+   **Add integration → NSPanel Control**.
 4. Then turn off the old NSPanel Easy blueprint automation of that panel.
 
 ### Setup fields
@@ -366,7 +369,7 @@ Makes a panel fetch all its settings again.
 
 | Field | Required | Description |
 | --- | --- | --- |
-| `config_entry_id` | Yes | The panel's NSPanel Easy entry. |
+| `config_entry_id` | Yes | The panel's NSPanel Control entry. |
 
 ```yaml
 action: nspanel_easy.resync
@@ -482,7 +485,7 @@ Download diagnostics there, or with **⋮ → Download diagnostics** on the pane
 
 ## Removal
 
-1. **Settings → Devices & services → NSPanel Easy → ⋮ → Delete** for each panel.
+1. **Settings → Devices & services → NSPanel Control → ⋮ → Delete** for each panel.
 2. Remove the folder `custom_components/nspanel_easy` and restart Home Assistant.
 3. Profiles are in `.storage/nspanel_easy.profiles` and the page settings in `.storage/nspanel_easy.page`;
    delete those files if you no longer need them.

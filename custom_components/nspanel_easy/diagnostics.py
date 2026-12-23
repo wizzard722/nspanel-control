@@ -1,4 +1,4 @@
-"""Diagnostics of the NSPanel Easy integration."""
+"""Diagnostics of the NSPanel Control integration."""
 
 from __future__ import annotations
 

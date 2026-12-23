@@ -424,7 +424,7 @@ PACKAGE_URL = "https://github.com/edwardtfn/NSPanel-Easy"
 WIFI_SECRETS = ("wifi_ssid", "wifi_password")
 _NODE_NAME = re.compile(r"^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$")
 NEW_CONFIG = """substitutions:
-  # Written by the NSPanel Easy integration. Passwords and keys stay in secrets.yaml.
+  # Written by the NSPanel Control integration. Passwords and keys stay in secrets.yaml.
   device_name: "{device_name}"
   friendly_name: "{friendly_name}"
   wifi_ssid: !secret wifi_ssid

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+**Changed**
+- The integration is now called **NSPanel Control**. *NSPanel Easy* only means Edward Firmo's firmware and blueprint.
+  The domain stays `nspanel_easy`: panels, profiles, entities, actions and automations are unchanged (ADR 0034).
+- The GitHub repository is now `wizzard722/nspanel-control`.
+
 ## v0.31.0 – Preview of the custom firmware
 
 **New**

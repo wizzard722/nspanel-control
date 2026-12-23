@@ -1,5 +1,5 @@
 /*
- * NSPanels sidebar page of the NSPanel Easy integration.
+ * NSPanels sidebar page of the NSPanel Control integration.
  *
  * One bundle, edited directly (no build step), see docs/adr/0010. Checked in CI
  * with `node --check`. Data comes from the websocket commands in websocket.py:
@@ -56,7 +56,7 @@ const TEXTS = {
     attention_one: "{n} needs attention",
     attention: "{n} need attention",
     all_ok: "Everything is fine",
-    no_panels: "No panels set up yet. Add an NSPanel under Settings \u2192 Devices & services \u2192 NSPanel Easy.",
+    no_panels: "No panels set up yet. Add an NSPanel under Settings \u2192 Devices & services \u2192 NSPanel Control.",
     no_match: "No panel matches your search.",
     no_attention: "All panels are online and compatible.",
     no_profile: "No profile",
@@ -128,7 +128,7 @@ const TEXTS = {
     bk_blueprint_hint: "Writes one NSPanel Easy blueprint automation per panel (the selected panels, or all), with everything the integration knows, plus the inputs it kept from the automation it was taken over from. Paste them into automations.yaml and turn them on only after removing the panel from the integration, or the panel gets its settings twice.",
     bk_blueprint_none: "There are no panels to export.",
     bk_blueprint_done: "{n} automation(s) exported for blueprint {path}.",
-    bk_bad_file: "This file is not an NSPanel Easy backup.",
+    bk_bad_file: "This file is not an NSPanel Control backup.",
     bk_restored: "Backup restored: {p} profile(s), {n} panel(s).",
     build: "Build and install",
     build_n: "Build and install ({n})",
@@ -217,7 +217,7 @@ const TEXTS = {
     attention_one: "{n} vraagt aandacht",
     attention: "{n} vragen aandacht",
     all_ok: "Alles in orde",
-    no_panels: "Nog geen panelen ingesteld. Voeg een NSPanel toe via Instellingen \u2192 Apparaten & diensten \u2192 NSPanel Easy.",
+    no_panels: "Nog geen panelen ingesteld. Voeg een NSPanel toe via Instellingen \u2192 Apparaten & diensten \u2192 NSPanel Control.",
     no_match: "Geen paneel gevonden voor je zoekopdracht.",
     no_attention: "Alle panelen zijn online en compatibel.",
     no_profile: "Geen profiel",
@@ -289,7 +289,7 @@ const TEXTS = {
     bk_blueprint_hint: "Maakt per paneel (de geselecteerde panelen, of alle) een NSPanel Easy-blueprintautomatisering met alles wat de integratie weet, plus de inputs die bewaard zijn van de automatisering waaruit het profiel is overgenomen. Plak ze in automations.yaml en zet ze pas aan nadat het paneel uit de integratie is verwijderd, anders krijgt het paneel zijn instellingen dubbel.",
     bk_blueprint_none: "Er zijn geen panelen om te exporteren.",
     bk_blueprint_done: "{n} automatisering(en) geexporteerd voor blueprint {path}.",
-    bk_bad_file: "Dit bestand is geen NSPanel Easy-back-up.",
+    bk_bad_file: "Dit bestand is geen NSPanel Control-back-up.",
     bk_restored: "Back-up teruggezet: {p} profiel(en), {n} paneel/panelen.",
     build: "Bouwen en installeren",
     build_n: "Bouwen en installeren ({n})",

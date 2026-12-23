@@ -1,4 +1,4 @@
-"""Sensors of the NSPanel Easy integration."""
+"""Sensors of the NSPanel Control integration."""
 
 from __future__ import annotations
 

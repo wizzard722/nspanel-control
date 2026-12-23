@@ -1,6 +1,6 @@
 # Architecture
 
-The `nspanel_easy` integration replaces the NSPanel Easy blueprint automation. It talks to the same ESPHome
+NSPanel Control (domain `nspanel_easy`, ADR 0034) replaces the NSPanel Easy blueprint automation. It talks to the same ESPHome
 firmware and changes nothing there.
 
 ## Overview

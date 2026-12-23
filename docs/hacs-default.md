@@ -27,7 +27,7 @@ The pull request must come from the owner's personal GitHub account, so these st
 3. Add this line to the file `integration`, in alphabetical order (not at the end):
 
    ```
-   wizzard722/nspanel-easy-integration
+   wizzard722/nspanel-control
    ```
 
 4. Open the pull request and fill in the whole template (an incomplete template is closed). Link a green

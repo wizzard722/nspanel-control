@@ -23,6 +23,7 @@ from . import custom_details as cd
 from . import custom_firmware as cf
 from . import custom_preview, custom_release, screen
 from . import custom_roomcontrol as rc
+from . import custom_screens as cs
 from . import home_values as hv
 from . import settings as s
 from . import utilities as ut
@@ -37,6 +38,9 @@ from .utilities import rgb565
 
 _LOGGER = logging.getLogger(__name__)
 DETAILS_PAGE = "30"  # page number of the details page in the page event
+# The page on which the details of an entity are shown: climate and media have their own (ADR 0035)
+OWN_PAGE_NAMES = {"climate": "climate", "media": "media_player"}
+OWN_PAGES = {"climate": cs.CLIMATE_PAGE, "media_player": cs.MEDIA_PAGE}
 
 
 class CustomPanelCoordinator(NSPanelCoordinator):
@@ -52,6 +56,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         self._icon_rules: Any = {}
         self._rows: dict[str, list[tuple[int, int, Mapping[str, Any]]]] = {}
         self._details: tuple[str, str] | None = None  # entity and own icon of the details page shown
+        self._details_name = ""  # the button's own name for that entity
         self._details_unsub: Callable[[], None] | None = None
         self._utilities: dict[str, list[int]] = {}
         self._wake: set[str] = set()
@@ -131,7 +136,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
                 await self._handle_button_click(click)
         elif event_type == "page":
             self.current_page = str(data.get("page") or "")
-            if self.current_page != DETAILS_PAGE:
+            if self._details and self.current_page != self._own_page(self._details[0], DETAILS_PAGE):
                 self._stop_details()
             if self.current_page != cf.GRAPH_PAGE:
                 self._stop_graph()
@@ -159,6 +164,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         weather = s.resolve_weather(cfg, sorted(self.hass.states.async_entity_ids("weather")))
         self._config_version += 1
         relays = panel_entities(self.hass, self.device_id, cfg)
+        tiles = self._has_tiles()
         calls = cf.config_calls(
             cfg,
             weather,
@@ -169,9 +175,14 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             relays,
             self._decimals,
             self._room(),
+            self._format if tiles else None,
         )
         for action, data in calls[:-1]:  # config_done last, after the pages
             await self._call(action, data, 0)
+        if tiles:
+            await self._send_tile_texts(cfg)
+            for entity, domain in ((cs.ring_climate(cfg, relays), "climate"), (cs.media_entity(cfg), "media_player")):
+                await self._call(*self._own_page_call(entity, domain), 0)
         self._icon_rules = (await async_get_preview_data(self.hass))["icon_rules"]
         for action, data in cf.entity_page_calls(cfg, self._icon, self._format, self._friendly_name):
             await self._call(action, data, 0)
@@ -186,6 +197,45 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         self.last_settings_sent = datetime.now(UTC)
         self._record("settings_sent", f"{len(calls)} actions")
         self._notify()
+
+    # ----- tiles, climate and media page (firmware ADR 0041) -----
+
+    def _has_tiles(self) -> bool:
+        """Firmware 0.12.0 and newer; older panels keep getting what they know."""
+        return self.hass.services.has_service("esphome", self._service(cs.FEATURE_ACTION))
+
+    async def _send_tile_texts(self, cfg: Mapping[str, Any], entity: str = "") -> None:
+        """The second lines of the tiles (of one entity, or all) and the names of the home values."""
+        calls = cs.slot_info_calls(cfg, self._state, self._get_attr, self._format, entity)
+        if not entity or entity in cf.home_entities(cfg):
+            calls += cs.home_value_label_calls(cfg, self._state, self._get_attr, self._friendly_name)
+        for action, data in calls:
+            await self._call(action, data, 0)
+
+    def _own_page(self, entity: str, default: str) -> str:
+        """The number of the page that shows the details of an entity."""
+        return OWN_PAGES.get(entity.split(".")[0], default) if self._has_tiles() else default
+
+    def _own_page_call(
+        self, entity: str, domain: str, name: str = "", show: bool = False
+    ) -> tuple[str, dict[str, Any]]:
+        """The climate or media page of an entity ("" = take it out of the page ring)."""
+        cfg = self.settings
+        state = self.hass.states.get(entity) if entity else None
+        return cs.page_call(
+            entity,
+            domain,
+            cfg,
+            s.resolve_weather(cfg, sorted(self.hass.states.async_entity_ids("weather"))),
+            self._state,
+            state.attributes if state else {},
+            self._get_attr,
+            self._format,
+            self._friendly_name,
+            dt_util.utcnow(),
+            name,
+            show,
+        )
 
     # ----- details page (firmware ADR 0028) -----
 
@@ -211,10 +261,17 @@ class CustomPanelCoordinator(NSPanelCoordinator):
     async def _show_details(self, entity_id: str, back: str, name: str, icon: str) -> None:
         if not self._icon_rules:
             self._icon_rules = (await async_get_preview_data(self.hass))["icon_rules"]
-        glyph, color, text, line, items = self._details_view(entity_id, icon)
-        title = name or self._friendly_name(entity_id) or entity_id
-        for action, data in cd.show_calls(entity_id, title, glyph, color, text, line, items, self._language()):
-            await self._call(action, data, 0)
+        domain = entity_id.split(".")[0]
+        follow = [entity_id]
+        if self._own_page(entity_id, ""):
+            await self._call(*self._own_page_call(entity_id, domain, name, show=True), 0)
+            follow += [str(v["entity"]) for v in cs.climate_values(self.settings, entity_id)]
+        else:
+            glyph, color, text, line, items = self._details_view(entity_id, icon)
+            title = name or self._friendly_name(entity_id) or entity_id
+            for action, data in cd.show_calls(entity_id, title, glyph, color, text, line, items, self._language()):
+                await self._call(action, data, 0)
+        self._details_name = name
         self._details = (entity_id, icon)
         self._stop_details_tracking()
 
@@ -222,13 +279,16 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         def _changed(_event: Event[EventStateChangedData]) -> None:
             self.entry.async_create_background_task(self.hass, self._update_details(), "nspanel_custom_details")
 
-        self._details_unsub = async_track_state_change_event(self.hass, [entity_id], _changed)
+        self._details_unsub = async_track_state_change_event(self.hass, follow, _changed)
         self._record("details", f"open {entity_id}")
 
     async def _update_details(self) -> None:
         if self._details is None:
             return
         entity, own = self._details
+        if self._own_page(entity, ""):
+            await self._call(*self._own_page_call(entity, entity.split(".")[0], self._details_name), 0)
+            return
         glyph, color, text, line, items = self._details_view(entity, own)
         for action, data in cd.update_calls(entity, glyph, color, text, line, items, self._language()):
             await self._call(action, data, 0)
@@ -236,14 +296,15 @@ class CustomPanelCoordinator(NSPanelCoordinator):
     async def _detail_tap(self, data: Mapping[str, Any]) -> None:
         entity = str(data.get("key") or "")
         state = self.hass.states.get(entity)
-        try:
-            index = int(data.get("index", 0))
-        except (TypeError, ValueError):
+        if state is None:
             return
-        items = cd.buttons(entity.split(".")[0], state.state, state.attributes) if state else []
-        if not 1 <= index <= len(items):
+        item: cd.Button | None
+        if self._own_page(entity, ""):
+            item = cs.tap(state.domain, data, state.attributes)
+        else:
+            item = cd.button_at(cd.buttons(state.domain, state.state, state.attributes), data.get("index"))
+        if item is None:
             return
-        item = items[index - 1]
         domain, service = item.service.split(".")
         try:
             await self.hass.services.async_call(domain, service, {"entity_id": entity, **item.data}, blocking=True)
@@ -284,7 +345,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         """A message in the panel's queue (firmware ADR 0036)."""
         await self._call("notify", dict(message), 0)
 
-    # ----- alarm (firmware ADR 0034) -----
+    # ----- alarm (firmware ADR 0035) -----
 
     def _alarm_call(self, entity: str) -> tuple[str, dict[str, Any]]:
         state = self.hass.states.get(entity)
@@ -376,6 +437,8 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         now = dt_util.now()
         days = [wp.day_slots(forecast, index, now) for index in range(cf.CUSTOM_WEATHER_DAYS)]
         state = self.hass.states.get(weather) if weather else None
+        if self._has_tiles():
+            await self._call(*cs.status_call(cfg, self._format(weather) if weather else "", days[0]), 0)
         if not days[0] and state is not None:
             days[0] = [{"condition": state.state, "temperature": state.attributes.get("temperature")}]
         unit = str((state.attributes.get("temperature_unit") if state else None) or cfg.get("temperature_unit") or "°C")
@@ -430,8 +493,30 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             return {"kind": "confirm"}
         return await super()._handle_button_click(data, remote=remote)
 
+    @property
+    def details_entity(self) -> str | None:
+        """The entity whose details, climate or media page the panel shows."""
+        return self._details[0] if self._details else None
+
     def _remote_component(self, page: str, name: str) -> str | None:
-        return custom_preview.remote_component(page, name, cf.grid_page_count(self.settings))
+        return custom_preview.remote_component(page, name)
+
+    def _remote_page(self, page: str) -> str:
+        return custom_preview.button_page(page)
+
+    async def async_remote_tap(self, page: str, name: str, hold: bool) -> dict[str, Any]:
+        """As for NSPanel Easy; the drawn climate and media page work like the panel's."""
+        if page not in OWN_PAGE_NAMES:
+            return await super().async_remote_tap(page, name, hold)
+        entity = self.details_entity or ""
+        if entity.split(".")[0] != OWN_PAGE_NAMES[page]:
+            relays = panel_entities(self.hass, self.device_id, self.settings)
+            entity = cs.ring_climate(self.settings, relays) if page == "climate" else cs.media_entity(self.settings)
+        state = self.hass.states.get(entity) if entity else None
+        if state is None or (data := cs.drawn_tap(name, state.attributes)) is None:
+            return {"kind": "more_info", "entity": entity} if entity and name != "t_top" else {"kind": "none"}
+        await self._detail_tap({"key": entity, **data})
+        return {"kind": "actions"}
 
     def _room(self) -> str:
         """The panel's area, else its name, for the top bar of home."""
@@ -439,6 +524,14 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         if device is not None and device.area_id and (area := ar.async_get(self.hass).async_get_area(device.area_id)):
             return area.name
         return self.name
+
+    def _ring_entities(self, cfg: Mapping[str, Any]) -> dict[str, list[str]]:
+        """Entity -> the climate or media entities of the page ring whose page it changes."""
+        climate = cs.ring_climate(cfg, panel_entities(self.hass, self.device_id, cfg))
+        found: dict[str, list[str]] = {e: [e] for e in (climate, cs.media_entity(cfg)) if e}
+        for value in cs.climate_values(cfg, climate) if climate else []:
+            found.setdefault(str(value["entity"]), []).append(climate)
+        return found
 
     @callback
     def _stop_tracking(self) -> None:
@@ -457,8 +550,11 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         self._utilities = cf.utility_entities(cfg)
         self._wake = set(screen.wake_up_sensors(cfg))
         self._clocks = set(rc.room_clocks(self.hass, self._area_id()))
+        ring = self._ring_entities(cfg)
         extra = {e for e in (weather, cf.qrcode_entity(cfg), ca.alarm_entity(cfg)) if e} | self._clocks
-        entities = sorted(set(self._slots) | texts | home | set(self._rows) | set(self._utilities) | self._wake | extra)
+        entities = sorted(
+            set(self._slots) | texts | home | set(self._rows) | set(self._utilities) | self._wake | extra | set(ring)
+        )
         if not entities:
             return
 
@@ -485,10 +581,15 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         if entity in self._wake and self._state(entity) in ON_STATES:
             await self._call("wake", {}, 0)  # wake on motion (firmware ADR 0031)
         state = cf.slot_state(entity, self._state)
+        tiles = self._has_tiles()
         for page, slot in self._slots.get(entity, []):
             await self._call("slot_state", {"page": page, "slot": slot, "state": state}, 0)
+        if tiles:
+            await self._send_tile_texts(self.settings, entity)
+            for ring_entity in self._ring_entities(self.settings).get(entity, []):
+                await self._call(*self._own_page_call(ring_entity, ring_entity.split(".")[0]), 0)
         if home_text:
-            for action, data in cf.home_text_calls(self.settings, weather, self._state, self._get_attr):
+            for action, data in cf.home_text_calls(self.settings, weather, self._state, self._get_attr, tiles):
                 await self._call(action, data, 0)
         cfg = self.settings
         for page, row, item in self._rows.get(entity, []):
@@ -512,6 +613,8 @@ class CustomPanelCoordinator(NSPanelCoordinator):
                 await self._call(*cf.utility_call(index, group, cfg, self._state, self._get_attr, self._decimals), 0)
         if home:
             relays = panel_entities(self.hass, self.device_id, self.settings)
-            calls = cf.home_calls(self.settings, self._state, self._get_attr, self._decimals, relays)
+            calls = cf.home_calls(
+                self.settings, self._state, self._get_attr, self._decimals, relays, self._format if tiles else None
+            )
             for action, data in calls:
                 await self._call(action, data, 0)

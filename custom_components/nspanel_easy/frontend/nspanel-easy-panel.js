@@ -169,6 +169,8 @@ const TEXTS = {
     live_p_qrcode: "QR code",
     live_p_screensaver: "Screensaver",
     live_p_climate: "Climate",
+    live_p_media: "Media",
+    live_p_homebuttons: "Home buttons",
     live_p_light: "Light details",
     live_p_cover: "Cover details",
     live_p_fan: "Fan details",
@@ -337,6 +339,8 @@ const TEXTS = {
     live_p_qrcode: "QR-code",
     live_p_screensaver: "Screensaver",
     live_p_climate: "Klimaat",
+    live_p_media: "Media",
+    live_p_homebuttons: "Knoppen van home",
     live_p_light: "Lichtdetails",
     live_p_cover: "Zonweringdetails",
     live_p_fan: "Ventilatordetails",
@@ -407,10 +411,21 @@ const screenSvg = (r, live = false) => {
     const box = it.crop
       ? `<svg x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" viewBox="${it.x} ${it.y} ${it.w} ${it.h}"><image href="${esc(it.crop)}" width="${r.width}" height="${r.height}" /></svg>`
       : it.box
-        ? `<rect x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" fill="${esc(it.box)}" />`
+        ? `<rect x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${it.radius || 0}" fill="${esc(it.box)}"${it.border ? ` stroke="${esc(it.border)}"` : ""} />`
         : "";
     let content = "";
-    if (it.qr) {
+    if (it.arc !== undefined) {
+      // The dial of the climate page: 270 degrees, from the bottom left; "arc" is the part up to the target
+      const r2 = it.w / 2 - 7;
+      const cx = it.x + it.w / 2;
+      const cy = it.y + it.h / 2;
+      const at = (part) => {
+        const a = ((135 + 270 * part) * Math.PI) / 180;
+        return `${cx + r2 * Math.cos(a)} ${cy + r2 * Math.sin(a)}`;
+      };
+      const line = (part, color) => `<path d="M ${at(0)} A ${r2} ${r2} 0 ${part > 2 / 3 ? 1 : 0} 1 ${at(part)}" fill="none" stroke="${esc(color)}" stroke-width="14" stroke-linecap="round" />`;
+      content = line(1, it.track) + (it.arc < 0 ? "" : line(Math.max(it.arc, 0.001), it.color));
+    } else if (it.qr) {
       // Only a sign of the code: its text stays on the server
       const size = Math.min(it.w, it.h) * 0.7;
       content = `<rect x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" fill="#ffffff" />
@@ -438,12 +453,12 @@ const screenSvg = (r, live = false) => {
       const anchor = it.align === "left" ? "start" : it.align === "right" ? "end" : "middle";
       const x = it.align === "left" ? it.x + 2 : it.align === "right" ? it.x + it.w - 2 : it.x + it.w / 2;
       const size = Math.min(it.size || 24, it.h) * 0.8;
-      content = `<text x="${x}" y="${it.y + it.h / 2}" font-size="${size}" fill="${esc(it.color)}" text-anchor="${anchor}"
+      content = `<text x="${x}" y="${it.y + it.h / 2}" font-size="${size}"${it.bold ? ' font-weight="600"' : ""} fill="${esc(it.color)}" text-anchor="${anchor}"
           dominant-baseline="central" textLength="${it.w - 4}" lengthAdjust="spacingAndGlyphs" data-max="${it.w - 4}">${esc(String(it.text))}</text>`;
     }
     return `<g${card}>${box}${content}${it.card || live ? `<rect x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" fill="transparent" />` : ""}</g>`;
   });
-  const svg = `<svg class="pv-screen" viewBox="0 0 ${r.width} ${r.height}" xmlns="http://www.w3.org/2000/svg" font-family="Sarasa Gothic, Noto Sans, Roboto, sans-serif">
+  const svg = `<svg class="pv-screen" viewBox="0 0 ${r.width} ${r.height}" xmlns="http://www.w3.org/2000/svg" font-family="${r.font ? `${esc(r.font)}, ` : ""}Sarasa Gothic, Noto Sans, Roboto, sans-serif">
       <rect width="${r.width}" height="${r.height}" fill="${esc(r.background)}" />${
         r.background_picture ? `<image href="${esc(r.background_picture)}" width="${r.width}" height="${r.height}" />` : ""
       }${parts.join("")}</svg>`;
@@ -821,10 +836,11 @@ class NSPanelEasyPanel extends HTMLElement {
   _pageName(page) {
     const n = Number(page.slice(-2));
     if (page === "home") return this._t("live_p_home");
-    if (page.startsWith("buttonpage")) return this._t("live_p_buttons", { n });
+    if (page.startsWith("homebuttons")) return this._t("live_p_homebuttons");
+    if (page.startsWith("buttonpage")) return this._t("live_p_buttons", { n: Number(page.slice(10, 12)) }) + (page.endsWith("-2") ? " (7-8)" : "");
     if (page.startsWith("entitypage")) return this._t("live_p_entities", { n });
     if (page.startsWith("weather")) return this._t("live_p_weather", { n });
-    if (["utilities", "qrcode", "screensaver", "climate", "light", "cover", "fan", "switch", "media_player", "alarm", "boot", "notification", "details", "graph", "timer", "countdown", "thermostat", "diagnostics"].includes(page)) {
+    if (["utilities", "qrcode", "screensaver", "climate", "media", "light", "cover", "fan", "switch", "media_player", "alarm", "boot", "notification", "details", "graph", "timer", "countdown", "thermostat", "diagnostics"].includes(page)) {
       return this._t(`live_p_${page}`);
     }
     return page;
@@ -2199,6 +2215,7 @@ Object.assign(TEXTS.en, {
   o_thermo_relay2: "Relay 2",
   f_custom_temp_offset: "Temperature sensor offset",
   f_custom_alarm_entity: "Alarm",
+  f_custom_media_entity: "Media page: media player (firmware 0.12.0)",
   f_custom_alarm_exit_s: "Alarm exit delay (countdown)",
   f_custom_alarm_entry_s: "Alarm entry delay (countdown)",
   f_custom_home_after_s: "Back to home after (0 = never)",
@@ -2276,6 +2293,7 @@ Object.assign(TEXTS.en, {
   s_left: "left",
   s_right: "right",
   card_home_value: "Home value {n}",
+  f_hv_name: "Name (custom firmware)",
   f_hv_icon: "Icon",
   f_hv_icon_color: "Icon colour",
   f_hv_label_color: "Text colour",
@@ -2385,6 +2403,8 @@ Object.assign(TEXTS.en, {
   pv_page_qrcode: "QR code",
   pv_page_screensaver: "Screensaver",
   pv_page_climate: "Climate",
+  pv_page_media: "Media",
+  pv_page_homebuttons: "Home buttons",
   f_date_format: "Date format",
   f_time_format: "Time format",
   f_compact_unit_display: "Compact units (21\u00b0C)",
@@ -2507,6 +2527,7 @@ Object.assign(TEXTS.nl, {
   o_thermo_relay2: "Relais 2",
   f_custom_temp_offset: "Correctie temperatuursensor",
   f_custom_alarm_entity: "Alarm",
+  f_custom_media_entity: "Mediapagina: mediaspeler (firmware 0.12.0)",
   f_custom_alarm_exit_s: "Vertraging bij inschakelen (aftellen)",
   f_custom_alarm_entry_s: "Vertraging bij binnenkomst (aftellen)",
   f_custom_home_after_s: "Terug naar home na (0 = nooit)",
@@ -2584,6 +2605,7 @@ Object.assign(TEXTS.nl, {
   s_left: "links",
   s_right: "rechts",
   card_home_value: "Startwaarde {n}",
+  f_hv_name: "Naam (custom firmware)",
   f_hv_icon: "Icoon",
   f_hv_icon_color: "Icoonkleur",
   f_hv_label_color: "Tekstkleur",
@@ -2693,6 +2715,8 @@ Object.assign(TEXTS.nl, {
   pv_page_qrcode: "QR-code",
   pv_page_screensaver: "Screensaver",
   pv_page_climate: "Klimaat",
+  pv_page_media: "Media",
+  pv_page_homebuttons: "Knoppen van home",
   f_date_format: "Datumnotatie",
   f_time_format: "Tijdnotatie",
   f_compact_unit_display: "Compacte eenheden (21\u00b0C)",
@@ -3101,6 +3125,7 @@ const CARDS = [
     tone: "green",
     keys: ["home_values"],
     fields: [
+      homeValueField(n, "name", { text: {} }, ""),
       homeValueField(n, "icon", { icon: {} }, ""),
       homeValueField(n, "icon_color", { color_rgb: {} }, [200, 204, 200]),
       homeValueField(n, "label_color", { color_rgb: {} }, [200, 204, 200]),
@@ -3192,7 +3217,7 @@ const CARDS = [
     keys: ["climate_values", "water_heater_values", "humidifier_values"],
     fields: ["climate_values", "water_heater_values", "humidifier_values"].map((key) => ({
       key,
-      object: { multiple: true, fields: [["entity", { entity: {} }], ["icon", { icon: {} }], ["icon_color", COLOR], ["label_color", COLOR]] },
+      object: { multiple: true, fields: [["entity", { entity: {} }], ["name", { text: {} }], ["icon", { icon: {} }], ["icon_color", COLOR], ["label_color", COLOR]] },
       selector: {},
       get: (s) => s[key] || [],
       set: (s, v) => (s[key] = (Array.isArray(v) ? v : []).map(clean).slice(0, 4)),
@@ -3204,7 +3229,7 @@ const CARDS = [
     id: "custom",
     icon: "mdi:palette-swatch-outline",
     tone: "info",
-    keys: ["custom_theme", "custom_language", "custom_sleep_s", "custom_brightness", "custom_home_after_s", "custom_idle_s", "custom_night_brightness", "custom_night_from", "custom_night_to", "custom_timer", "custom_thermostat_relay", "custom_temp_offset", "custom_alarm_entity", "custom_alarm_exit_s", "custom_alarm_entry_s"],
+    keys: ["custom_theme", "custom_language", "custom_sleep_s", "custom_brightness", "custom_home_after_s", "custom_idle_s", "custom_night_brightness", "custom_night_from", "custom_night_to", "custom_timer", "custom_thermostat_relay", "custom_temp_offset", "custom_media_entity", "custom_alarm_entity", "custom_alarm_exit_s", "custom_alarm_entry_s"],
     fields: [
       {
         key: "custom_theme",
@@ -3236,6 +3261,7 @@ const CARDS = [
         set: (s, v) => (s.custom_thermostat_relay = Number(v) || 0),
       },
       { ...plain("custom_temp_offset", { number: { min: -10, max: 10, step: 0.1, mode: "box", unit_of_measurement: "\u00b0C" } }), get: (s) => s.custom_temp_offset ?? 0 },
+      entity("custom_media_entity", "media_player"),
       entity("custom_alarm_entity", "alarm_control_panel"),
       { ...plain("custom_alarm_exit_s", { number: { min: 1, max: 3600, mode: "box", unit_of_measurement: "s" } }), get: (s) => s.custom_alarm_exit_s ?? 30 },
       { ...plain("custom_alarm_entry_s", { number: { min: 1, max: 3600, mode: "box", unit_of_measurement: "s" } }), get: (s) => s.custom_alarm_entry_s ?? 30 },
@@ -3704,8 +3730,11 @@ class NSPanelEasyEditor extends HTMLElement {
   _pvTabs() {
     const pages = this._pv.now?.pages || PV_TABS;
     const shown = WEATHER_PAGES.includes(this._pvPage) ? "weather01" : this._pvPage;
+    // "-2": the second part of a page of buttons on the custom firmware, which shows 6 of the 8 at a time
     const label = (pg) =>
-      pg === "home"
+      pg.endsWith("-2")
+        ? `${label(pg.slice(0, -2))} (${pg.startsWith("home") ? "7" : "7-8"})`
+        : pg === "home"
         ? this._t("pv_page_home")
         : PV_PAGES.includes(pg)
           ? this._t(pg.startsWith("entity") ? "pv_page_entities" : "pv_page_buttons", { n: Number(pg.slice(-2)) })
@@ -3746,7 +3775,7 @@ class NSPanelEasyEditor extends HTMLElement {
       const now = await this._ws(base);
       const draft = this.dirty && !this._invalid() ? await this._ws({ ...base, settings: this._draft }) : null;
       this._pv = { now, draft };
-      if (now.pages) this._pvPage = now.page; // a page that is not drawn for this firmware: its home page
+      this._pvPage = now.page; // a page that is not drawn for this firmware: its home page
     } catch (err) {
       const note = this.querySelector(".pv-release");
       if (err?.code === "unavailable" && note) note.textContent = this._t("pv_no_layout");
@@ -4278,7 +4307,9 @@ class NSPanelEasyEditor extends HTMLElement {
             ? `entitypage0${id.slice(-1)}`
             : id === "chips" || id === "entity_options"
               ? this._pvPage
-              : "home";
+              : id === "home_buttons" && this._pv.now?.pages?.includes("homebuttons")
+                ? "homebuttons"
+                : "home";
         if (page !== this._pvPage) {
           this._pvPage = page;
           this._schedulePreview(0);

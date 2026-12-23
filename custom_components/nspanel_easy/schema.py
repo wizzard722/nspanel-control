@@ -107,6 +107,7 @@ GROUPS: dict[str, list[str]] = {
         "custom_thermostat_relay",
         "custom_temp_offset",
         "custom_alarm_entity",
+        "custom_media_entity",
         "custom_alarm_exit_s",
         "custom_alarm_entry_s",
     ],
@@ -403,6 +404,7 @@ SETTINGS_SCHEMA = vol.Schema(
         vol.Optional("custom_thermostat_relay"): vol.In([0, 1, 2]),
         vol.Optional("custom_temp_offset"): vol.All(vol.Coerce(float), vol.Range(min=-10, max=10)),
         vol.Optional("custom_alarm_entity"): vol.Any("", vol.Match(r"^alarm_control_panel\.\w+$")),
+        vol.Optional("custom_media_entity"): vol.Any("", vol.Match(r"^media_player\.\w+$")),
         vol.Optional("custom_alarm_exit_s"): vol.All(vol.Coerce(int), vol.Range(min=1, max=3600)),
         vol.Optional("custom_alarm_entry_s"): vol.All(vol.Coerce(int), vol.Range(min=1, max=3600)),
     }

@@ -384,14 +384,16 @@ class NSPanelCoordinator:
     def _panel_device_ids(self) -> list[str]:
         return [device.id for device in dr.async_get(self.hass).devices.values() if device.model in DEVICE_MODELS]
 
+    def _service(self, action: str) -> str:
+        """ESPHome names a device's actions with "-" in its name as "_" (nspanel-dev -> esphome.nspanel_dev_...)."""
+        return f"{(self._prefix or '').replace('-', '_')}_{action}"
+
     async def _call(self, action: str, data: dict[str, Any], delay_ms: int | None = None) -> None:
         prefix = self._prefix
         if not prefix:
             return
         try:
-            # ESPHome names a device's actions with "-" in its name as "_" (nspanel-dev -> esphome.nspanel_dev_...)
-            service = f"{prefix.replace('-', '_')}_{action}"
-            await self.hass.services.async_call("esphome", service, data, blocking=True)
+            await self.hass.services.async_call("esphome", self._service(action), data, blocking=True)
         except HomeAssistantError as err:
             _LOGGER.warning("NSPanel %s: action %s failed: %s", prefix, action, err)
             self._record("action_failed", f"{action}: {err}", error=True)
@@ -923,6 +925,10 @@ class NSPanelCoordinator:
     def _remote_component(self, page: str, name: str) -> str | None:
         return remote_component(page, name)
 
+    def _remote_page(self, page: str) -> str:
+        """The page of the settings behind a drawn page."""
+        return page
+
     async def async_remote_tap(self, page: str, name: str, hold: bool) -> dict[str, Any]:
         """A tap on the drawn screen of the NSPanels page, carried out as the same tap on the panel would be.
 
@@ -934,7 +940,11 @@ class NSPanelCoordinator:
             return {"kind": "none"}
         if component.startswith("page:"):
             return {"kind": "page", "page": component[len("page:") :]}
-        data = {"page": page, "component": component, "command": "long_click" if hold else "short_click"}
+        data = {
+            "page": self._remote_page(page),
+            "component": component,
+            "command": "long_click" if hold else "short_click",
+        }
         return await self._handle_button_click(data, remote=True) or {"kind": "none"}
 
     async def _handle_button_click(self, data: Mapping[str, Any], *, remote: bool = False) -> dict[str, Any] | None:

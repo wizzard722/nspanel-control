@@ -7,6 +7,7 @@ state, so they are easy to test (ADR 0023 of this integration).
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -56,9 +57,9 @@ DAY_NAMES = {
 }
 TODAY = {"en": "Today", "nl": "Vandaag"}
 
-# Ready-made themes for the custom firmware (its theme action): one colour per role, as RGB. "default-dark" is
-# what the compiled screen shows; "graphite", the default, has the colours of the mockups (ADR 0033). The light
-# themes suit the white housing (ADR 0025).
+# Ready-made themes for the custom firmware (its theme action): one colour per role, as RGB. "graphite", the
+# default, has the colours of the mockups, as compiled into the display (ADR 0033, 0035). The light themes suit the
+# white housing (ADR 0025).
 THEMES: dict[str, dict[str, Any]] = {
     "default-dark": {
         "background": [11, 26, 46],
@@ -70,9 +71,9 @@ THEMES: dict[str, dict[str, Any]] = {
         "tile_pressed": [42, 85, 133],
     },
     "graphite": {
-        "background": [16, 16, 24],  # the mockups' #0d1015; the 16-bit screen would show that one greenish
-        "tile": [26, 31, 39],
-        "nav": [21, 26, 33],
+        "background": [8, 12, 16],  # as compiled into the display; the mockups' colours turn greenish in 16 bits
+        "tile": [24, 28, 40],
+        "nav": [35, 42, 53],
         "text_color": [232, 236, 242],
         "muted": [142, 152, 168],
         "accent": [245, 165, 36],
@@ -143,6 +144,7 @@ UNAVAILABLE = ("unavailable", "unknown")
 Call = tuple[str, dict[str, Any]]
 StateGetter = Callable[[str], str | None]
 AttrGetter = Callable[[str, str], Any]
+ValueFormatter = Callable[[str], str]  # entity -> formatted state
 
 # Weather condition -> MDI icon, for the home page.
 WEATHER_ICONS = {
@@ -176,6 +178,15 @@ def slot_state(entity: str, get_state: StateGetter) -> int:
     return 1 if state in ON_STATES else 0
 
 
+# Domains that do something, instead of being on or off: a centred tile.
+CENTERED = ("scene", "script", "button", "input_button")
+
+
+def state_entity(button: Mapping[str, Any]) -> str:
+    """The entity whose state a button shows."""
+    return str(button["state_entity"] if is_entity(button.get("state_entity")) else button["entity"])
+
+
 def _slot(
     page: int,
     slot: int,
@@ -184,15 +195,18 @@ def _slot(
     get_attr: AttrGetter,
     friendly_name: Callable[[str], str],
     theme: Mapping[str, Any],
+    tiles: bool = False,
 ) -> Call:
     button = button or {}
     entity = str(button.get("entity") or "")
     if not is_entity(entity):
         empty = {"icon": "", "label": "", "state": 0, "color_on": 0, "color_off": 0}
         return ("slot", {"page": page, "slot": slot, **empty})
-    state_entity = str(button.get("state_entity") or "") if is_entity(button.get("state_entity")) else entity
     icon = icon_char(button.get("icon")) or icon_char(get_attr(entity, "icon")) or icon_char("mdi:help-circle-outline")
     on_color = button.get("icon_color") or theme.get("accent")
+    off_color = theme.get("text_color")
+    if tiles:  # firmware 0.12.0: a tile that is off is quiet; a scene keeps its colour
+        off_color = on_color if entity.split(".")[0] in CENTERED else theme.get("muted")
     return (
         "slot",
         {
@@ -200,9 +214,9 @@ def _slot(
             "slot": slot,
             "icon": icon,
             "label": str(button.get("name") or friendly_name(entity)),
-            "state": slot_state(state_entity, get_state),
+            "state": slot_state(state_entity(button), get_state),
             "color_on": rgb565(on_color),
-            "color_off": rgb565(theme.get("text_color")),
+            "color_off": rgb565(off_color),
         },
     )
 
@@ -228,7 +242,7 @@ def theme_call(settings: Mapping[str, Any]) -> Call:
     return ("theme", data)
 
 
-def settings_call(settings: Mapping[str, Any], relays: Mapping[str, str] | None = None) -> Call:
+def settings_call(settings: Mapping[str, Any], relays: Mapping[str, str] | None = None, tiles: bool = False) -> Call:
     """The settings action. A hardware button switches its relay itself when it has no entity or its own relay."""
     hw = hardware_settings(settings)
     relays = relays or {}
@@ -249,8 +263,8 @@ def settings_call(settings: Mapping[str, Any], relays: Mapping[str, str] | None 
             "home_after_s": int(settings.get(CONF_HOME_AFTER_S, 0) or 0),
             "decimal_separator": str(settings.get(CONF_DECIMAL_SEPARATOR) or "."),
             "temp_decimals": 1,
-            "temp_unit": str(settings.get(CONF_TEMPERATURE_UNIT) or "°C"),
-            "unit_space": not bool(settings.get("compact_unit_display", False)),
+            "temp_unit": "°" if tiles else str(settings.get(CONF_TEMPERATURE_UNIT) or "°C"),
+            "unit_space": not tiles and not bool(settings.get("compact_unit_display", False)),
         },
     )
 
@@ -265,14 +279,18 @@ def grid_page_count(settings: Mapping[str, Any]) -> int:
 
 
 def slot_calls(
-    settings: Mapping[str, Any], get_state: StateGetter, get_attr: AttrGetter, friendly_name: Callable[[str], str]
+    settings: Mapping[str, Any],
+    get_state: StateGetter,
+    get_attr: AttrGetter,
+    friendly_name: Callable[[str], str],
+    tiles: bool = False,
 ) -> list[Call]:
     t = theme(settings)
     calls: list[Call] = []
     home = settings.get(CONF_HOME_BUTTONS) or []
     for index in range(CUSTOM_HOME_SLOTS):
         button = home[index] if index < len(home) and isinstance(home[index], Mapping) else None
-        calls.append(_slot(0, index + 1, button, get_state, get_attr, friendly_name, t))
+        calls.append(_slot(0, index + 1, button, get_state, get_attr, friendly_name, t, tiles))
     pages = settings.get("button_pages", [])
     for page_index in range(grid_page_count(settings)):
         page = pages[page_index]
@@ -280,60 +298,74 @@ def slot_calls(
         buttons = page.get("buttons", [])
         for index in range(CUSTOM_GRID_SLOTS):
             button = buttons[index] if index < len(buttons) and isinstance(buttons[index], Mapping) else None
-            calls.append(_slot(page_index + 1, index + 1, button, get_state, get_attr, friendly_name, t))
+            calls.append(_slot(page_index + 1, index + 1, button, get_state, get_attr, friendly_name, t, tiles))
     return calls
+
+
+def used_slots(settings: Mapping[str, Any]) -> list[tuple[int, int, Mapping[str, Any]]]:
+    """The slots with an entity: page (0 = the home buttons), slot and button."""
+    rows = [(0, (settings.get(CONF_HOME_BUTTONS) or [])[:CUSTOM_HOME_SLOTS])]
+    pages = settings.get("button_pages", [])
+    for index in range(grid_page_count(settings)):
+        rows.append((index + 1, pages[index].get("buttons", [])[:CUSTOM_GRID_SLOTS]))
+    return [
+        (page, slot, button)
+        for page, buttons in rows
+        for slot, button in enumerate(buttons, start=1)
+        if isinstance(button, Mapping) and is_entity(button.get("entity"))
+    ]
 
 
 def slot_entities(settings: Mapping[str, Any]) -> dict[str, list[tuple[int, int]]]:
     """Entity whose state a slot shows -> the slots (page, slot) that show it."""
     result: dict[str, list[tuple[int, int]]] = {}
-
-    def add(button: Any, page: int, slot: int) -> None:
-        if not isinstance(button, Mapping) or not is_entity(button.get("entity")):
-            return
-        entity = str(button["state_entity"]) if is_entity(button.get("state_entity")) else str(button["entity"])
-        result.setdefault(entity, []).append((page, slot))
-
-    home = settings.get(CONF_HOME_BUTTONS) or []
-    for index, button in enumerate(home[:CUSTOM_HOME_SLOTS]):
-        add(button, 0, index + 1)
-    pages = settings.get("button_pages", [])
-    for page_index in range(grid_page_count(settings)):
-        for index, button in enumerate(pages[page_index].get("buttons", [])[:CUSTOM_GRID_SLOTS]):
-            add(button, page_index + 1, index + 1)
+    for page, slot, button in used_slots(settings):
+        result.setdefault(state_entity(button), []).append((page, slot))
     return result
+
+
+def degrees(value: Any, settings: Mapping[str, Any], decimals: int = 1) -> str:
+    """A temperature without its unit, as in the mockups: "20.5°"; "" when it is no number."""
+    if (temp := as_number(value)) is None:
+        return ""
+    text = f"{round(temp, decimals) + 0.0:.{decimals}f}"  # + 0.0: no "-0"
+    return text.replace(".", str(settings.get(CONF_DECIMAL_SEPARATOR) or ".")) + "°"
 
 
 def temperature(value: Any, settings: Mapping[str, Any]) -> str:
     """A temperature as the panel shows it; "" when it is no number."""
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
+    if (temp := as_number(value)) is None:
         return ""
-    text = f"{number:.1f}".replace(".", str(settings.get(CONF_DECIMAL_SEPARATOR) or "."))
+    text = f"{temp:.1f}".replace(".", str(settings.get(CONF_DECIMAL_SEPARATOR) or "."))
     space = "" if settings.get("compact_unit_display") else " "
     return f"{text}{space}{settings.get(CONF_TEMPERATURE_UNIT) or '°C'}"
 
 
+def outdoor_temperature(settings: Mapping[str, Any], weather: str, get_state: StateGetter, get_attr: AttrGetter) -> Any:
+    """The outdoor temperature: of its own entity, else of the weather entity."""
+    entity = str(settings.get("outdoor_temp_entity") or "")
+    if is_entity(entity) and not entity.startswith("weather."):
+        return get_state(entity)
+    source = entity if is_entity(entity) else weather
+    return get_attr(source, "temperature") if source else None
+
+
 def home_text_calls(
-    settings: Mapping[str, Any], weather: str, get_state: StateGetter, get_attr: AttrGetter
+    settings: Mapping[str, Any], weather: str, get_state: StateGetter, get_attr: AttrGetter, tiles: bool = False
 ) -> list[Call]:
     """Outdoor and indoor temperature and the weather icon on the home page."""
-    outdoor_entity = str(settings.get("outdoor_temp_entity") or "")
-    if settings.get("show_outdoor_temp", True) is False:
-        outdoor = ""
-    elif is_entity(outdoor_entity) and not outdoor_entity.startswith("weather."):
-        outdoor = temperature(get_state(outdoor_entity), settings)
-    else:
-        source = outdoor_entity if is_entity(outdoor_entity) else weather
-        outdoor = temperature(get_attr(source, "temperature"), settings) if source else ""
+    temp = degrees if tiles else temperature
+    outdoor = ""
+    if settings.get("show_outdoor_temp", True) is not False:
+        value = outdoor_temperature(settings, weather, get_state, get_attr)
+        outdoor = degrees(value, settings, 0) if tiles else temperature(value, settings)
     indoor_entity = str(settings.get("indoor_temp_entity") or "")
     if settings.get("show_indoor_temp", True) is False:
         indoor = " "  # a space: show nothing, not the panel's own sensor
     elif indoor_entity.startswith("climate."):
-        indoor = temperature(get_attr(indoor_entity, "current_temperature"), settings)
+        indoor = temp(get_attr(indoor_entity, "current_temperature"), settings)
     elif is_entity(indoor_entity):
-        indoor = temperature(get_state(indoor_entity), settings)
+        indoor = temp(get_state(indoor_entity), settings)
     else:
         indoor = ""  # the panel's own sensor
     condition = get_state(weather) if weather else None
@@ -372,9 +404,16 @@ def value_text(value: Any, unit: Any, decimals: int | None, settings: Mapping[st
 
 
 def home_value_calls(
-    settings: Mapping[str, Any], get_state: StateGetter, get_attr: AttrGetter, get_decimals: DecimalsGetter
+    settings: Mapping[str, Any],
+    get_state: StateGetter,
+    get_attr: AttrGetter,
+    get_decimals: DecimalsGetter,
+    fmt: ValueFormatter | None = None,
 ) -> list[Call]:
-    """The 4 values on home: icon, its colour and the formatted state; unused ones empty (hidden)."""
+    """The 4 values on home: icon, its colour and the formatted state; unused ones empty (hidden).
+
+    With ``fmt`` a state that is no number is shown in words ("Closed", not "off").
+    """
     t = theme(settings)
     values = settings.get(CONF_HOME_VALUES) or []
     calls: list[Call] = []
@@ -388,6 +427,8 @@ def home_value_calls(
             icon_char(value.get("icon")) or icon_char(get_attr(entity, "icon")) or icon_char("mdi:information-outline")
         )
         text = value_text(get_state(entity), get_attr(entity, "unit_of_measurement"), get_decimals(entity), settings)
+        if fmt is not None and as_number(get_state(entity)) is None:
+            text = fmt(entity)
         color = rgb565(value.get("icon_color") or t.get("text_color"))
         calls.append(("home_value", {"index": index, "icon": icon, "value": text, "color": color}))
     return calls
@@ -443,9 +484,10 @@ def home_calls(
     get_attr: AttrGetter,
     get_decimals: DecimalsGetter,
     relays: Mapping[str, str] | None = None,
+    fmt: ValueFormatter | None = None,
 ) -> list[Call]:
     return [
-        *home_value_calls(settings, get_state, get_attr, get_decimals),
+        *home_value_calls(settings, get_state, get_attr, get_decimals, fmt),
         *chip_calls(settings, get_state, get_attr),
         *hw_bar_calls(settings, get_state, relays or {}),
     ]
@@ -472,7 +514,6 @@ def entity_page_count(settings: Mapping[str, Any]) -> int:
 
 
 IconGetter = Callable[[str, str], str]  # (entity, own icon) -> mdi icon name
-ValueFormatter = Callable[[str], str]  # entity -> formatted state
 
 
 def entity_row_call(
@@ -535,10 +576,10 @@ def weather_day_calls(
     for index in range(CUSTOM_WEATHER_DAYS):
         slots = days[index] if index < len(days) else []
         name = TODAY.get(language, TODAY["en"]) if index == 0 else names[(first_weekday + index) % 7]
-        highs = [v for s in slots if (v := _float(s.get("temperature"))) is not None]
-        lows = [v for s in slots if (v := _float(s.get("templow"))) is not None] or highs
+        highs = [v for s in slots if (v := as_number(s.get("temperature"))) is not None]
+        lows = [v for s in slots if (v := as_number(s.get("templow"))) is not None] or highs
         condition = next((str(s["condition"]) for s in slots if s.get("condition")), "")
-        rain = [v for s in slots if (v := _float(s.get("precipitation"))) is not None]
+        rain = [v for s in slots if (v := as_number(s.get("precipitation"))) is not None]
         extra = (
             f"{sum(rain):.1f}".replace(".", str(settings.get(CONF_DECIMAL_SEPARATOR) or ".")) + " mm" if rain else ""
         )
@@ -558,13 +599,14 @@ def weather_day_calls(
     return calls
 
 
-def _float(value: Any) -> float | None:
+def as_number(value: Any) -> float | None:
     if isinstance(value, bool):
         return None
     try:
-        return float(value)
+        number = float(value)
     except (TypeError, ValueError):
         return None
+    return number if math.isfinite(number) else None
 
 
 CUSTOM_QR_MAX = 200  # characters the firmware's QR code takes
@@ -618,7 +660,7 @@ def utility_call(
 
     flow = 0
     reference = str(group.get("line_ref") or "")
-    if is_entity(reference) and (number := _float(get_state(reference))) is not None:
+    if is_entity(reference) and (number := as_number(get_state(reference))) is not None:
         flow = (number > 0) - (number < 0)
         if group.get("line_inverted"):
             flow = -flow
@@ -675,12 +717,12 @@ def graph_points(history: list[str], low: Any = None, high: Any = None) -> tuple
     Scaled to 0-255 between the bounds (the value's own, else the lowest and highest value), gaps filled with the
     value before (leading gaps with the first value). Returns the comma separated points and the numbers found.
     """
-    numbers = [_float(v) if v != "" else None for v in history[1:]][-GRAPH_POINTS:]
+    numbers = [as_number(v) if v != "" else None for v in history[1:]][-GRAPH_POINTS:]
     found = [n for n in numbers if n is not None]
     if not found:
         return "", []
-    bottom = _float(low)
-    top = _float(high)
+    bottom = as_number(low)
+    top = as_number(high)
     bottom = min(found) if bottom is None else bottom
     top = max(found) if top is None else top
     if top <= bottom:
@@ -744,7 +786,7 @@ def night_call(settings: Mapping[str, Any]) -> Call:
 def feature_calls(settings: Mapping[str, Any]) -> list[Call]:
     """Kitchen timer, thermostat and calibration (firmware ADR 0032, 0033)."""
     relay = int(settings.get(CONF_THERMOSTAT_RELAY, 0) or 0)
-    offset = _float(settings.get(CONF_TEMP_OFFSET))
+    offset = as_number(settings.get(CONF_TEMP_OFFSET))
     return [
         ("timer_page", {"enabled": bool(settings.get(CONF_TIMER))}),
         ("thermostat", {"relay": relay if relay in (1, 2) else 0}),
@@ -766,16 +808,21 @@ def config_calls(
     relays: Mapping[str, str] | None = None,
     get_decimals: DecimalsGetter | None = None,
     room: str = "",
+    fmt: ValueFormatter | None = None,
 ) -> list[Call]:
-    """Everything the panel needs after it starts, ending with config_done."""
+    """Everything the panel needs after it starts, ending with config_done.
+
+    ``fmt`` is only given for firmware with the tile screens (0.12.0): then the texts are in their form.
+    """
+    tiles = fmt is not None
     return [
-        settings_call(settings, relays),
+        settings_call(settings, relays, tiles),
         theme_call(settings),
         ("grid_pages", {"count": grid_page_count(settings)}),
-        *slot_calls(settings, get_state, get_attr, friendly_name),
-        *home_text_calls(settings, weather, get_state, get_attr),
+        *slot_calls(settings, get_state, get_attr, friendly_name, tiles),
+        *home_text_calls(settings, weather, get_state, get_attr, tiles),
         ("home_text", {"field": "room", "value": room}),
-        *home_calls(settings, get_state, get_attr, get_decimals or (lambda _e: None), relays),
+        *home_calls(settings, get_state, get_attr, get_decimals or (lambda _e: None), relays, fmt),
         screensaver_call(settings),
         night_call(settings),
         *feature_calls(settings),

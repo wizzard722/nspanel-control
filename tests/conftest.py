@@ -1,4 +1,4 @@
-"""Fixtures for the NSPanel Easy tests."""
+"""Fixtures for the NSPanel Control tests."""
 
 from __future__ import annotations
 

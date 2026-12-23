@@ -3,11 +3,25 @@
 ## Unreleased
 
 **New**
-- Custom firmware panels get the display file of firmware release v0.11.0, about 2 MB smaller; the HMI editor follows
-  its layout and no longer offers the 48 px icon font.
+- **The screens of the mockups** on panels with custom firmware 0.12.0 (ADR 0035): tiles with a second line
+  (*On · 80%*), home values with their name, today's range under the outdoor temperature, and a climate and a media
+  page. A tap on a climate or media tile opens that page. The main climate entity, and the media player chosen in the
+  *Custom firmware* card, also get a page of their own to swipe to. Panels on older firmware keep their screens.
+- The preview and *Now on the panel* draw those screens: home, the home buttons, the button pages, climate and media.
+- A home value and a climate page value can have a name of their own (custom firmware).
+- Custom firmware panels get the display file of firmware release v0.12.0; the HMI editor follows its layout.
+- The mockups are in `docs/mockups/`, and the preview and *Now on the panel* draw the housing like them: the real
+  sizes, with the two flat buttons (ADR 0033).
 - *Upload display* refuses a panel whose firmware is not the version of the display file, also when several panels are
   selected, and says why: firmware before v0.11.0 cannot talk to the new display file, so its screen would stay dark.
   Each panel shows its own result.
+
+**Changed**
+- Custom firmware: the default theme is `graphite`, the dark colours of the mockups, instead of dark blue. A panel
+  without a theme of its own changes colour; *Dark blue* can still be picked.
+- The integration is now called **NSPanel Control**. *NSPanel Easy* only means Edward Firmo's firmware and blueprint.
+  The domain stays `nspanel_easy`: panels, profiles, entities, actions and automations are unchanged (ADR 0034).
+- The GitHub repository is now `wizzard722/nspanel-control`.
 
 ## v0.31.0 – Preview of the custom firmware
 
@@ -18,12 +32,6 @@
 - Custom firmware panels get the display file of firmware release v0.10.0, about 3 MB smaller; the HMI editor and the
   preview use its layout, so the editor now shows the theme roles and icons. Update a panel's firmware to v0.10.0
   before its display file: v0.9.0 can fail to receive the file at its default upload speed.
-- The mockups are in `docs/mockups/`, and the preview and *Now on the panel* draw the housing like them: the real
-  sizes, with the two flat buttons (ADR 0033).
-
-**Changed**
-- Custom firmware: the default theme is `graphite`, the dark colours of the mockups, instead of dark blue. A panel
-  without a theme of its own changes colour; *Dark blue* can still be picked.
 
 **Fixed**
 - *Now on the panel* showed no picture for a panel with the custom firmware once it had reported a page change.

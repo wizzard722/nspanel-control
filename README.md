@@ -1,14 +1,17 @@
-<img src="docs/images/icon.png" alt="NSPanel Easy integration icon" width="128" align="right">
+<img src="docs/images/icon.png" alt="NSPanel Control integration icon" width="128" align="right">
 
-# NSPanel Easy – Home Assistant integration
+# NSPanel Control – Home Assistant integration
 
 A Home Assistant integration for Sonoff NSPanels running the [NSPanel Easy](https://github.com/edwardtfn/NSPanel-Easy)
 firmware, and for NSPanels with the [NSPanel custom firmware](https://github.com/wizzard722/nspanel-custom-firmware).
 It replaces the NSPanel Easy blueprint: no more automation per panel, but setup through **Devices & services**,
 shared **profiles** for many panels and rooms, and an **NSPanels** page in the sidebar.
 
+NSPanel Control was called *NSPanel Easy* until v0.31.0. The domain is still `nspanel_easy`, so existing setups,
+entities and automations keep working (ADR 0034). *NSPanel Easy* now only means Edward Firmo's firmware and blueprint.
+
 > Status: NSPanel Easy panels: the home page, chips, button and entity pages, details, climate, weather,
-> QR code, hardware buttons, screensaver, date/time and icons work. Custom firmware panels (v0.11.0): all pages and
+> QR code, hardware buttons, screensaver, date/time and icons work. Custom firmware panels (v0.12.0): all pages and
 > features are built; they still need testing on a real panel. See [Known limitations](#known-limitations).
 
 ## What it does
@@ -39,7 +42,7 @@ shared **profiles** for many panels and rooms, and an **NSPanels** page in the s
 | --- | --- |
 | Sonoff NSPanel (EU/US, landscape) with NSPanel Easy firmware ≥ 2026.11.18 | Yes |
 | NSPanel with older NSPanel Easy firmware | No: update the firmware first |
-| Sonoff NSPanel EU with the [NSPanel custom firmware](https://github.com/wizzard722/nspanel-custom-firmware) v0.11.0 (API 1) | Yes, see [Panels with the custom firmware](#panels-with-the-custom-firmware) (ADR 0023) |
+| Sonoff NSPanel EU with the [NSPanel custom firmware](https://github.com/wizzard722/nspanel-custom-firmware) v0.12.0 (API 1) | Yes, see [Panels with the custom firmware](#panels-with-the-custom-firmware) (ADR 0023) |
 | NSPanel Pro, or an NSPanel with other firmware | No |
 
 The integration follows NSPanel Easy **v2026.12.0**, API version **4.0** (see `upstream.json`).
@@ -48,12 +51,12 @@ The integration follows NSPanel Easy **v2026.12.0**, API version **4.0** (see `u
 
 Requirements: Home Assistant 2026.11 or newer, and the panel must already be in the ESPHome integration.
 
-1. HACS: add this repository as a custom repository (category *Integration*) and install **NSPanel Easy**. Until it is in the HACS default list (see [docs/hacs-default.md](docs/hacs-default.md)), this step is needed.
+1. HACS: add this repository as a custom repository (category *Integration*) and install **NSPanel Control**. Until it is in the HACS default list (see [docs/hacs-default.md](docs/hacs-default.md)), this step is needed.
    Or copy `custom_components/nspanel_easy` to `config/custom_components/`, or unzip `nspanel_easy.zip` from the
-   [latest release](https://github.com/wizzard722/nspanel-easy-integration/releases/latest) there.
+   [latest release](https://github.com/wizzard722/nspanel-control/releases/latest) there.
 2. Restart Home Assistant.
 3. New panels show up under **Settings → Devices & services** as *Discovered*. Or choose
-   **Add integration → NSPanel Easy**.
+   **Add integration → NSPanel Control**.
 4. Then turn off the old NSPanel Easy blueprint automation of that panel.
 
 ### Setup fields
@@ -333,14 +336,14 @@ What the integration does for it:
   graph behind each home value.
 - **Custom firmware card** in the editor: theme by name (`graphite`, the default, `default-dark`, and for the white
   panel `linen`, `frost`, `sage`, `light`, `light-blue`, `sand`) or own colours, language, brightness by day and night,
-  screen off, clock screensaver, back to home, kitchen timer, thermostat relay and temperature offset, alarm
+  screen off, clock screensaver, back to home, kitchen timer, thermostat relay and temperature offset, media player, alarm
   entity with exit and entry delay.
 - **Alarm**: the panel's keypad arms and disarms the chosen alarm; the code goes straight to the alarm and is never
   stored or logged. Arming and entry show a countdown.
 - **Messages**: `nspanel_easy.notify` (below) with priority, sound, an action button and the
   `nspanel_easy_message_closed` event.
 - **RoomControl alarm clocks** of the panel's room: a ringing clock shows a message; Stop or a long press stops it.
-- **Display file**: Home Assistant serves the display file of the pinned firmware release (now v0.11.0) itself;
+- **Display file**: Home Assistant serves the display file of the pinned firmware release (now v0.12.0) itself;
   **Upload display** on the NSPanels page updates one panel or the selected ones over the local network (ADR 0028).
   It refuses a panel whose firmware is not that same version, because its screen could stay dark: update the
   firmware first. From v0.11.0 a panel also fetches its own display file about a minute after a firmware update.
@@ -367,7 +370,7 @@ Makes a panel fetch all its settings again.
 
 | Field | Required | Description |
 | --- | --- | --- |
-| `config_entry_id` | Yes | The panel's NSPanel Easy entry. |
+| `config_entry_id` | Yes | The panel's NSPanel Control entry. |
 
 ```yaml
 action: nspanel_easy.resync
@@ -483,7 +486,7 @@ Download diagnostics there, or with **⋮ → Download diagnostics** on the pane
 
 ## Removal
 
-1. **Settings → Devices & services → NSPanel Easy → ⋮ → Delete** for each panel.
+1. **Settings → Devices & services → NSPanel Control → ⋮ → Delete** for each panel.
 2. Remove the folder `custom_components/nspanel_easy` and restart Home Assistant.
 3. Profiles are in `.storage/nspanel_easy.profiles` and the page settings in `.storage/nspanel_easy.page`;
    delete those files if you no longer need them.

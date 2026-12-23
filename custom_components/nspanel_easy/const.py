@@ -1,4 +1,4 @@
-"""Constants for the NSPanel Easy integration."""
+"""Constants for the NSPanel Control integration."""
 
 from __future__ import annotations
 

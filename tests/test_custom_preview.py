@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import copy
 import json
 from datetime import datetime
 from pathlib import Path
@@ -19,7 +18,8 @@ from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
 from custom_components.nspanel_easy import custom_firmware as cf
 from custom_components.nspanel_easy import custom_preview as cp
-from custom_components.nspanel_easy.const import CONF_DEVICE_ID, CONF_PROFILE_ID, CUSTOM_MODEL, DOMAIN
+from custom_components.nspanel_easy import custom_screens as cs
+from custom_components.nspanel_easy.const import BUTTON_PAGES, CONF_DEVICE_ID, CONF_PROFILE_ID, CUSTOM_MODEL, DOMAIN
 from custom_components.nspanel_easy.custom_layout import LAYOUT_URL
 from custom_components.nspanel_easy.custom_release import CUSTOM_REF
 from custom_components.nspanel_easy.utilities import rgb565
@@ -27,12 +27,13 @@ from custom_components.nspanel_easy.utilities import rgb565
 from .conftest import PREFIX
 
 URL = LAYOUT_URL.format(ref=CUSTOM_REF)
-# The firmware's layout.json (0.10.0; the same in 0.11.0), its home and grid page.
+# The firmware's layout.json (0.12.0), the pages that are drawn.
 LAYOUT: dict[str, Any] = json.loads((Path(__file__).parent / "fixtures" / "custom_layout.json").read_text())
 NOW = datetime(2026, 12, 23, 23, 26)
 DARK = cf.THEMES[cf.DEFAULT_THEME]
-ACCENT, NAV, TILE, MUTED, TEXT = (
-    cp.rgb565_hex(rgb565(DARK[key])) for key in ("accent", "nav", "tile", "muted", "text_color")
+ACCENT, BG, NAV, TILE, MUTED, TEXT, PRESSED = (
+    cp.rgb565_hex(rgb565(DARK[key]))
+    for key in ("accent", "background", "nav", "tile", "muted", "text_color", "tile_pressed")
 )
 
 
@@ -50,7 +51,11 @@ def custom_device(hass: HomeAssistant, panel_device: dr.DeviceEntry) -> dr.Devic
 
 async def _items(hass: HomeAssistant, settings: dict[str, Any], page: str = "home", **panel: Any) -> dict[str, Any]:
     result = await cp.async_render(hass, settings, page, NOW, panel)
-    return {item["name"]: item for item in result["items"]}
+    # A part and its background can have one name: together here
+    items: dict[str, Any] = {}
+    for item in result["items"]:
+        items[item["name"]] = {**items.get(item["name"], {}), **item}
+    return items
 
 
 async def test_home(hass: HomeAssistant, layout: None) -> None:
@@ -58,40 +63,41 @@ async def test_home(hass: HomeAssistant, layout: None) -> None:
     hass.states.async_set("sensor.own", "18.34")
     hass.states.async_set("switch.r2", "on")
     hass.states.async_set("light.a", "on", {"friendly_name": "Lamp", "icon": "mdi:lamp"})
-    hass.states.async_set("light.b", "unavailable")
-    hass.states.async_set("sensor.power", "12.3", {"unit_of_measurement": "W"})
+    hass.states.async_set("sensor.power", "12.3", {"unit_of_measurement": "W", "friendly_name": "Power"})
+    hass.states.async_set("binary_sensor.door", "off", {"device_class": "door", "friendly_name": "Front door"})
     settings = {
         "custom_language": "nl",
         "date_format": "%A, %d.%m",
-        "home_buttons": [{"entity": "light.a"}, {}, {"entity": "light.b", "name": "B"}],
-        "home_values": [{"entity": "sensor.power", "icon": "mdi:flash"}],
-        "chips": [{"entity": "light.a"}, {"entity": "light.b"}],
+        "home_values": [{"entity": "sensor.power"}, {}, {"entity": "binary_sensor.door", "name": "Deur"}],
+        "chips": [{"entity": "light.b"}, {"entity": "light.a"}],
     }
     items = await _items(hass, settings, room="Hal", temperature="sensor.own", relay2="switch.r2")
-    assert items["t_room"]["text"] == "Hal"
+    assert items["t_top"]["text"] == "Hal"
     assert items["t_time"]["text"] == "23:26"
-    assert (items["t_time"]["x"], items["t_time"]["size"], items["t_time"]["align"]) == (10, 72, "left")
+    assert (items["t_time"]["x"], items["t_time"]["size"], items["t_time"]["align"]) == (18, 110, "left")
     assert items["t_date"]["text"] == "woensdag, 23.12"
-    assert items["i_weather"]["icon"] == "mdi:weather-cloudy"
-    assert (items["t_temp_out"]["text"], items["t_temp_out"]["align"]) == ("11.1 °C", "right")
-    assert (items["t_temp_in"]["text"], items["t_temp_in"]["entity"]) == ("18.3 °C", "sensor.own")
+    assert (items["i_weather"]["icon"], items["i_weather"]["color"]) == ("mdi:weather-cloudy", ACCENT)
+    assert (items["t_temp_out"]["text"], items["t_temp_out"]["align"]) == ("11°", "right")
     # The bars follow the panel's relays
-    assert (items["t_hwl"]["box"], items["t_hwr"]["box"]) == (NAV, ACCENT)
-    # Slots: on in the accent colour, unavailable dimmed, empty hidden
-    assert (items["hs1i"]["icon"], items["hs1i"]["color"], items["hs1i"]["box"]) == ("mdi:lamp", ACCENT, TILE)
-    assert (items["hs1l"]["text"], items["hs1l"]["color"], items["hs1l"]["align"]) == ("Lamp", MUTED, "center")
-    assert (items["hs3l"]["text"], items["hs3l"]["color"]) == ("B", cp.UNAVAILABLE_COLOR)
-    assert not {"hs2i", "hs2l", "hs4i", "v2i", "v2t", "c2", "c3", "t_status"} & set(items)
-    assert (items["v1i"]["icon"], items["v1t"]["entity"], items["v1t"]["card"]) == ("mdi:flash", "sensor.power", "home")
+    assert (items["t_hwl"]["box"], items["t_hwr"]["box"]) == (BG, ACCENT)
+    # Tiles without gaps: the indoor temperature, then the values in use
+    assert (items["v1l"]["text"], items["v1t"]["text"]) == ("Binnen", "18.3°")
+    assert (items["v1"]["box"], items["v1"]["radius"], items["v1"]["entity"]) == (TILE, 8, "sensor.own")
+    assert (items["v2l"]["text"], items["v2t"]["text"], items["v2t"]["card"]) == ("Power", "12.3 W", "home_value_1")
+    assert (items["v3l"]["text"], items["v3"]["entity"]) == ("Deur", "binary_sensor.door")
+    assert items["v3t"]["color"] == cp.rgb565_hex(rgb565(cs.SECURE_COLOR))  # closed
+    assert "v4" not in items and "v4t" not in items
+    # Chips from the right without gaps
     assert (items["c1"]["icon"], items["c1"]["card"]) == ("mdi:lamp", "chips")
-    # No page behind home: no grid button
-    assert "b_more" not in items
+    assert "c2" not in items
+    # One page: no dots
+    assert "dots" not in items
 
 
-async def test_home_bars_theme_and_grid_button(hass: HomeAssistant, layout: None) -> None:
+async def test_home_theme_bars_and_dots(hass: HomeAssistant, layout: None) -> None:
     hass.states.async_set("light.hal", "on")
     hass.states.async_set("sensor.wifi", "WIFI:x")
-    settings = {
+    settings: dict[str, Any] = {
         "custom_theme": "linen",
         "hardware": {"left": {"entity": "light.hal"}, "bars_pages": ["home"]},
         "qrcode": {"entity": "sensor.wifi"},
@@ -101,55 +107,69 @@ async def test_home_bars_theme_and_grid_button(hass: HomeAssistant, layout: None
     items = {item["name"]: item for item in result["items"]}
     assert result["background"] == cp.rgb565_hex(rgb565(cf.THEMES["linen"]["background"]))
     assert items["t_hwl"]["box"] == cp.rgb565_hex(rgb565(cf.THEMES["linen"]["accent"]))
-    assert items["b_more"]["icon"].startswith("mdi:")
-    assert "t_temp_in" not in items  # switched off, and not the panel's own sensor
+    assert "v1" not in items  # switched off, and not the panel's own sensor
     assert "light.hal" in result["entities"] and result["release"] == CUSTOM_REF
+    assert [i["name"] for i in result["items"]].count("dots") == 2  # home and the QR code
     settings["hardware"] = {"left": {"entity": "light.hal"}, "bars_pages": []}
-    assert not {"t_hwl", "t_hwr"} & set(await _items(hass, settings))
+    assert (await _items(hass, settings))["t_hwl"]["box"] == result["background"]
+    # More pages than fit as dots, and chips that take their room
+    button = {"entity": "light.hal", "icon": "mdi:lamp"}
+    many = {**settings, "button_pages": [{"buttons": [button] * 8}] * 4, "home_buttons": [button] * 7}
+    assert (await _items(hass, many))["dots"]["text"] == "1/12"
+    assert "dots" not in await _items(hass, {**many, "chips": [button] * 7})
 
 
 async def test_grid(hass: HomeAssistant, layout: None) -> None:
-    hass.states.async_set("light.a", "off", {"friendly_name": "Lamp"})
-    page = {"label": "Boven", "buttons": [{}, {"entity": "light.a", "icon": "mdi:lamp"}]}
-    settings = {"button_pages": [page]}
+    hass.states.async_set("light.a", "on", {"friendly_name": "Lamp", "brightness": 204})
+    hass.states.async_set("light.b", "unavailable")
+    hass.states.async_set("scene.a", "2026-12-23", {"friendly_name": "Movie"})
+    lamp = {"entity": "light.a", "icon": "mdi:lamp"}
+    buttons = [{}, lamp, {"entity": "light.b", "name": "B"}, {"entity": "scene.a"}, {}, {}, {}, lamp]
+    settings = {"button_pages": [{"label": "Boven", "buttons": buttons}], "home_buttons": [lamp]}
     items = await _items(hass, settings, "buttonpage01")
-    assert (items["t_title"]["text"], items["t_title"]["card"]) == ("Boven", "buttons_1")
-    assert (items["t_index"]["text"], items["t_index"]["align"]) == ("1/1", "right")
-    assert (items["gs2i"]["color"], items["gs2i"]["card"], items["gs2i"]["entity"]) == (
-        TEXT,
-        "buttons_1",
-        "light.a",
-    )
-    assert "b_home" in items and not {"gs1i", "gs3l", "b_prev", "b_next"} & set(items)
-    # Two pages: previous and next; a page that is not in use yet is empty
-    two = {"button_pages": [page, page]}
-    assert {"b_prev", "b_next"} <= set(await _items(hass, two, "buttonpage02"))
-    empty = await _items(hass, two, "buttonpage04")
-    assert empty["t_index"]["text"] == "4/4" and "gs2i" not in empty and "t_title" not in empty
-    assert cp.live_pages(two) == ["home", "buttonpage01", "buttonpage02"]
+    assert (items["t_top"]["text"], items["t_top"]["card"]) == ("Boven · 2 on", "buttons_1")
+    assert (items["g2"]["box"], items["g2"]["border"]) == (PRESSED, ACCENT)
+    assert (items["g2i"]["color"], items["g2i"]["card"], items["g2i"]["entity"]) == (ACCENT, "buttons_1", "light.a")
+    assert (items["g2n"]["text"], items["g2s"]["text"]) == ("Lamp", "On · 80%")
+    assert (items["g3"]["box"], items["g3n"]["color"]) == (TILE, cp.rgb565_hex(cp.UNAVAILABLE_COLOR))
+    assert (items["g4m"]["text"], items["g4m"]["align"], items["g4j"]["color"]) == ("Movie", "center", ACCENT)
+    assert not {"g1", "g1i", "g4n", "g5"} & set(items)
+    # Slot 8 is on the second part, the home buttons have a page of their own
+    second = await _items(hass, settings, "buttonpage01-2")
+    assert second["g2n"]["text"] == "Lamp" and "g1" not in second
+    home = await _items(hass, settings, "homebuttons")
+    assert (home["t_top"]["text"], home["g1"]["card"]) == ("Buttons · 1 on", "home_buttons")
+    assert cp.live_pages(settings) == ["home", "homebuttons", "buttonpage01", "buttonpage01-2"]
+    # The editor also offers button pages that are still empty
+    assert cp.editor_pages(settings)[-1] == "buttonpage04"
+    empty = await _items(hass, settings, "buttonpage04")
+    assert not [name for name in empty if name.startswith("g")]
 
 
-async def test_layout_without_roles(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
-    """v0.9.0 has no theme roles in its layout.json: the drawing is the same."""
-    old = copy.deepcopy(LAYOUT)
-    for page in old["pages"]:
-        for comp in page["components"]:
-            del comp["bg"], comp["fg"]
-    hass.states.async_set("light.a", "on")
-    button = {"entity": "light.a", "icon": "mdi:lamp"}
-    settings = {
-        "home_buttons": [button] * 7,
-        "home_values": [button] * 4,
-        "chips": [button] * 7,
-        "button_pages": [{"label": "x", "buttons": [button] * 8}] * 2,
-    }
-    drawn = []
-    for data in (LAYOUT, old):
-        hass.data.pop("nspanel_easy_custom_layout", None)
-        aioclient_mock.clear_requests()
-        aioclient_mock.get(URL, json=data)
-        drawn.append([await _items(hass, settings, page, room="R") for page in ("home", "buttonpage01")])
-    assert drawn[0] == drawn[1]
+async def test_climate_and_media(hass: HomeAssistant, layout: None) -> None:
+    climate = {"friendly_name": "Living", "temperature": 20.5, "min_temp": 10, "max_temp": 31, "hvac_modes": ["heat"]}
+    hass.states.async_set("climate.a", "heat", climate)
+    hass.states.async_set("climate.b", "off", {"friendly_name": "Bath"})
+    media = {"media_title": "Song", "media_duration": 3900, "media_position": 65, "volume_level": 0.5}
+    hass.states.async_set("media_player.a", "playing", media)
+    settings = {"climate_entity": "climate.a", "custom_media_entity": "media_player.a", "custom_timer": True}
+    assert cp.live_pages(settings) == ["home", "climate", "media"]
+    assert cp.live_pages(settings, {"thermostat": "climate.a"}) == ["home", "media"]
+    items = await _items(hass, settings, "climate")
+    assert items["arc"]["arc"] == 0.5
+    assert (items["t_hset"]["text"], items["t_hset"]["align"]) == ("20.5°", "center")
+    assert (items["mode1"]["text"], items["mode1"]["box"], items["mode1"]["bold"]) == ("Heat", ACCENT, True)
+    assert items["t_hplus"]["entity"] == "climate.a"
+    assert "dots" in items
+    # Opened from a tile: that entity, without dots
+    other = await _items(hass, settings, "climate", entity="climate.b")
+    assert (other["t_top"]["text"], other["arc"]["arc"], other["t_hset"]["text"]) == ("Climate · Bath", -1, "-")
+    assert "dots" not in other and "modes" not in other
+    items = await _items(hass, settings, "media")
+    assert (items["t_mtitle"]["text"], items["t_mpos"]["text"], items["t_mlen"]["text"]) == ("Song", "1:05", "1:05:00")
+    assert (items["i_mplay"]["icon"], items["t_mvol"]["text"]) == ("mdi:pause", "50")
+    # Not set up: an empty page
+    assert set(await _items(hass, {}, "media")) == {"i_wifi"}
 
 
 def test_localize() -> None:
@@ -158,24 +178,23 @@ def test_localize() -> None:
 
 
 @pytest.mark.parametrize(
-    ("page", "name", "count", "expected"),
+    ("page", "name", "expected"),
     [
-        ("home", "hs3i", 0, "button03"),
-        ("home", "gs3i", 0, None),
-        ("home", "t_hwl", 0, "hw_bt_left"),
-        ("home", "t_hwr", 0, "hw_bt_right"),
-        ("home", "b_more", 1, "page:buttonpage01"),
-        ("home", "b_more", 0, None),
-        ("home", "t_time", 1, None),
-        ("buttonpage02", "gs8l", 2, "button08"),
-        ("buttonpage02", "b_home", 2, "page:home"),
-        ("buttonpage02", "b_next", 2, "page:buttonpage01"),
-        ("buttonpage01", "b_prev", 3, "page:buttonpage03"),
-        ("buttonpage01", "t_title", 1, None),
+        ("homebuttons", "g3i", "button03"),
+        ("homebuttons-2", "g1", "button07"),
+        ("home", "g3i", None),
+        ("home", "t_hwl", "hw_bt_left"),
+        ("home", "t_hwr", "hw_bt_right"),
+        ("home", "t_top", None),
+        ("home", "t_time", None),
+        ("buttonpage02", "g6s", "button06"),
+        ("buttonpage02-2", "g2n", "button08"),
+        ("buttonpage02", "t_top", "page:home"),
+        ("buttonpage01", "dots", None),
     ],
 )
-def test_remote_component(page: str, name: str, count: int, expected: str | None) -> None:
-    assert cp.remote_component(page, name, count) == expected
+def test_remote_component(page: str, name: str, expected: str | None) -> None:
+    assert cp.remote_component(page, name) == expected
 
 
 async def test_live_and_tap(
@@ -208,11 +227,11 @@ async def test_live_and_tap(
         assert (result["page"], result["render"]["page"]) == (name, name)
     assert result["pages"] == ["home", "buttonpage01"]
     home = (await ask("live", page="home"))["render"]
-    assert {i["name"]: i for i in home["items"]}["t_room"]["text"] == "Zolder"
+    assert {i["name"]: i for i in home["items"]}["t_top"]["text"] == "Zolder"
     await page("34")
     result = await ask("live")
     assert (result["page"], result["render"]) == ("timer", None)
-    assert await ask("tap", page="buttonpage01", name="b_home") == {"kind": "page", "page": "home"}
+    assert await ask("tap", page="buttonpage01", name="t_top") == {"kind": "page", "page": "home"}
 
 
 async def test_live_offline_and_no_layout(
@@ -282,9 +301,9 @@ async def test_preview_of_a_shared_profile(
     both = await render("entitypage01")
     assert (both["firmware"], both["firmwares"], both["page"]) == ("easy", ["easy", "custom"], "entitypage01")
     drawn = await render("entitypage01", firmware="custom")
-    assert (drawn["firmware"], drawn["page"], drawn["pages"]) == ("custom", "home", list(cp.PAGES))
-    assert {i["name"]: i for i in drawn["items"]}["t_room"]["text"] == "Dev"
+    assert (drawn["firmware"], drawn["page"], drawn["pages"]) == ("custom", "home", ["home", *BUTTON_PAGES])
+    assert {i["name"]: i for i in drawn["items"]}["t_top"]["text"] == "Dev"
     # A profile without panels can be for either firmware.
     empty = await render(profile="p2", firmware="custom")
     assert (empty["firmware"], empty["firmwares"]) == ("custom", ["easy", "custom"])
-    assert "t_room" not in {i["name"] for i in empty["items"]}
+    assert "t_top" not in {i["name"] for i in empty["items"]}

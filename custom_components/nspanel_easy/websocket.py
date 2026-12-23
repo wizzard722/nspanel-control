@@ -43,7 +43,6 @@ from .profiles import async_get_profile_store
 from .schema import EDITABLE_KEYS, GROUPS, SETTINGS_SCHEMA, editable
 from .settings import merge_settings
 
-
 # The pages of both firmwares; which ones are drawn depends on the panel.
 ALL_PAGES = list(dict.fromkeys([*PAGES, *custom_preview.PAGES]))
 

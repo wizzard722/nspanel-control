@@ -325,7 +325,7 @@ def automation(
     return {
         "id": automation_id,
         "alias": alias,
-        "description": "Exported by the NSPanel Easy integration. Turn it on only after removing the panel from "
+        "description": "Exported by the NSPanel Control integration. Turn it on only after removing the panel from "
         "the integration, or the panel gets its settings twice.",
         "use_blueprint": {"path": path, "input": {"nspanel_name": device_id, **dict(sorted(values.items()))}},
     }

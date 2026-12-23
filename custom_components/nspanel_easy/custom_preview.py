@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import re
 import time
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -218,9 +218,8 @@ class _Screen:
         self.color["on_accent"] = self.color["bg" if abs(bg - accent) >= abs(text - accent) else "text"]
         self.items: list[dict[str, Any]] = []
 
-    def box(
-        self, name: str, x: float, y: float, w: float, h: float, radius: float, fill: int, border: int = -1
-    ) -> None:
+    def box(self, name: str, place: Sequence[float], radius: float, fill: int, border: int = -1) -> None:
+        x, y, w, h = place
         item = {"name": name, "x": x, "y": y, "w": w, "h": h, "box": rgb565_hex(fill), "radius": radius}
         if border not in (-1, fill):
             item["border"] = rgb565_hex(border)
@@ -251,9 +250,9 @@ class _Screen:
         self.items.append(item)
 
     def bar(self, name: str, x: int, y: int, w: int, part: int, color: int) -> None:
-        self.box(name, x - 3, y, w + 6, 7, 3.5, self.color["nav"])
+        self.box(name, (x - 3, y, w + 6, 7), 3.5, self.color["nav"])
         if part > 0:
-            self.box(name, x - 3, y, min(part, w) + 6, 7, 3.5, color)
+            self.box(name, (x - 3, y, min(part, w) + 6, 7), 3.5, color)
 
     def top(self, title: str, total: int, shown: int, chips: int = 0) -> None:
         """The top bar: title, Wi-Fi and a dot for each page in the ring (many: "3/12"), if the chips leave room."""
@@ -269,7 +268,7 @@ class _Screen:
         off = _mix(self.color["bg"], self.color["muted"], 40)
         for index in range(total):
             x = 225 - (total - 1) * 6 + index * 12
-            self.box("dots", x - 3.5, 11.5, 7, 7, 3.5, self.color["accent"] if index == shown else off)
+            self.box("dots", (x - 3.5, 11.5, 7, 7), 3.5, self.color["accent"] if index == shown else off)
 
     # ----- the pages -----
 
@@ -282,19 +281,19 @@ class _Screen:
         self.text("t_temp_out", texts.get("temp_out", ""))
         self.text("t_status", texts.get("status", ""), color["secondary"])
         temperature = texts.get("temp_in") or own_temperature
-        tiles = [(0, indoor, temperature, -1)] if temperature else []  # a space hides the panel's own sensor
+        tiles = [(0, indoor, temperature, -1)] if temperature.strip() else []  # a space hides the panel's own sensor
         tiles += [(n, *state["values"][n]) for n in sorted(state["values"])]
         for number, (tile, (_n, label, value, own)) in enumerate(
             zip(self.tiles.get("home", []), tiles, strict=False), 1
         ):
-            self.box(f"v{number}", *tile, 8, color["tile"])
+            self.box(f"v{number}", tile, 8, color["tile"])
             self.text(f"v{number}l", label)
             self.text(f"v{number}t", value, own if own >= 0 else None)
         for number, (icon, chip_color) in enumerate(state["chips"], start=1):
             self.text(f"c{number}", icon, chip_color)
         for name, on in zip(("t_hwl", "t_hwr"), bars, strict=True):
             comp = self.comps[name]
-            self.box(name, *(comp[key] for key in "xywh"), 0, color["accent" if on else "bg"])
+            self.box(name, [comp[key] for key in "xywh"], 0, color["accent" if on else "bg"])
         return [tile[0] for tile in tiles]
 
     def grid(self, slots: Mapping[int, dict[str, Any]], part: int) -> None:
@@ -303,7 +302,7 @@ class _Screen:
             if (slot := slots.get(part * TILES + number)) is None:
                 continue
             on, gone = slot["state"] > 0, slot["state"] < 0
-            self.box(f"g{number}", *tile, 9, color["pressed" if on else "tile"], color["accent" if on else "nav"])
+            self.box(f"g{number}", tile, 9, color["pressed" if on else "tile"], color["accent" if on else "nav"])
             icon, label, info = "jmk" if slot.get("centered") else "ins"
             icon_color = slot["color_on"] if on else slot["color_off"]
             self.text(f"g{number}{icon}", slot["icon"], UNAVAILABLE_COLOR if gone else icon_color)
@@ -330,16 +329,16 @@ class _Screen:
             "t_hnow", f"{'Nu' if dutch else 'Now'} {data['current']}" if data["current"] else "", color["secondary"]
         )
         for name, icon, x in (("t_hminus", "mdi:minus", 236), ("t_hplus", "mdi:plus", 345)):
-            self.box(name, x, 75, 99, 56, 9, color["tile"], color["nav"])
+            self.box(name, (x, 75, 99, 56), 9, color["tile"], color["nav"])
             self.text(name, icon_char(icon))
         modes = [mode for n in range(1, 5) if (mode := data[f"mode{n}"])]
         if modes:
-            self.box("modes", 236, 143, 208, 48, 9, color["tile"])
+            self.box("modes", (236, 143, 208, 48), 9, color["tile"])
         width = 200 // max(1, len(modes))
         for number, mode in enumerate(modes, start=1):
             x, active = 240 + (number - 1) * width, data["active"] == number
             if active:
-                self.box(f"mode{number}", x, 147, width, 40, 7, color["accent"])
+                self.box(f"mode{number}", (x, 147, width, 40), 7, color["accent"])
             place = {"name": f"mode{number}", "x": x, "y": 155, "w": width, "h": 24, "align": "center"}
             text_color = rgb565_hex(color["on_accent" if active else "secondary"])
             self.items.append(
@@ -351,7 +350,7 @@ class _Screen:
 
     def media(self, data: Mapping[str, Any]) -> None:
         color = self.color
-        self.box("i_mart", 18, 35, 112, 112, 8, color["nav"])
+        self.box("i_mart", (18, 35, 112, 112), 8, color["nav"])
         self.text("i_mart", icon_char("mdi:music"), ART_COLOR)
         self.text("t_msource", data["source"])
         self.text("t_mtitle", data["track"])
@@ -369,7 +368,7 @@ class _Screen:
             ("i_mnext", "mdi:skip-next", 178, 26),
         ):
             fill, border = (color["accent"], -1) if name == "i_mplay" else (color["tile"], color["nav"])
-            self.box(name, x - radius, 275 - radius, 2 * radius, 2 * radius, radius, fill, border)
+            self.box(name, (x - radius, 275 - radius, 2 * radius, 2 * radius), radius, fill, border)
             self.text(name, icon_char(icon), color["on_accent"] if name == "i_mplay" else None)
         if data["volume"] >= 0:
             self.text("i_mvol", icon_char("mdi:volume-high"))

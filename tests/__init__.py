@@ -1,1 +1,1 @@
-"""Tests for the NSPanel Easy integration."""
+"""Tests for the NSPanel Control integration."""

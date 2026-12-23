@@ -14,7 +14,7 @@
       },
       "discovery_confirm": {
         "title": "NSPanel found",
-        "description": "Set up {name} with NSPanel Easy?"
+        "description": "Set up {name} with NSPanel Control?"
       },
       "profile": {
         "title": "Profile",
@@ -113,10 +113,10 @@
       "message": "Panel {panel} is not connected."
     },
     "entry_not_found": {
-      "message": "No NSPanel Easy entry with id {entry_id}."
+      "message": "No NSPanel Control entry with id {entry_id}."
     },
     "entry_not_loaded": {
-      "message": "The NSPanel Easy entry {entry_id} is not loaded."
+      "message": "The NSPanel Control entry {entry_id} is not loaded."
     }
   },
   "issues": {
@@ -129,8 +129,8 @@
       "description": "The firmware version of {panel} could not be read. Check that the panel is online in ESPHome."
     },
     "integration_outdated": {
-      "title": "NSPanel Easy integration outdated for {panel}",
-      "description": "The firmware of {panel} uses a newer API than this integration. Update the NSPanel Easy integration."
+      "title": "NSPanel Control integration outdated for {panel}",
+      "description": "The firmware of {panel} uses a newer API than this integration. Update the NSPanel Control integration."
     },
     "panel_offline": {
       "title": "NSPanel offline: {panel}",
@@ -152,7 +152,7 @@
       "fields": {
         "config_entry_id": {
           "name": "Panel",
-          "description": "The NSPanel Easy entry of the panel."
+          "description": "The NSPanel Control entry of the panel."
         }
       }
     }

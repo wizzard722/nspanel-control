@@ -9,7 +9,7 @@ NSPanel without a blueprint automation), then move the other panels one by one.
 - [ ] ESPHome tab: the dashboard has no configuration yet, *Write configuration* creates it (language, add-ons);
       `secrets.yaml` gets `api_encryption_key_<name>`, the YAML only `!secret` references (ADR 0022).
 - [ ] *Build and install* with the progress bar; the panel comes back online with the same name.
-- [ ] Add the panel to NSPanel Easy with a ready-made profile from its area (ADR 0020); the panel asks for its
+- [ ] Add the panel to NSPanel Control with a ready-made profile from its area (ADR 0020); the panel asks for its
       settings by itself within 20 seconds (*Wait for panel* goes away, *Settings sent* shows a time).
 
 ## 2. What the panel shows, next to the live preview

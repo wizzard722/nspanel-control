@@ -1,6 +1,6 @@
 {
   "domain": "nspanel_easy",
-  "name": "NSPanel Easy",
+  "name": "NSPanel Control",
   "after_dependencies": [
     "esphome",
     "frontend",
@@ -18,10 +18,10 @@
     "http",
     "websocket_api"
   ],
-  "documentation": "https://github.com/wizzard722/nspanel-easy-integration",
+  "documentation": "https://github.com/wizzard722/nspanel-control",
   "integration_type": "device",
   "iot_class": "local_push",
-  "issue_tracker": "https://github.com/wizzard722/nspanel-easy-integration/issues",
+  "issue_tracker": "https://github.com/wizzard722/nspanel-control/issues",
   "quality_scale": "platinum",
   "requirements": [],
   "version": "0.31.0"

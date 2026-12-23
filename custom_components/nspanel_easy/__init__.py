@@ -1,4 +1,4 @@
-"""The NSPanel Easy integration: replaces the NSPanel Easy blueprint."""
+"""The NSPanel Control integration: replaces the NSPanel Easy blueprint."""
 
 from __future__ import annotations
 

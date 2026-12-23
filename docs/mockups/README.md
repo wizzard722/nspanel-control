@@ -4,7 +4,7 @@ The design reference for panels with the custom firmware (ADR 0033): the housing
 same pictures are in the firmware repository (`docs/mockups/`); change both together.
 
 They are a design, not a picture of the panel. What the panel shows today is what the live preview draws; the
-differences are listed in [ADR 0033](../adr/0033-mockups-as-design-reference.md).
+choices are in [ADR 0035](../adr/0035-screens-of-the-mockups.md).
 
 ## Boot (11 is the one the firmware has)
 

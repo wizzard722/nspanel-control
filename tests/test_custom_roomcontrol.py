@@ -20,12 +20,15 @@ CLOCK = "switch.wekker_ochtend"
 STOP = "button.wekker_ochtend_stoppen"
 
 
-def _clocks(hass: HomeAssistant, area_id: str) -> None:
+def _clocks(hass: HomeAssistant) -> None:
+    """The entities have no area: neither has their device when RoomControl's sensors come before its light."""
     registry = er.async_get(hass)
-    entry = registry.async_get_or_create(
+    registry.async_get_or_create(
         "switch", "roomcontrol", "roomcontrol_clock_slaapkamer_1_enabled", suggested_object_id="wekker_ochtend"
     )
-    registry.async_update_entity(entry.entity_id, area_id=area_id)
+    registry.async_get_or_create(
+        "switch", "roomcontrol", "roomcontrol_clock_slaapkamer_kind_1_enabled", suggested_object_id="wekker_kind"
+    )
     registry.async_get_or_create(
         "button", "roomcontrol", "roomcontrol_clock_slaapkamer_1_stop", suggested_object_id="wekker_ochtend_stoppen"
     )
@@ -34,12 +37,13 @@ def _clocks(hass: HomeAssistant, area_id: str) -> None:
 
 def test_helpers(hass: HomeAssistant) -> None:
     area = ar.async_get(hass).async_create("Slaapkamer")
-    _clocks(hass, area.id)
+    _clocks(hass)
     assert rc.is_clock(hass, CLOCK)
     assert not rc.is_clock(hass, "switch.other")
     assert rc.stop_button(hass, CLOCK) == STOP
     assert rc.stop_button(hass, "switch.other") is None
     assert rc.room_clocks(hass, area.id) == [CLOCK]
+    assert rc.room_clocks(hass, "slaapkamer_kind") == ["switch.wekker_kind"]
     assert rc.room_clocks(hass, None) == []
     assert rc.message("Ochtend", CLOCK, "nl")["action"] == "Stoppen"
     assert rc.message("Ochtend", CLOCK, "de")["title"] == "Alarm clock"
@@ -59,7 +63,7 @@ async def test_ringing_clock_message_and_long_press(
         panel_device.id, model="nspanel-custom-firmware", sw_version="0.1.0", area_id=area.id
     )
     assert device is not None
-    _clocks(hass, area.id)
+    _clocks(hass)
     hass.states.async_set(CLOCK, "on", {"ringing": False, "friendly_name": "Wekker ochtend"})
     store = await async_get_profile_store(hass)
     await store.async_update_settings("p1", {"button_pages": [{"label": "Bed", "buttons": [{"entity": CLOCK}]}]})

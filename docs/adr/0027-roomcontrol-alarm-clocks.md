@@ -23,3 +23,4 @@ RoomControl already sends its messages to panels with `notification_show`, which
 
 - If RoomControl changes its unique IDs, `custom_roomcontrol.py` must follow.
 - Only panels in the clock's area show the message; others can still stop it with a long press on a slot.
+- ADR 0036 adds pages to change the clocks on the panel.

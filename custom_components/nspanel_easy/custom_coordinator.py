@@ -6,14 +6,18 @@ health, the button logic) and speaks the custom firmware's own small API for the
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any
 
+import voluptuous as vol
+from homeassistant.const import EVENT_SERVICE_REGISTERED
 from homeassistant.core import Event, EventStateChangedData, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util import dt as dt_util
@@ -23,6 +27,7 @@ from . import custom_details as cd
 from . import custom_firmware as cf
 from . import custom_preview, custom_release, ha_icons, screen
 from . import custom_roomcontrol as rc
+from . import custom_wakeups as cw
 from . import home_values as hv
 from . import settings as s
 from . import utilities as ut
@@ -59,12 +64,21 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         self._wake: set[str] = set()
         self._clocks: set[str] = set()
         self._ringing: set[str] = set()
+        self._wakeups_lock = asyncio.Lock()  # one tap after the other, in the order of the panel
+        self._wakeups_sent: list[cf.Call] = []
+        self._wakeup_draft: cw.Draft | None = None
         self._graph_unsub: Callable[[], None] | None = None
         self._timer: tuple[str, int, datetime] | None = None  # state, seconds left, and when the panel said so
 
     async def async_start(self) -> None:
         self._unsubs.append(self.hass.bus.async_listen(cf.CUSTOM_EVENT, self._handle_event, self._event_filter))
         self._unsubs.append(self.profiles.async_add_listener(self._profile_changed))
+        self._unsubs.append(
+            self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._clocks_updated, self._is_clock_update)
+        )
+        self._unsubs.append(
+            self.hass.bus.async_listen(EVENT_SERVICE_REGISTERED, self._clocks_updated, self._is_clock_action)
+        )
         self._available = self._panel_online()
         self.health.online_changed(self._available)
         await self.async_mark_settings_stale()
@@ -146,6 +160,8 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             await self._detail_tap(data)
         elif event_type == "alarm":
             await self._alarm_mode(data)
+        elif event_type == "wakeup":
+            await self._wakeup_event(data)
         elif event_type in ("timer", "stopwatch"):
             self._record(event_type, f"{data.get('state') or ''} {data.get('seconds') or ''}".strip())
             if event_type == "timer":
@@ -216,6 +232,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         stopwatch = cf.stopwatch_call(cfg)
         if self.hass.services.has_service("esphome", self._service(stopwatch[0])):
             await self._call(*stopwatch, 0)
+        await self._send_wakeups(force=True)
         await self._call(*calls[-1], 0)
         self._track_states(cfg, weather)
         self.last_settings_sent = datetime.now(UTC)
@@ -342,6 +359,100 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             await self._call(*self._alarm_call(entity), 0)  # show the state again, e.g. after a wrong code
             return
         self._record("button", f"{service} {entity} (alarm page)")  # the code is never logged
+
+    # ----- alarm clocks of RoomControl (ADR 0036, firmware ADR 0045) -----
+
+    @callback
+    def _is_clock_update(self, data: er.EventEntityRegistryUpdatedData) -> bool:
+        """A clock of RoomControl that comes, goes or gets another entity ID."""
+        return data["entity_id"] in self._clocks or rc.is_clock(self.hass, data["entity_id"])
+
+    @callback
+    def _is_clock_action(self, data: Mapping[str, Any]) -> bool:
+        """RoomControl can start after the panel got its configuration."""
+        return bool(data["domain"] == rc.PLATFORM and data["service"] == cw.GET_ACTION)
+
+    @callback
+    def _clocks_updated(self, _event: Event[Any]) -> None:
+        if self.last_settings_sent is None:
+            return
+        if set(rc.room_clocks(self.hass, self._area_id())) != self._clocks:
+            cfg = self.settings
+            self._track_states(cfg, s.resolve_weather(cfg, sorted(self.hass.states.async_entity_ids("weather"))))
+        self.entry.async_create_background_task(self.hass, self._send_wakeups(), "nspanel_custom_wakeups")
+
+    async def _alarm_clocks(self) -> Mapping[str, Any] | None:
+        """The clocks of the panel's room; None without RoomControl, or when it does not know the room."""
+        area = self._area_id()
+        if not area or not self.hass.services.has_service(rc.PLATFORM, cw.GET_ACTION):
+            return None
+        try:
+            return await self.hass.services.async_call(
+                rc.PLATFORM, cw.GET_ACTION, {"area_id": area}, blocking=True, return_response=True
+            )
+        except HomeAssistantError as err:
+            _LOGGER.debug("NSPanel %s: no alarm clocks: %s", self.name, err)
+            return None
+
+    async def _send_wakeups(self, *, force: bool = False) -> None:
+        async with self._wakeups_lock:
+            await self._push_wakeups(force)
+
+    async def _push_wakeups(self, force: bool) -> None:
+        """The alarm clocks page, when it changed; `force` when the panel can show something else than was sent."""
+        if not self.hass.services.has_service("esphome", self._service("wakeups")):
+            return  # firmware before 0.13.0
+        room = await self._alarm_clocks() if self.settings.get(cw.CONF_WAKEUPS) else None
+        calls = cw.list_calls(room, self._language())
+        if calls == self._wakeups_sent and not force:
+            return
+        self._wakeups_sent = calls
+        for action, data in calls:
+            await self._call(action, data, 0)
+
+    async def _wakeup_event(self, data: Mapping[str, Any]) -> None:
+        """Something is done with an alarm clock on the panel."""
+        action, clock_id = str(data.get("action") or ""), str(data.get("clock_id") or "")
+        async with self._wakeups_lock:
+            if action == "save":
+                changes = cw.save_data(data, self._wakeup_draft)
+                self._wakeup_draft = None
+                await self._save_clock(changes)
+                await self._push_wakeups(True)
+            elif action == "enabled":
+                if not await self._save_clock({"clock_id": clock_id, "enabled": cw.is_true(data.get("enabled"))}):
+                    await self._push_wakeups(True)
+            elif action in ("edit", "option", *cw.SECTIONS):
+                await self._change_options(action, clock_id, data)
+
+    async def _change_options(self, action: str, clock_id: str, data: Mapping[str, Any]) -> None:
+        d = self._wakeup_draft
+        if action == "edit" or d is None or d.clock_id != clock_id:  # the last two: a restart while the clock was open
+            room = await self._alarm_clocks()
+            d = self._wakeup_draft = cw.draft(room, clock_id) if room else None
+        if d is None or action == "edit":
+            return
+        if action in cw.SECTIONS:
+            d.section, d.part = action, 0
+        else:
+            try:
+                index, step = int(data.get("index") or 0), int(data.get("step") or 1)
+            except (TypeError, ValueError):
+                return
+            cw.change(d, index, step, self._language())
+        if call := cw.options_call(d, self._language()):
+            await self._call(*call, 0)
+
+    async def _save_clock(self, changes: Mapping[str, Any]) -> bool:
+        payload = {"area_id": self._area_id(), **changes}
+        try:
+            await self.hass.services.async_call(rc.PLATFORM, cw.SAVE_ACTION, payload, blocking=True)
+        except (HomeAssistantError, vol.Invalid) as err:
+            self._record("action_failed", f"{cw.SAVE_ACTION}: {err}", error=True)
+            await self.async_notify(cw.failed_message(self._language()))
+            return False
+        self._record("button", f"{cw.SAVE_ACTION} {changes.get('clock_id') or '(new)'}")
+        return True
 
     # ----- home values: graph or details (firmware ADR 0030) -----
 
@@ -517,6 +628,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             self._ringing.discard(entity)
             if ringing:
                 self._ringing.add(entity)
+            await self._send_wakeups()
         if entity in self._wake and self._state(entity) in ON_STATES:
             await self._call("wake", {}, 0)  # wake on motion (firmware ADR 0031)
         if slots := self._slots.get(entity):

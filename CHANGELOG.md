@@ -5,8 +5,13 @@
 **New**
 - Custom firmware: a switch in the *Custom firmware* card puts the stopwatch page on the panel. It needs firmware
   0.13.0, which is not released yet; older firmware ignores it.
+- Custom firmware: a switch in the *Custom firmware* card puts the RoomControl alarm clocks of the panel's room on the
+  panel (ADR 0036): switch them on or off, change time, days, light, music and curtains, or add one. It needs firmware
+  0.13.0 and a RoomControl with alarm clock actions, which are both not released yet.
 
 **Fixed**
+- A ringing RoomControl alarm clock now also shows its message when Home Assistant has no area for the room's
+  RoomControl device, and when the clock was added after the panel got its configuration.
 - *Now on the panel* follows a kitchen timer whose time is set on the panel, with firmware 0.13.0.
 
 ## v0.33.0 – Dim with the alarm

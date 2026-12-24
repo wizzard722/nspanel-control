@@ -338,13 +338,16 @@ What the integration does for it:
   graph behind each home value.
 - **Custom firmware card** in the editor: theme by name (`default-dark`, `graphite`, and for the white panel
   `linen`, `frost`, `sage`, `light`, `light-blue`, `sand`) or own colours, language, brightness by day and night,
-  screen off, clock screensaver, back to home, kitchen timer, stopwatch, thermostat relay and temperature offset, alarm
-  entity with exit and entry delay.
+  screen off, clock screensaver, back to home, kitchen timer, stopwatch, alarm clocks, thermostat relay and
+  temperature offset, alarm entity with exit and entry delay.
 - **Alarm**: the panel's keypad arms and disarms the chosen alarm; the code goes straight to the alarm and is never
   stored or logged. Arming and entry show a countdown.
 - **Messages**: `nspanel_easy.notify` (below) with priority, sound, an action button and the
   `nspanel_easy_message_closed` event.
 - **RoomControl alarm clocks** of the panel's room: a ringing clock shows a message; Stop or a long press stops it.
+  With firmware 0.13.0 and a RoomControl that has the action `save_alarm_clock`, the *Alarm clocks page* switch in the
+  *Custom firmware* card adds pages to see, change, add and switch them, with their light, music and curtains
+  (ADR 0036).
 - **Display file**: Home Assistant serves the display file of the pinned firmware release (now v0.11.0) itself;
   **Upload display** on the NSPanels page updates one panel or the selected ones over the local network (ADR 0028).
   It refuses a panel whose firmware is not that same version, because its screen could stay dark: update the

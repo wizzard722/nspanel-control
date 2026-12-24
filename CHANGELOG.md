@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## v0.34.0b3 – Slide to dim and the panel's area, test version for firmware 0.13.12
+
+This is a pre-release to try with custom firmware 0.13.12. The Marketplace offers it only with the *Pre-release* switch
+of this repository on. Make a backup of Home Assistant first: going back to v0.33.0 is restoring it.
+*Upload display* works once firmware 0.13.12 is released; until then the panel updates its display by itself.
 
 **New**
 - Custom firmware: slide up over the button of a lamp to make it brighter, down to dim it (ADR 0039). It works for every
@@ -16,7 +20,9 @@
 **Changed**
 - With the QR code button on the home page, the QR code is no longer one of the pages you swipe through. It needs
   firmware 0.13.9.
-- Custom firmware panels get the display file of firmware release v0.13.7.
+- The preview and *Now on the panel* draw the stopwatch of firmware 0.13.12, with room for the hundredths. The panel does
+  not send them, so the drawing only shows them at zero.
+- Custom firmware panels get the display file of firmware release v0.13.12.
 
 **Fixed**
 - Saving a panel's own *Custom firmware* card, for example after choosing a theme, no longer fails with *value must be

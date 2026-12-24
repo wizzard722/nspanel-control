@@ -89,8 +89,8 @@ PAGE_NAMES = {
 
 # layout.json has no text alignment (the generator's "xcen").
 # shortcut: these follow tools/gen_pages.py by hand, drop them once layout.json has it.
-_RIGHT = re.compile(r"t_temp_out|t_status|t_hr\dv|t_mlen|t_mvol")
-_CENTER = re.compile(r"g\d[jmk]|t_h(label|set|now)|t_t[hms][02]?|t_tc\d|t_s(time|state)|b_w\w+")
+_RIGHT = re.compile(r"t_temp_out|t_status|t_hr\dv|t_mlen|t_mvol|t_stime")
+_CENTER = re.compile(r"g\d[jmk]|t_h(label|set|now)|t_t[hms][02]?|t_tc\d|t_sstate|b_w\w+")
 _LEFT_ICON = re.compile(r"g\di|qr_icon")
 _BOLD = ("Inter20", "Inter26", "Inter44", "Inter60", "Inter110")  # drawn semi-bold (the firmware's make_fonts.py)
 _ROLE_KEYS = {
@@ -135,6 +135,7 @@ MONTHS = {
 CLIMATE_PULL_VERSION = QR_BUTTON_VERSION = (0, 13, 6)  # the climate page left the page ring; the QR code button came
 BLUETOOTH_ICON_VERSION = (0, 13, 7)
 QR_RING_VERSION = (0, 13, 9)  # the QR code page left the page ring while home has its button
+HUNDREDTHS_VERSION = (0, 13, 12)  # the stopwatch shows them
 RETRY_S = 60  # after a failed download; the page asks every 2 seconds
 
 
@@ -446,10 +447,16 @@ class _Screen:
                 shown[f"{name}2"] = f"{(value + 1) % size:02}"
         self.keys(shown, ("t_th", "t_tm", "t_ts") if state == "finished" else ())
 
-    def stopwatch(self, state: str, seconds: int, texts: Mapping[str, str]) -> None:
-        """The panel also shows tenths while it stands still; its event has whole seconds."""
+    def stopwatch(self, state: str, seconds: int, texts: Mapping[str, str], separator: str | None) -> None:
+        """The separator of the hundredths, None on firmware without them. Its event has whole seconds, so only zero
+        shows them: any other number would be made up."""
         play = icon_char("mdi:pause" if state == "started" else "mdi:play")
-        self.keys({"t_stime": clock_text(seconds), "t_sstate": texts.get(state, ""), "b_sstart": play})
+        shown = {"t_stime": clock_text(seconds), "t_sstate": texts.get(state, ""), "b_sstart": play}
+        if separator and state in ("", "reset"):
+            shown["t_shund"] = f"{',' if separator == ',' else '.'}00"
+        self.keys(shown)
+        if separator is None:  # the time stood in the middle of the page
+            next(item for item in self.items if item["name"] == "t_stime").update(w=425, align="center")
 
     def wakeups(self, clocks: Sequence[Mapping[str, Any]], first: int, texts: Mapping[str, str]) -> None:
         """Three alarm clocks, each with its switch, and the button for a new one."""
@@ -659,7 +666,9 @@ async def async_render(
             texts = _TIMER_TEXTS.get(language, _TIMER_TEXTS["en"])
             title = texts.get(clock_state, texts["title"])
         else:
-            screen.stopwatch(clock_state, seconds, _STOPWATCH_TEXTS.get(language, _STOPWATCH_TEXTS["en"]))
+            texts = _STOPWATCH_TEXTS.get(language, _STOPWATCH_TEXTS["en"])
+            separator = str(settings.get("decimal_separator") or ".")
+            screen.stopwatch(clock_state, seconds, texts, None if _before(panel, HUNDREDTHS_VERSION) else separator)
             title = "Stopwatch"
         screen.top(title, total, shown)
     elif page in WAKEUP_PAGES:

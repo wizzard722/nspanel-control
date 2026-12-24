@@ -306,12 +306,17 @@ async def test_stopwatch(hass: HomeAssistant, layout: None) -> None:
     assert (idle["t_top"]["text"], idle["t_stime"]["text"], idle["t_stime"]["align"]) == (
         "Stopwatch",
         "00:00",
-        "center",
+        "right",
     )
+    assert (idle["t_shund"]["text"], idle["t_shund"]["align"], idle["t_shund"]["color"]) == (".00", "left", MUTED)
     assert (idle["b_sstart"]["icon"], "t_sstate" in idle) == ("mdi:play", False)
     running = await _items(hass, settings, "stopwatch", stopwatch=("started", 3725))
     assert (running["t_stime"]["text"], running["t_sstate"]["text"]) == ("1:02:05", "Loopt")
-    assert running["b_sstart"]["icon"] == "mdi:pause"
+    assert running["b_sstart"]["icon"] == "mdi:pause" and "t_shund" not in running  # not in the panel's event
+    comma = await _items(hass, {"decimal_separator": ","}, "stopwatch", stopwatch=("reset", 0))
+    assert comma["t_shund"]["text"] == ",00"
+    old = await _items(hass, {}, "stopwatch", firmware=(0, 13, 11))
+    assert (old["t_stime"]["w"], old["t_stime"]["align"], "t_shund" in old) == (425, "center", False)
     stopped = await _items(hass, {}, "stopwatch", stopwatch=("stopped", 12))
     assert (stopped["t_stime"]["text"], stopped["t_sstate"]["text"]) == ("00:12", "Stopped")
 

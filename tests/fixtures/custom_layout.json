@@ -6469,7 +6469,7 @@
      "type": "text",
      "x": 12,
      "y": 72,
-     "w": 425,
+     "w": 250,
      "h": 90,
      "font": "Inter60",
      "touch": false,
@@ -6477,6 +6477,20 @@
      "bg": "bg",
      "fg": "text",
      "txt": "00:00"
+    },
+    {
+     "name": "t_shund",
+     "type": "text",
+     "x": 262,
+     "y": 78,
+     "w": 100,
+     "h": 84,
+     "font": "Inter44",
+     "touch": false,
+     "bco": "#080c10",
+     "bg": "bg",
+     "fg": "muted",
+     "txt": ""
     },
     {
      "name": "t_sstate",

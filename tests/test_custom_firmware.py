@@ -268,7 +268,7 @@ def test_home_values_chips_and_bars() -> None:
         data
         for _, data in cf.home_value_calls(settings, get, attrs, icon, lambda e: 0 if e == "sensor.power" else None)
     ]
-    assert len(values) == 4
+    assert len(values) == 5
     assert values[0] == {"index": 1, "icon": icon_char("mdi:flash"), "value": "1234 W", "color": rgb565([255, 0, 0])}
     assert values[1]["icon"] == icon_char("mdi:water-percent")
     assert values[1]["value"] == "54"
@@ -1052,3 +1052,47 @@ async def test_notify_service(
     assert closed[0].data["id"] == "door"
     assert closed[0].data["reason"] == "action"
     assert closed[0].data["device_id"] == custom_device.id
+
+
+def test_home_places() -> None:
+    """What is where on home; what has no place goes to the first free one (the same rules as in the page)."""
+    values = [{"entity": "sensor.a"}, {"entity": "sensor.b"}]
+    assert cf.home_places({}) == [0, -1, -1, -1, -1]
+    assert cf.home_places({"home_values": values}) == [0, 1, 2, -1, -1]
+    hidden = {"home_values": values, "show_indoor_temp": False}
+    assert cf.home_places(hidden) == [1, 2, -1, -1, -1]
+    assert cf.home_places({"home_values": values, "custom_home_places": [-1, 2, -1, 0, 1]}) == [-1, 2, -1, 0, 1]
+    # A place of a value that is gone is empty, one of a value that is there twice counts once
+    assert cf.home_places({**hidden, "custom_home_places": [3, 2, 2, 0]}) == [1, 2, -1, -1, -1]
+    # Five values leave no room for the indoor temperature that was switched on later
+    five = {"home_values": [{"entity": f"sensor.{n}"} for n in "abcde"], "custom_home_places": [5, 4, 3, 2, 1]}
+    assert cf.home_places(five) == [5, 4, 3, 2, 1]
+    assert cf.home_places_call(five) == ("home_places", {"v1": 5, "v2": 4, "v3": 3, "v4": 2, "v5": 1})
+
+
+async def test_firmware_1_0_1(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    panel_device: dr.DeviceEntry,
+    esphome_entry: MockConfigEntry,
+    custom_calls: dict[str, list[ServiceCall]],
+    hass_storage_profiles: Any,
+) -> None:
+    """The places of home, a fifth value and the relays that work without Home Assistant, only for firmware with it."""
+    dr.async_get(hass).async_update_device(panel_device.id, model=cf.CUSTOM_MODEL, sw_version="1.0.1")
+    store = await async_get_profile_store(hass)
+    values = [{"entity": f"sensor.{n}"} for n in "abcde"]
+    await store.async_update_settings("p1", {"home_values": values, "show_indoor_temp": False})
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert {c.data["index"] for c in custom_calls["home_value"]} == {1, 2, 3, 4}
+
+    places = async_mock_service(hass, "esphome", f"{PREFIX}_home_places")
+    relays = async_mock_service(hass, "esphome", f"{PREFIX}_relay_fallback")
+    custom_calls["home_value"].clear()
+    change = {"custom_home_places": [-1, 5, 1, 2, 3], "hardware": {"relay2_fallback": True}}
+    await store.async_update_settings("p1", change)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert places[-1].data == {"v1": 4, "v2": 5, "v3": 1, "v4": 2, "v5": 3}
+    assert relays[-1].data == {"relay1": False, "relay2": True}
+    assert {c.data["index"] for c in custom_calls["home_value"]} == {1, 2, 3, 4, 5}

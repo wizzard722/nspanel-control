@@ -1969,6 +1969,7 @@ Object.assign(TEXTS.en, {
   esp_version: "ESPHome version on the panel",
   esp_framework: "Framework",
   esp_package: "NSPanel Easy package",
+  esp_package_custom: "Firmware package",
   esp_local: "local files",
   esp_update: "The dashboard has a newer ESPHome version than the panel runs.",
   esp_addons: "Add-ons in the configuration",
@@ -2004,6 +2005,9 @@ Object.assign(TEXTS.en, {
   esp_err_cannot_create: "This ESPHome version cannot write configurations; update the ESPHome add-on.",
   esp_err_climate_one: "Choose one climate add-on.",
   esp_err_backup_needs_climate: "The backup needs climate heating, cooling or both.",
+  esp_custom_hint: "The display file and the thermostat on a relay are part of this firmware and need no add-on. Saving changes only the line of the Bluetooth proxy in the YAML; a copy of the old YAML is kept. The panel gets the change after the firmware is built and installed again.",
+  addon_info_bluetooth_custom: "Makes the panel an ESPHome Bluetooth proxy: more Bluetooth range for Home Assistant and room presence of BLE tags or phones. It uses the panel's external memory and pauses while the display file is uploaded.",
+  esp_err_no_custom_line: "The line of the firmware package was not found in the YAML; change it in ESPHome.",
   esp_err_no_files_list: "The YAML has no files list of the NSPanel Easy package; change it in ESPHome.",
   esp_err_precondition_failed: "The YAML changed in the meantime; refresh and try again.",
   esp_on: "on",
@@ -2089,6 +2093,7 @@ Object.assign(TEXTS.nl, {
   esp_version: "ESPHome-versie op het paneel",
   esp_framework: "Framework",
   esp_package: "NSPanel Easy-pakket",
+  esp_package_custom: "Firmwarepakket",
   esp_local: "lokale bestanden",
   esp_update: "Het dashboard heeft een nieuwere ESPHome-versie dan op het paneel staat.",
   esp_addons: "Add-ons in de configuratie",
@@ -2124,6 +2129,9 @@ Object.assign(TEXTS.nl, {
   esp_err_cannot_create: "Deze ESPHome-versie kan geen configuraties schrijven; werk de ESPHome-add-on bij.",
   esp_err_climate_one: "Kies een klimaat-add-on.",
   esp_err_backup_needs_climate: "De noodbediening heeft klimaat verwarmen, koelen of beide nodig.",
+  esp_custom_hint: "Het schermbestand en de thermostaat op een relais horen bij deze firmware en hebben geen add-on nodig. Opslaan verandert alleen de regel van de Bluetooth-proxy in de yaml; er wordt een kopie van de oude yaml bewaard. Het paneel krijgt de wijziging nadat de firmware opnieuw is gebouwd en ge\u00efnstalleerd.",
+  addon_info_bluetooth_custom: "Maakt het paneel een ESPHome Bluetooth-proxy: meer Bluetooth-bereik voor Home Assistant en aanwezigheid per kamer van BLE-tags of telefoons. Gebruikt het externe geheugen van het paneel en pauzeert terwijl het schermbestand wordt geladen.",
+  esp_err_no_custom_line: "De regel van het firmwarepakket staat niet in de yaml; pas het aan in ESPHome.",
   esp_err_no_files_list: "De yaml heeft geen files-lijst van het NSPanel Easy-pakket; pas het aan in ESPHome.",
   esp_err_precondition_failed: "De yaml is intussen gewijzigd; vernieuw en probeer opnieuw.",
   esp_on: "aan",
@@ -2298,7 +2306,9 @@ Object.assign(TEXTS.en, {
   x_from_rc: "From RoomControl",
   x_from_ha: "From Home Assistant",
   x_g_hidden: "Hidden buttons of RoomControl",
-  x_g_values: "Measurements",
+  x_g_values: "Measurements and sensors",
+  x_g_other: "Other",
+  x_g_device: "Settings and status of devices",
   x_g_lights: "Lights",
   x_g_climate: "Climate",
   x_g_covers: "Curtains and blinds",
@@ -2308,7 +2318,7 @@ Object.assign(TEXTS.en, {
   x_g_roomcontrol: "RoomControl",
   x_values: "Values under the clock",
   x_add_value: "Add a value",
-  x_home_order: "The panel fills the bottom row first, from left to right, then the row above it.",
+  x_home_order: "This panel has firmware older than 1.0.1. Until it is updated, it fills the places in order, without gaps, and shows at most four values.",
   x_fixed: "Fixed places",
   x_weather: "Weather",
   x_on: "On",
@@ -2352,7 +2362,7 @@ Object.assign(TEXTS.en, {
   x_times: "First the screensaver comes, then the screen goes off. The screensaver time is the shorter one.",
   x_too_late: "The screensaver must come before the screen goes off: choose a shorter time.",
   x_hw_bars: "Show on the home page which button is on",
-  x_relay_note: "Without an entity of its own, a button always switches its relay itself, also without Home Assistant. Local switching for a button with an entity needs a firmware newer than 1.0.0.",
+  x_relay_note: "Without an entity of its own, a button always switches its relay itself, also without Home Assistant. With an entity it switches the relay only while Home Assistant is away, and only when that is on here (firmware 1.0.1 and newer).",
   x_more: "Other settings",
   x_other: "Units, language and controls",
   x_other_sum: "Temperature unit, tapping and the motion sensor",
@@ -2756,7 +2766,9 @@ Object.assign(TEXTS.nl, {
   x_from_rc: "Uit RoomControl",
   x_from_ha: "Uit Home Assistant",
   x_g_hidden: "Verborgen knoppen van RoomControl",
-  x_g_values: "Metingen",
+  x_g_values: "Metingen en sensoren",
+  x_g_other: "Overig",
+  x_g_device: "Instellingen en status van apparaten",
   x_g_lights: "Lampen",
   x_g_climate: "Klimaat",
   x_g_covers: "Zonwering en gordijnen",
@@ -2766,7 +2778,7 @@ Object.assign(TEXTS.nl, {
   x_g_roomcontrol: "RoomControl",
   x_values: "Waarden onder de klok",
   x_add_value: "Waarde toevoegen",
-  x_home_order: "Het paneel vult eerst de onderste rij, van links naar rechts, en daarna de rij erboven.",
+  x_home_order: "Dit paneel heeft firmware ouder dan 1.0.1. Tot de update vult het de plekken op volgorde, zonder lege plek ertussen, en toont het hoogstens vier waarden.",
   x_fixed: "Vaste plekken",
   x_weather: "Weer",
   x_on: "Aan",
@@ -2810,7 +2822,7 @@ Object.assign(TEXTS.nl, {
   x_times: "Eerst komt de screensaver, daarna gaat het scherm uit. De tijd van de screensaver is de kortste.",
   x_too_late: "De screensaver moet komen voordat het scherm uitgaat: kies een kortere tijd.",
   x_hw_bars: "Toon op de startpagina welke knop aan is",
-  x_relay_note: "Zonder eigen entiteit schakelt een knop altijd zelf zijn relais, ook zonder Home Assistant. Lokaal schakelen voor een knop met een entiteit vraagt firmware nieuwer dan 1.0.0.",
+  x_relay_note: "Zonder eigen entiteit schakelt een knop altijd zelf zijn relais, ook zonder Home Assistant. Met een entiteit schakelt hij het relais alleen als Home Assistant weg is, en alleen als dat hier aan staat (vanaf firmware 1.0.1).",
   x_more: "Overige instellingen",
   x_other: "Eenheden, taal en bediening",
   x_other_sum: "Temperatuureenheid, tikken en de bewegingssensor",
@@ -3320,7 +3332,7 @@ const CARDS = [
     id: "home",
     icon: "mdi:home-outline",
     tone: "green",
-    keys: ["weather_entity", "outdoor_temp_entity", "indoor_temp_entity", "show_outdoor_temp", "show_indoor_temp", "home_values", "weather_forecast_max_first", "outdoor_temp_color", "indoor_temp_color"],
+    keys: ["weather_entity", "outdoor_temp_entity", "indoor_temp_entity", "show_outdoor_temp", "show_indoor_temp", "home_values", "custom_home_places", "weather_forecast_max_first", "outdoor_temp_color", "indoor_temp_color"],
     fields: [
       entity("weather_entity", "weather"),
       entity("outdoor_temp_entity", ["sensor", "weather"]),
@@ -3490,7 +3502,7 @@ const CARDS = [
       s.relay1_entity || s.relay2_entity || s.thermostat_entity ? t._t("s_overrides") : null,
     ],
   },
-  ...[1, 2, 3, 4].map((n) => ({
+  ...[1, 2, 3, 4, 5].map((n) => ({
     id: `home_value_${n}`,
     n,
     title: "card_home_value",
@@ -3795,9 +3807,11 @@ const X_DOMAINS = {
   light: "x_g_lights", climate: "x_g_climate", fan: "x_g_climate", humidifier: "x_g_climate", water_heater: "x_g_climate",
   cover: "x_g_covers", switch: "x_g_switches", input_boolean: "x_g_switches", media_player: "x_g_media", vacuum: "x_g_switches",
   select: "x_g_switches", scene: "x_g_scenes", script: "x_g_scenes", button: "x_g_scenes", input_button: "x_g_scenes", automation: "x_g_scenes",
+  sensor: "x_g_values", binary_sensor: "x_g_values",
 };
-const X_GROUPS = ["x_g_values", ...new Set(Object.values(X_DOMAINS))];
-const X_MAX = 60; // entities in the list; a search finds the rest
+const X_GROUPS = [...new Set(Object.values(X_DOMAINS))];
+const HOME_PLACES = 5;
+const X_MAX = 300; // entities in the list; a search finds the rest
 const X_BUTTON = { name: { text: {} }, icon: { icon: {} }, icon_color: COLOR, confirm: { boolean: {} }, state_entity: { entity: {} }, action: ACTION, hold_action: ACTION };
 /** What a button under the screen switches; the rest of it is on the card "hardware". */
 // Fields that do something else, or have another limit, on the custom firmware
@@ -4241,9 +4255,24 @@ class NSPanelEasyEditor extends HTMLElement {
     return pages.find((p) => p.id === this._page) || pages[0];
   }
 
+  /** Per place on home: -1 nothing, 0 the indoor temperature, 1-5 a value; the same as home_places() in custom_firmware.py. */
+  _homePlaces() {
+    const s = this._draft;
+    const used = [...(s.show_indoor_temp === false ? [] : [0]), ...(s.home_values || []).flatMap((v, i) => (v?.entity && i < HOME_PLACES ? [i + 1] : []))];
+    const places = Array.from({ length: HOME_PLACES }, (_, i) => s.custom_home_places?.[i] ?? -1);
+    places.forEach((n, i) => {
+      if (!used.includes(n) || places.indexOf(n) < i) places[i] = -1;
+    });
+    for (const n of used) if (!places.includes(n) && places.includes(-1)) places[places.indexOf(-1)] = n;
+    return places;
+  }
+
   /** What is on the places of a page: one entry per place, null when empty. */
   _items(pg = this._pageNow()) {
-    if (pg.id === "home") return ids(this._draft.home_values).length ? this._draft.home_values : [];
+    if (pg.id === "home") {
+      const indoor = { indoor: true, name: this._t("x_slot_in") };
+      return this._homePlaces().map((n) => (n > 0 ? this._draft.home_values[n - 1] : n ? null : indoor));
+    }
     let list = [];
     if (pg.kind === "rc") {
       list = this._rcShown(pg.part).slice(pg.i * 8).map((i) => ({ ...i.tile, name: i.tile.name || "", key: i.key }));
@@ -4256,10 +4285,14 @@ class NSPanelEasyEditor extends HTMLElement {
   }
 
   _setItems(pg, list) {
+    if (pg.id === "home") {
+      this._draft.home_values = list.filter((b) => b?.entity);
+      this._draft.custom_home_places = list.map((b) => (b?.indoor ? 0 : b?.entity ? this._draft.home_values.indexOf(b) + 1 : -1));
+      return;
+    }
     const kept = Array.from(list, (b) => (b?.entity ? b : {}));
     while (kept.length && !kept[kept.length - 1].entity) kept.pop();
-    if (pg.id === "home") this._draft.home_values = kept.filter((v) => v.entity);
-    else if (!pg.n) this._draft.home_buttons = kept;
+    if (!pg.n) this._draft.home_buttons = kept;
     else {
       page(this._draft, pg.n).buttons = kept;
       this._kept.b = Math.max(this._kept.b || 0, pg.n); // a page that is emptied stays in sight
@@ -4333,7 +4366,6 @@ class NSPanelEasyEditor extends HTMLElement {
   /** The next place to fill, from "after" on, else the first one; null when the page is full. */
   _nextEmpty(pg, after = -1) {
     const list = this._items(pg);
-    if (pg.id === "home") return list.length < 4 ? list.length : null;
     const empty = list.flatMap((b, i) => (b ? [] : [i]));
     const next = empty.find((i) => i > after) ?? empty[0] ?? null;
     if (next !== null) this._part = next >= 6 ? 1 : 0;
@@ -4353,7 +4385,6 @@ class NSPanelEasyEditor extends HTMLElement {
       });
       this._slot = list[to] ? to : list.filter(Boolean).length - 1;
     } else {
-      if (pg.id === "home" && !list[to]) return;
       [list[from], list[to]] = [list[to] || null, list[from]];
       this._setItems(pg, list);
       this._slot = to;
@@ -4368,10 +4399,11 @@ class NSPanelEasyEditor extends HTMLElement {
     if (!list[at]) return;
     if (pg.kind === "rc") this._rcArrange([], (_order, hidden) => hidden.add(list[at].key));
     else {
+      if (list[at].indoor) this._draft.show_indoor_temp = false;
       list[at] = null;
       this._setItems(pg, list);
     }
-    this._slot = pg.kind === "rc" ? null : pg.id === "home" ? this._nextEmpty(pg) : at;
+    this._slot = pg.kind === "rc" ? null : at;
     this._changed();
   }
 
@@ -4445,7 +4477,6 @@ class NSPanelEasyEditor extends HTMLElement {
 
   _choices(pg) {
     const states = this._hass.states;
-    const values = pg.id === "home";
     const words = this._query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const rooms = this._rooms;
     const used = this._items(pg).map((b) => b?.entity);
@@ -4465,12 +4496,10 @@ class NSPanelEasyEditor extends HTMLElement {
         if (words.every((w) => text.includes(w))) add(areaName(area), entity);
         continue;
       }
-      if (!rooms.includes(area) || entry?.entity_category) continue;
-      if (values) {
-        if (domain === "sensor" || domain === "binary_sensor") add(this._t("x_g_values"), entity);
-      } else if (X_DOMAINS[domain]) add(this._t(entry?.platform === "roomcontrol" ? "x_g_roomcontrol" : X_DOMAINS[domain]), entity);
+      if (!rooms.includes(area)) continue;
+      add(this._t(entry?.entity_category ? "x_g_device" : entry?.platform === "roomcontrol" ? "x_g_roomcontrol" : X_DOMAINS[domain] || "x_g_other"), entity);
     }
-    const order = [this._t("x_g_hidden"), ...X_GROUPS.map((g) => this._t(g)), this._t("x_g_roomcontrol")];
+    const order = ["x_g_hidden", ...(pg.id === "home" ? ["x_g_values"] : []), ...X_GROUPS, "x_g_roomcontrol", "x_g_other", "x_g_device"].map((g) => this._t(g));
     let left = X_MAX;
     return [...groups]
       .sort(([a], [b]) => (words.length ? a.localeCompare(b) : order.indexOf(a) - order.indexOf(b)))
@@ -4632,7 +4661,7 @@ class NSPanelEasyEditor extends HTMLElement {
       if (text) items.push({ name, x, y, w, h, box: "#181c28", radius: 9 }, { name, x: x + 8, y: y + h / 2 - 12, w: w - 16, h: 24, size: 20, align: "left", color: "#e8ecf2", text });
     };
     if (pg.places) this._items(pg).slice(this._part * 6, this._part * 6 + 6).forEach((b, i) => box(grid[i], `g${i + 1}`, b && (b.name || this._name(b.entity))));
-    else if (pg.id === "home") Array.from({ length: 4 }, (_, i) => this._items(pg)[i]).forEach((b, i) => box([14 + 142 * (i % 3), i < 3 ? 246 : 179, 134, 59], `v${i + 1}`, b && (b.name || this._name(b.entity))));
+    else if (pg.id === "home") this._items(pg).forEach((b, i) => box([14 + 142 * (i % 3), i < 3 ? 246 : 179, 134, 59], `v${i + 1}`, b && (b.name || this._name(b.entity))));
     else if (pg.kind === "e") {
       ids(this._draft.entity_pages?.[pg.n - 1]?.entities).slice(0, 8).forEach((e, i) => box([12 + 220 * (i % 2), 33 + 70 * Math.floor(i / 2), 212, 62], `r${i}`, this._name(e)));
     }
@@ -4655,15 +4684,8 @@ class NSPanelEasyEditor extends HTMLElement {
           id = name;
           empty = !r.items.some((i) => /^c\d$/.test(i.name));
         } else {
-          const drawn = r.items.find((i) => i.name === name);
-          const value = drawn?.card?.startsWith("home_value_") ? Number(drawn.card.slice(-1)) - 1 : r.sketch && drawn ? Number(name.slice(1)) - 1 : null;
-          if (value !== null) id = value;
-          else if (drawn) id = "in";
-          else {
-            const free = Object.keys(r.places).filter((n) => n[0] === "v" && !r.items.some((i) => i.name === n));
-            const at = list.length + free.indexOf(name);
-            if (at < 4) [id, empty] = [at, true];
-          }
+          id = Number(name.slice(1)) - 1;
+          empty = !list[id];
         }
       } else if (pg.places) {
         id = this._part * 6 + Number(name.slice(1)) - 1;
@@ -4677,10 +4699,12 @@ class NSPanelEasyEditor extends HTMLElement {
       const label = number ? (empty ? this._t("x_empty_place", { n: id + 1 }) : `${list[id]?.name || this._name(list[id]?.entity)}, ${this._t("x_place", { n: id + 1 })}`) : this._t(`x_slot_${id}`);
       const half = w < 100; // the alarm and the QR code share one place
       const word = empty && !number ? `<text x="${x + w / 2 + (half ? 0 : 12)}" y="${y + h / 2 + (half ? 14 : 0)}" font-size="${half ? 13 : 15}" text-anchor="middle" dominant-baseline="central">${esc(this._t(`x_short_${id}`))}</text>` : "";
+      // Without a value to show yet the panel leaves the place blank: say what is there
+      const unseen = pg.id === "home" && number && !empty && !r.items.some((i) => i.name === name) ? `<text class="unseen" x="${x + 10}" y="${y + h / 2}" font-size="14" dominant-baseline="central">${esc((list[id].name || this._name(list[id].entity)).slice(0, 17))}</text>` : "";
       const cx = word && !half ? x + 24 : x + w / 2;
       const cy = y + h / 2 - (word && half ? 9 : 0);
       return `<g class="x-place ${empty ? "empty" : "full"} ${on ? "on" : ""}" role="button" tabindex="0" aria-label="${esc(label)}" aria-pressed="${on}" data-x="slot" data-v="${id}">
-        <rect x="${x + 1}" y="${y + 1}" width="${w - 2}" height="${h - 2}" rx="9" />${empty ? `<path d="M${cx - 9} ${cy}h18M${cx} ${cy - 9}v18" />${word}` : ""}</g>`;
+        <rect x="${x + 1}" y="${y + 1}" width="${w - 2}" height="${h - 2}" rx="9" />${empty ? `<path d="M${cx - 9} ${cy}h18M${cx} ${cy - 9}v18" />${word}` : unseen}</g>`;
     });
     const cover = pg.places || pg.id === "home" ? "" : `<rect width="${r.width}" height="${r.height}" fill="transparent" />`;
     return screenSvg({ ...r, items: r.items.map((i) => (pg.id === "home" ? i : { ...i, card: undefined })) }, false, shapes.join("") + cover);
@@ -4697,7 +4721,8 @@ class NSPanelEasyEditor extends HTMLElement {
     const own = admin && pg.kind === "rc" ? button("own", "", "mdi:pencil-outline", "x_rc_own") : "";
     const named = admin && pg.n && ["b", "e"].includes(pg.kind);
     const label = named ? this._draft[pg.kind === "b" ? "button_pages" : "entity_pages"]?.[pg.n - 1]?.label || "" : "";
-    return `<div class="x-under"><p>${hint ? esc(this._t(hint)) : ""}</p>${flip}${own}${drop}</div>
+    const packs = pg.id === "home" && this._drawn?.r?.packs ? `<p class="note">${esc(this._t("x_home_order"))}</p>` : "";
+    return `${packs}<div class="x-under"><p>${hint ? esc(this._t(hint)) : ""}</p>${flip}${own}${drop}</div>
       ${named ? `<label class="namefield">${esc(this._t("x_page_name"))}<input type="text" maxlength="32" data-xc="label" value="${esc(label)}" placeholder="${esc(this._t(pg.kind === "b" ? "card_buttons" : "x_list", { n: pg.n }))}" /></label>` : ""}
       ${pg.kind === "b" && pg.n && !some ? `<p class="note">${esc(this._t("x_page_empty"))}</p>` : ""}`;
   }
@@ -4708,6 +4733,7 @@ class NSPanelEasyEditor extends HTMLElement {
     const at = this._slot;
     if (typeof at === "number" && (pg.places || pg.id === "home")) {
       const item = this._items(pg)[at];
+      if (item?.indoor) return this._xHome("in");
       return item && !this._pick ? this._xItem(pg, at, item) : this._xPicker(pg, at, item);
     }
     if (pg.id === "home") return this._xHome(at);
@@ -4726,12 +4752,12 @@ class NSPanelEasyEditor extends HTMLElement {
   _xPicker(pg, at, item) {
     return `<h2>${esc(this._t("x_what", { n: at + 1 }))}</h2>
       <input class="search" type="search" data-xc="query" placeholder="${esc(this._t("x_search"))}" aria-label="${esc(this._t("x_search"))}" value="${esc(this._query)}" />
-      ${pg.id === "home" && !item ? `<p class="note">${esc(this._t("x_home_order"))}</p>` : ""}
       ${item ? `<button class="link" data-x="keep"><ha-icon icon="mdi:arrow-left"></ha-icon>${esc(item.name || this._name(item.entity))}</button>` : ""}
       <div class="x-list" data-xlist>${this._choiceList(pg)}</div>`;
   }
 
   _xItem(pg, at, item) {
+    const value = pg.id === "home" ? `home_value_${this._homePlaces()[at]}` : "";
     const list = this._items(pg);
     const rc = pg.kind === "rc" || this._hass.entities?.[item.entity]?.platform === "roomcontrol";
     const places = list
@@ -4741,9 +4767,9 @@ class NSPanelEasyEditor extends HTMLElement {
     const away = other && this._rcPart(other)?.pages.length ? `<option value="part">${esc(this._t("x_to_page", { page: this._rcPart(other).title }))}</option>` : "";
     const fields =
       pg.id === "home"
-        ? `${this._fields(`home_value_${at + 1}`, ["hv_name", "hv_icon", "hv_graph"])}
+        ? `${this._fields(value, ["hv_name", "hv_icon", "hv_graph"])}
            <details class="x-stack" ${this._open.has("rc_extra") ? "open" : ""} data-xopen="extra"><summary>${esc(this._t("x_extra"))}</summary>
-           ${this._fields(`home_value_${at + 1}`, ["hv_icon_color", "hv_label_color", "hv_graph_min", "hv_graph_max"])}</details>`
+           ${this._fields(value, ["hv_icon_color", "hv_label_color", "hv_graph_min", "hv_graph_max"])}</details>`
         : pg.kind === "rc"
           ? ""
           : `<div data-xf="b:name"></div><div data-xf="b:confirm"></div>
@@ -4767,11 +4793,12 @@ class NSPanelEasyEditor extends HTMLElement {
     if (at === "in") return `${back}<h2>${esc(this._t("x_slot_in"))}</h2><div class="x-stack">${this._fields("home", ["show_indoor_temp", "indoor_temp_entity"])}</div>`;
     const row = (id, icon, name, text) => `<button class="x-row" data-x="slot" data-v="${id}">${icon}<span class="grow">${esc(name)}</span><small>${esc(text)}</small></button>`;
     const values = this._items();
+    const free = values.indexOf(null);
     const qr = s.qrcode?.home_button && (s.qrcode.value || s.qrcode.entity);
     return `<h2>${esc(this._t("x_home"))}</h2><h3>${esc(this._t("x_values"))}</h3>
       ${row("in", `<ha-icon icon="mdi:thermometer"></ha-icon>`, this._t("x_slot_in"), this._t(s.show_indoor_temp === false ? "x_off" : "x_on"))}
-      ${values.map((v, i) => row(i, this._icon(v.entity, v.icon), v.name || this._name(v.entity), this._stateText(v.entity))).join("")}
-      ${values.length < 4 ? row(values.length, `<ha-icon icon="mdi:plus"></ha-icon>`, this._t("x_add_value"), "") : ""}
+      ${values.map((v, i) => !v?.entity ? "" : row(i, this._icon(v.entity, v.icon), v.name || this._name(v.entity), this._stateText(v.entity))).join("")}
+      ${free >= 0 ? row(free, `<ha-icon icon="mdi:plus"></ha-icon>`, this._t("x_add_value"), "") : ""}
       <h3>${esc(this._t("x_fixed"))}</h3>
       ${row("chips", `<ha-icon icon="mdi:dots-horizontal-circle-outline"></ha-icon>`, this._t("x_slot_chips"), ids(s.chips).length || this._t("x_off"))}
       ${row("qr", `<ha-icon icon="mdi:qrcode"></ha-icon>`, this._t("x_slot_qr"), this._t(qr ? "x_on" : "x_off"))}
@@ -5421,8 +5448,9 @@ class NSPanelEasyEditor extends HTMLElement {
 
   _addonInfo(key) {
     if (!this._espInfo?.has(key)) return "";
-    const doc = ADDON_DOCS[key];
-    return `<div class="addon-info">${esc(this._t(`addon_info_${key}`))}${
+    const custom = this._esp?.custom;
+    const doc = !custom && ADDON_DOCS[key];
+    return `<div class="addon-info">${esc(this._t(custom ? "addon_info_bluetooth_custom" : `addon_info_${key}`))}${
       doc ? ` <a href="${UPSTREAM_DOCS}${doc}" target="_blank" rel="noreferrer">${esc(this._t("esp_info_more"))}</a>` : ""
     }</div>`;
   }
@@ -5445,7 +5473,7 @@ class NSPanelEasyEditor extends HTMLElement {
     const changes = this._espChanges();
     const heats = ["climate_heat", "climate_dual", "climate_pid_single", "climate_pid_dual"].includes(climate);
     const cools = ["climate_cool", "climate_dual", "climate_pid_dual"].includes(climate);
-    return `
+    return `${e.custom ? toggle("bluetooth_proxy") : `
       ${toggle("upload_tft")}
       <div class="kv">${this._addonLabel(climate || "climate", this._t("esp_climate"))}<span><select data-esp-climate>
         <option value="" ${climate ? "" : "selected"}>${esc(this._t("esp_climate_none"))}</option>
@@ -5455,8 +5483,8 @@ class NSPanelEasyEditor extends HTMLElement {
       ${cools ? relay("cooler_relay") : ""}
       ${toggle("climate_backup", !["climate_heat", "climate_cool", "climate_dual"].includes(climate))}
       ${d.addons.climate_backup ? relay("backup_heater_relay") + relay("backup_cooler_relay") : ""}
-      ${["cover", "display_light", "bluetooth_proxy", "espectre"].map((k) => toggle(k)).join("")}
-      ${creating ? "" : `<p class="note">${esc(this._t("esp_addons_hint"))}</p>`}
+      ${["cover", "display_light", "bluetooth_proxy", "espectre"].map((k) => toggle(k)).join("")}`}
+      ${creating ? "" : `<p class="note">${esc(this._t(e.custom ? "esp_custom_hint" : "esp_addons_hint"))}</p>`}
       ${creating ? "" : `<div class="actions">
         <button class="primary" data-eact="esp-save" ${changes && !this._espBusy ? "" : "disabled"}>${esc(this._t("esp_save"))}</button>
         ${changes ? `<button class="link" data-eact="esp-undo">${esc(this._t("esp_undo"))}</button>` : ""}
@@ -5503,7 +5531,7 @@ class NSPanelEasyEditor extends HTMLElement {
       ["esp_address", e.address || "-"],
       ["esp_version", versions],
       ["esp_framework", e.framework || "-"],
-      ["esp_package", pkg.source === "remote" ? `NSPanel-Easy @ ${pkg.ref || "main"}` : pkg.source === "local" ? this._t("esp_local") : "-"],
+      [e.custom ? "esp_package_custom" : "esp_package", pkg.source === "remote" ? `${e.custom ? "nspanel-custom-firmware" : "NSPanel-Easy"} @ ${pkg.ref || "main"}` : pkg.source === "local" ? this._t("esp_local") : "-"],
     ];
     const addons = this._renderEspAddons(e);
     const subs = Object.entries(e.substitutions || {})
@@ -6049,7 +6077,7 @@ const STYLE = `
   .x-place rect { fill: transparent; }
   .x-place.empty rect { stroke: #8e98a8; stroke-width: 1.5; stroke-dasharray: 6 5; }
   .x-place.empty path { stroke: #8e98a8; stroke-width: 2.5; stroke-linecap: round; }
-  .x-place.empty text { fill: #8e98a8; }
+  .x-place.empty text, .x-place .unseen { fill: #8e98a8; }
   .x-place.full { cursor: grab; user-select: none; }
   .x-place:hover rect { stroke: var(--primary-color); stroke-width: 2; }
   .x-place.on rect, .x-place.aim rect, .x-place:focus-visible rect { stroke: #35b9ea; stroke-width: 3; stroke-dasharray: none; }

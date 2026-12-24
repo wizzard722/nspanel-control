@@ -16,7 +16,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
 from custom_components.nspanel_easy import esphome_config as ec
-from custom_components.nspanel_easy.const import DOMAIN
+from custom_components.nspanel_easy.const import CUSTOM_MODEL, DOMAIN
 
 YAML = """substitutions:
   # Settings
@@ -456,3 +456,79 @@ async def test_create_config(
         assert (await send(type=f"{DOMAIN}/panel/esphome"))["result"]["new"] is None
     with patch.object(ec, "dashboard_api", return_value=None):
         assert (await send(type=f"{DOMAIN}/panel/esphome/create", language="en"))["error"]["message"] == "no_dashboard"
+
+
+CUSTOM = """packages:
+  nspanel: github://wizzard722/nspanel-custom-firmware/esphome/nspanel_custom.yaml@v1.0.0
+  # Bluetooth proxy: add this line to switch it on
+  # bluetooth_proxy: github://wizzard722/nspanel-custom-firmware/esphome/addon_bluetooth_proxy.yaml@main
+
+wifi:
+"""
+FILES = """packages:
+  nspanel:
+    url: https://github.com/wizzard722/nspanel-custom-firmware
+    ref: main
+    files:
+      - esphome/nspanel_custom.yaml
+      - esphome/addon_encryption.yaml
+"""
+
+
+def test_custom_firmware_yaml() -> None:
+    """The own firmware has one add-on to choose, and its line follows the place and release of the firmware."""
+    assert ec.custom_addons(CUSTOM) == {"bluetooth_proxy": False}
+    on = ec.set_custom_addons(CUSTOM, {"bluetooth_proxy": True})
+    line = "  bluetooth_proxy: github://wizzard722/nspanel-custom-firmware/esphome/addon_bluetooth_proxy.yaml@v1.0.0"
+    assert on.count("addon_bluetooth_proxy") == 1 and line in on.split("\n") and "# Bluetooth proxy: add" in on
+    off = ec.set_custom_addons(on, {"bluetooth_proxy": False})
+    assert f"  # {line.strip()}" in off and ec.set_custom_addons(off, {"bluetooth_proxy": True}) == on
+    assert ec.set_custom_addons(on, {}) == on
+    assert ec.custom_package(CUSTOM) == {"source": "remote", "ref": "v1.0.0"}
+
+    assert "custom.yaml\n      - esphome/addon_bluetooth_proxy.yaml\n" in ec.set_custom_addons(
+        FILES, {"bluetooth_proxy": True}
+    )
+    assert ec.custom_package(FILES) == {"source": "remote", "ref": "main"}
+
+    local = "packages:\n  panel: !include esphome/nspanel_custom.yaml\n"
+    assert "  bluetooth_proxy: !include esphome/addon_bluetooth_proxy.yaml" in ec.set_custom_addons(
+        local, {"bluetooth_proxy": True}
+    )
+    assert ec.custom_package(local) == {"source": "local", "ref": None}
+
+    quoted = 'packages:\n  p: "github://w/r/esphome/nspanel_custom.yaml@v1.0.0"  # tag\n'
+    assert '  bluetooth_proxy: "github://w/r/esphome/addon_bluetooth_proxy.yaml@v1.0.0"\n' in ec.set_custom_addons(
+        quoted, {"bluetooth_proxy": True}
+    )
+
+    own = CUSTOM + "  bt:\n    url: x\n    files:\n      - esphome/addon_bluetooth_proxy.yaml\n"
+    inline = "packages:\n  p:\n    files: [esphome/nspanel_custom.yaml, esphome/addon_bluetooth_proxy.yaml]\n"
+    for text, wanted in ((inline, False), (own, False), ("packages:\n  p: !include other.yaml\n", True)):
+        with pytest.raises(ec.AddonError, match="no_custom_line"):
+            ec.set_custom_addons(text, {"bluetooth_proxy": wanted})
+
+    assert ec.is_custom(CUSTOM, None) and not ec.is_custom(YAML, CUSTOM_MODEL)
+    assert ec.is_custom("esphome:\n", CUSTOM_MODEL) and not ec.is_custom(None, "NSPanel")
+
+
+async def test_custom_firmware_panel(
+    hass: HomeAssistant, panel_device: dr.DeviceEntry, esphome_entry: MockConfigEntry
+) -> None:
+    """A panel with the own firmware never gets a line, or a configuration, of NSPanel Easy."""
+    hass.config_entries.async_update_entry(esphome_entry, data={"device_name": "nspanel-test"})
+    dr.async_get(hass).async_update_device(panel_device.id, model=CUSTOM_MODEL)
+    files = {"nspanel-test.yaml": CUSTOM}
+    with patch.object(ec, "dashboard_api", return_value=FakeApi(Builder(files))):
+        result = await ec.async_panel_config(hass, panel_device.id, None)
+        assert result["custom"] and result["addons"] == {"bluetooth_proxy": False}
+        for wanted, subs in (({"cover": True}, {}), ({"bluetooth_proxy": True}, {"heater_relay": "1"})):
+            with pytest.raises(ec.AddonError, match="unknown_addon"):
+                await ec.async_update_addons(hass, panel_device.id, None, wanted, subs)
+        assert files["nspanel-test.yaml"] == CUSTOM
+        assert await ec.async_update_addons(hass, panel_device.id, None, {"bluetooth_proxy": True}, {})
+        assert (await ec.async_panel_config(hass, panel_device.id, None))["addons"] == {"bluetooth_proxy": True}
+    with patch.object(ec, "dashboard_api", return_value=FakeApi(Creator({}, {}), devices={"configured": []})):
+        assert await ec.async_panel_config(hass, panel_device.id, None) == {"status": "not_found", "new": None}
+        with pytest.raises(ec.AddonError, match="cannot_create"):
+            await ec.async_create_config(hass, panel_device.id, None, "nl", {}, {})

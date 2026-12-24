@@ -32,6 +32,7 @@ BUTTON_PAGES = ("buttonpage01", "buttonpage02", "buttonpage03", "buttonpage04")
 BUTTONS_PER_PAGE = 8
 CHIP_COUNT = 7
 HOME_VALUE_COUNT = 4
+CUSTOM_HOME_PLACES = 5  # on the custom firmware: as many values, or the indoor temperature and four
 
 # Storage
 STORAGE_KEY_PROFILES = f"{DOMAIN}.profiles"
@@ -56,6 +57,7 @@ CONF_SHOW_OUTDOOR = "show_outdoor_temp"
 CONF_SHOW_INDOOR = "show_indoor_temp"
 CONF_CHIPS = "chips"
 CONF_HOME_VALUES = "home_values"
+CONF_HOME_PLACES = "custom_home_places"  # per place: -1 empty, 0 the indoor temperature, 1-5 a home value
 CONF_BUTTON_PAGES = "button_pages"
 CONF_ICON_SIZE = "button_icon_size"
 CONF_TEMPERATURE_UNIT = "temperature_unit"

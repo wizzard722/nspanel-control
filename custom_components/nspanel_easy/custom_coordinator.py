@@ -38,7 +38,7 @@ from . import home_values as hv
 from . import settings as s
 from . import utilities as ut
 from . import weather_pages as wp
-from .const import DOMAIN
+from .const import CUSTOM_HOME_PLACES, DOMAIN, HOME_VALUE_COUNT
 from .coordinator import NSPanelCoordinator
 from .entity_pages import UNAVAILABLE, format_value
 from .panel_hardware import ON_STATES, icon_char
@@ -343,8 +343,11 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             self._format if tiles else None,
             bool(ca.dims(cfg, self._state)) and not self._has_action("night_now"),
         )
-        for action, data in calls[:-1]:  # config_done last, after the pages
+        for action, data in self._known(calls[:-1]):  # config_done last, after the pages
             await self._call(action, data, 0)
+        for extra in (cf.home_places_call(cfg), cf.relay_fallback_call(cfg)):
+            if self._has_action(extra[0]):
+                await self._call(*extra, 0)
         self._slot_icons = {(d["page"], d["slot"]): d["icon"] for action, d in calls if action == "slot"}
         if self._has_action("slot_relay"):
             for action, data in cf.slot_relay_calls(cfg, relays):
@@ -445,7 +448,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         calls = cs.slot_info_calls(cfg, self._state, self._get_attr, self._format, entity)
         if not entity or entity in cf.home_entities(cfg):
             calls += cs.home_value_label_calls(cfg, self._state, self._get_attr, self._friendly_name)
-        for action, data in calls:
+        for action, data in self._known(calls):
             await self._call(action, data, 0)
 
     # ----- sliding over a button dims its lamp or moves its cover (ADR 0039, 0044) -----
@@ -533,6 +536,12 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             name,
             show,
         )
+
+    def _known(self, calls: list[cf.Call]) -> list[cf.Call]:
+        """Without the fifth value of home, for firmware that has no room for it."""
+        if self._has_action("home_places"):
+            return calls
+        return [c for c in calls if not (c[0].startswith("home_value") and c[1]["index"] > HOME_VALUE_COUNT)]
 
     def _has_action(self, action: str) -> bool:
         """Whether the panel's firmware is new enough for an action."""
@@ -623,7 +632,11 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         """
         entity = self._own_sensor(DETAIL_SENSOR)
         if self._own_sensor(PAGE_SENSOR) == "graph":
-            values = [v for index in range(1, 5) if (v := cf.home_value(self.settings, index)) and v.get("graph")]
+            values = [
+                v
+                for index in range(1, CUSTOM_HOME_PLACES + 1)
+                if (v := cf.home_value(self.settings, index)) and v.get("graph")
+            ]
             known = [v for v in values if v["entity"] == entity]
             shown = self._graph if self._graph in (known or values) else None
             # shortcut: firmware before 0.13.1 does not say which graph is open; then only one graph is certain.
@@ -1175,5 +1188,5 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             relays = panel_entities(self.hass, self.device_id, self.settings)
             fmt = self._format if tiles else None
             calls = cf.home_calls(self.settings, self._state, self._get_attr, self._icon, self._decimals, relays, fmt)
-            for action, data in calls:
+            for action, data in self._known(calls):
                 await self._call(action, data, 0)

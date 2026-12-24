@@ -32,7 +32,7 @@ from . import custom_screens as cs
 from . import custom_wakeups as cw
 from . import home_values as hv
 from .climate_page import climate_entity
-from .const import BUTTON_PAGES, FRONTEND_URL
+from .const import BUTTON_PAGES, FRONTEND_URL, HOME_VALUE_COUNT
 from .custom_layout import LayoutError, async_layout
 from .custom_release import CUSTOM_REF
 from .entity_pages import UNAVAILABLE, format_value
@@ -157,6 +157,7 @@ COVER_BAR_VERSION = (0, 13, 15)  # the covered part in the button of a cover (AD
 # These pages looked different before; without an entry a page is drawn for all firmware
 PAGE_VERSIONS = {"alarm": (0, 13, 22), SCREENSAVER: (0, 13, 18)}
 ALARM_BUTTON_VERSION = (0, 13, 22)  # on home; the alarm page then leaves the page ring
+HOME_PLACES_VERSION = SMALL_CHIP_VERSION = (1, 0, 1)  # what is where on home; chips as small as Wi-Fi
 SLIDER_VERSION = (0, 13, 17)  # on the details page (ADR 0042)
 # The domains with something to show on the details page, the one for the preview of the settings first
 DETAIL_DOMAINS = ("fan", "light", "select", "lock")
@@ -224,6 +225,11 @@ def _before(panel: Mapping[str, Any] | None, version: tuple[int, int, int]) -> b
     """Whether the panel has older firmware; without a panel, or a version, the drawing follows the newest."""
     own = (panel or {}).get("firmware")
     return own is not None and own < version
+
+
+def packs(panel: Mapping[str, Any]) -> bool:
+    """Whether the panel fills the places of home in order, because its firmware does not know home_places."""
+    return _before(panel, HOME_PLACES_VERSION)
 
 
 def draws(page: str, panel: Mapping[str, Any]) -> bool:
@@ -493,8 +499,13 @@ class _Screen:
 
     # ----- the pages -----
 
-    def home(self, state: Mapping[str, Any], own_temperature: str, indoor: str, bars: tuple[bool, bool]) -> list[int]:
-        """Home; answers which value each tile shows (0 = the indoor temperature)."""
+    def home(
+        self, state: Mapping[str, Any], own_temperature: str, indoor: str, bars: tuple[bool, bool], places: list[int]
+    ) -> list[int]:
+        """Home; answers which value each tile shows (0 = the indoor temperature, -1 = none).
+
+        ``places``: what goes where; without it the tiles fill up in order, as before firmware 1.0.1.
+        """
         color, texts = self.color, state["texts"]
         self.text("t_time", state["time"])
         self.text("t_date", state["date"], color["secondary"])
@@ -503,10 +514,15 @@ class _Screen:
         self.text("t_status", texts.get("status", ""), color["secondary"])
         temperature = texts.get("temp_in") or own_temperature
         tiles = [(0, indoor, temperature, -1)] if temperature.strip() else []  # a space hides the panel's own sensor
-        tiles += [(n, *state["values"][n]) for n in sorted(state["values"])]
-        for number, (tile, (_n, label, value, own)) in enumerate(
+        tiles += [(n, *state["values"][n]) for n in sorted(state["values"]) if places or n <= HOME_VALUE_COUNT]
+        if places:
+            shown = {tile[0]: tile for tile in tiles}
+            tiles = [shown.get(place, (-1, "", "", -1)) for place in places]
+        for number, (tile, (n, label, value, own)) in enumerate(
             zip(self.tiles.get("home", []), tiles, strict=False), 1
         ):
+            if n < 0:
+                continue
             self.box(f"v{number}", tile, 8, color["tile"])
             self.text(f"v{number}l", label)
             self.text(f"v{number}t", value, own if own >= 0 else None)
@@ -862,6 +878,8 @@ def _links(
     links["t_temp_out"] = {"card": "home", "entity": entity["outdoor"]}
     links["t_status"] = {"card": "home", "entity": entity["weather"]}
     for number, value in enumerate(tiles, start=1):
+        if value < 0:
+            continue
         shown = str(cf.home_value(settings, value)["entity"]) if value else entity["indoor"]
         links[f"v{number}"] = {"card": f"home_value_{value}" if value else "home", "entity": shown}
     return links
@@ -1044,11 +1062,17 @@ async def async_render(
                 panel_state["bars"].get(side, bool(relay) and get_state(relay) == STATE_ON)
                 for side, relay in zip(("left", "right"), relays, strict=True)
             )
+            if _before(panel, SMALL_CHIP_VERSION):
+                screen.comps |= {f"c{n}": {**screen.comps[f"c{n}"], "font": "Icons32"} for n in range(1, 9)}
             if bluetooth:  # it takes the first place, the chips move up
                 panel_state["chips"].insert(0, (icon_char("mdi:bluetooth"), screen.color["muted"]))
                 if not _before(panel, SMALL_BLUETOOTH_VERSION):
                     screen.comps["c1"] = screen.comps["i_bt"]
-            tiles = screen.home(panel_state, own, "Binnen" if language == "nl" else "Indoor", (left, right))
+            # In the editor the places are drawn as they are set, also for a panel that waits for its update.
+            home_places = [] if packs(panel) and not panel.get("editor") else cf.home_places(settings)
+            tiles = screen.home(
+                panel_state, own, "Binnen" if language == "nl" else "Indoor", (left, right), home_places
+            )
             openers = []
             if _alarm_button(settings, panel):
                 paint = ca.color(get_state(links_to["alarm"]) or "unavailable")

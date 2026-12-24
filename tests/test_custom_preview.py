@@ -640,7 +640,7 @@ async def test_firmware_1_0(hass: HomeAssistant, layout: None, custom_device: dr
     dr.async_get(hass).async_update_device(custom_device.id, sw_version="1.0.0 (ESPHome 2026.12.0)")
     panel = cp.panel_firmware(hass, custom_device.id)
     assert panel["firmware"] == (1, 0, 0)
-    needed = [value for name, value in vars(cp).items() if name.endswith("_VERSION")]
+    needed = [value for name, value in vars(cp).items() if name.endswith("_VERSION") and value < (1, 0, 0)]
     assert len(needed) >= 9 and not any(cp._before(panel, version) for version in needed)
     assert all(cp.draws(page, panel) for page in cp.PAGES)
     settings = {"custom_alarm_entity": "alarm_control_panel.a", "custom_alarm_button": True, "custom_idle_s": 30}
@@ -795,3 +795,32 @@ async def test_screensaver(hass: HomeAssistant, layout: None, custom_device: dr.
     hass.states.async_set("number.test_screensaver_picture_time", "1")
     assert (await page(**panel))["background_picture"].endswith("background-polder.png")
     assert cp.remote_component("screensaver", "saver") == "page:home"
+
+
+async def test_home_places(hass: HomeAssistant, layout: None) -> None:
+    """From firmware 1.0.1 on a value stays on its place; before it the places fill up, also when that is set."""
+    for name in "abcde":
+        hass.states.async_set(f"sensor.{name}", "1")
+    hass.states.async_set("sensor.own", "19.5")
+    hass.states.async_set("light.a", "on", {"icon": "mdi:lamp"})
+    settings = {
+        "home_values": [{"entity": "sensor.a"}, {"entity": "sensor.b"}],
+        "custom_home_places": [-1, 2, -1, 0, 1],
+        "chips": [{"entity": "light.a"}],
+    }
+
+    def shown(items: dict[str, Any]) -> dict[str, str]:
+        return {name: item["entity"] for name, item in items.items() if name in ("v1", "v2", "v3", "v4", "v5")}
+
+    new = {"v2": "sensor.b", "v4": "sensor.own", "v5": "sensor.a"}
+    items = await _items(hass, settings, temperature="sensor.own", firmware=(1, 0, 1))
+    assert shown(items) == new and items["v5"]["card"] == "home_value_1"
+    old = await _items(hass, settings, temperature="sensor.own", firmware=(1, 0, 0))
+    assert shown(old) == {"v1": "sensor.own", "v2": "sensor.a", "v3": "sensor.b"}
+    assert old["c1"]["size"] == 32
+    editor = await _items(hass, settings, temperature="sensor.own", firmware=(1, 0, 0), editor=True)
+    assert shown(editor) == new and cp.packs({"firmware": (1, 0, 0)}) and not cp.packs({})
+
+    five = {"home_values": [{"entity": f"sensor.{n}"} for n in "abcde"], "show_indoor_temp": False}
+    assert len(shown(await _items(hass, five, firmware=(1, 0, 0)))) == 4
+    assert len(shown(await _items(hass, five))) == 5

@@ -22,10 +22,11 @@ from .const import (
     CHIP_COUNT,
     CONF_CHIPS,
     CONF_DECIMAL_SEPARATOR,
+    CONF_HOME_PLACES,
     CONF_HOME_VALUES,
     CONF_TEMPERATURE_UNIT,
+    CUSTOM_HOME_PLACES,
     CUSTOM_MODEL,
-    HOME_VALUE_COUNT,
 )
 from .panel_hardware import (
     CONF_HOME_BUTTONS,
@@ -545,14 +546,14 @@ def home_value_calls(
     get_decimals: DecimalsGetter,
     fmt: ValueFormatter | None = None,
 ) -> list[Call]:
-    """The 4 values on home: icon, its colour and the formatted state; unused ones empty (hidden).
+    """The values on home, five from firmware 1.0.1 on: icon, colour and formatted state; unused ones empty (hidden).
 
     With ``fmt`` a state that is no number is shown in words ("Closed", not "off").
     """
     t = theme(settings)
     values = settings.get(CONF_HOME_VALUES) or []
     calls: list[Call] = []
-    for index in range(1, HOME_VALUE_COUNT + 1):
+    for index in range(1, CUSTOM_HOME_PLACES + 1):
         value = values[index - 1] if index - 1 < len(values) and isinstance(values[index - 1], Mapping) else {}
         entity = str(value.get("entity") or "")
         if not is_entity(entity):
@@ -894,10 +895,38 @@ def utility_entities(settings: Mapping[str, Any]) -> dict[str, list[int]]:
 
 
 def home_value(settings: Mapping[str, Any], index: int) -> Mapping[str, Any]:
-    """Home value 1-4 as configured, {} when unused."""
+    """Home value 1-5 as configured, {} when unused."""
     values = settings.get(CONF_HOME_VALUES) or []
     value = values[index - 1] if 1 <= index <= len(values) else None
     return value if isinstance(value, Mapping) and is_entity(value.get("entity")) else {}
+
+
+def home_places(settings: Mapping[str, Any]) -> list[int]:
+    """What is on each place of home: -1 nothing, 0 the indoor temperature, 1-5 a value.
+
+    What has no place yet (or lost it, after a change elsewhere) goes to the first free one, in order.
+    """
+    used = {index for index in range(1, CUSTOM_HOME_PLACES + 1) if home_value(settings, index)}
+    if settings.get("show_indoor_temp", True) is not False:
+        used.add(0)
+    places: list[int] = []
+    for place in [*(settings.get(CONF_HOME_PLACES) or []), *[-1] * CUSTOM_HOME_PLACES][:CUSTOM_HOME_PLACES]:
+        places.append(place if place in used and place not in places else -1)
+    for shown in sorted(used - set(places)):
+        if -1 in places:
+            places[places.index(-1)] = shown
+    return places
+
+
+def home_places_call(settings: Mapping[str, Any]) -> Call:
+    """Firmware 1.0.1 and newer; older firmware fills the places in order."""
+    return "home_places", {f"v{number}": shown for number, shown in enumerate(home_places(settings), start=1)}
+
+
+def relay_fallback_call(settings: Mapping[str, Any]) -> Call:
+    """Which buttons switch their relay on the panel itself while Home Assistant is away (firmware 1.0.1)."""
+    hw = hardware_settings(settings)
+    return "relay_fallback", {relay: bool(hw.get(f"{relay}_fallback")) for relay in ("relay1", "relay2")}
 
 
 def graph_points(history: list[str], low: Any = None, high: Any = None) -> tuple[str, list[float]]:

@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 from typing import Any
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -742,6 +744,75 @@ async def test_taps_and_buttons(
     coordinator = config_entry.runtime_data
     assert coordinator.current_page == "1"
     assert any(item["kind"] == "notification" and "door ok" in item["detail"] for item in coordinator.log)
+
+
+def test_slot_dim_calls() -> None:
+    names = ("dim", "color", "off", "onoff", "ask", "gone", "low")
+    buttons = [{"entity": f"light.{name}", "confirm": name == "ask"} for name in names]
+    settings = {"home_buttons": [{"entity": "switch.a"}, {}], "button_pages": [{"buttons": buttons}]}
+    states = _states({f"light.{n}": {"off": "off", "gone": "unavailable"}.get(n, "on") for n in names})
+    modes = {("light." + n, "supported_color_modes"): ["brightness"] for n in names}
+    modes |= {("light.color", "supported_color_modes"): ["color_temp", "xy"]}
+    modes |= {("light.onoff", "supported_color_modes"): ["onoff"]}
+    levels = {("light.dim", "brightness"): 128, ("light.color", "brightness"): 255, ("light.low", "brightness"): 1}
+    calls = cf.slot_dim_calls(settings, states, _attrs(modes | levels))
+    assert {action for action, _data in calls} == {"slot_dim"}
+    sent = {(d["page"], d["slot"]): d["brightness"] for _action, d in calls}
+    assert [sent[1, slot] for slot in range(1, 9)] == [50, 100, 0, -1, -1, -1, 1, -1]
+    assert [sent[0, slot] for slot in range(1, 8)] == [-1] * 7
+    assert len(calls) == 15
+
+
+async def test_slide_dims_the_lamp(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    custom_device: dr.DeviceEntry,
+    custom_calls: dict[str, list[ServiceCall]],
+    hass_storage_profiles: Any,
+) -> None:
+    dims = async_mock_service(hass, "esphome", f"{PREFIX}_slot_dim")
+    values: list[int] = []
+    lamp = asyncio.Event()
+
+    async def turn_on(call: ServiceCall) -> None:
+        values.append(call.data["brightness_pct"])
+        await lamp.wait()
+        if call.data["brightness_pct"] == 13:
+            raise HomeAssistantError("no answer")
+
+    hass.services.async_register("light", "turn_on", turn_on)
+    modes = {"supported_color_modes": ["brightness"]}
+    hass.states.async_set("light.plafond", "on", {**modes, "brightness": 128})
+    await _setup(hass, config_entry)
+    assert dims[7].data == {"page": 1, "slot": 1, "brightness": 50}
+    assert {call.data["brightness"] for call in dims if call is not dims[7]} == {-1}
+
+    # Only the slot that changed
+    count = len(dims)
+    hass.states.async_set("light.plafond", "off", modes)
+    await hass.async_block_till_done()
+    assert [call.data for call in dims[count:]] == [{"page": 1, "slot": 1, "brightness": 0}]
+
+    # The lamp is slow: it gets the first and the last value
+    for value in ("20", "30", "40", "250"):
+        _event(hass, custom_device.id, type="dim", page="1", slot="1", value=value)
+    for _ in range(5):
+        await asyncio.sleep(0)
+    assert values == [20]
+    lamp.set()
+    await hass.async_block_till_done()
+    assert values == [20, 100]
+
+    # An error does not block the next slide; the rest is not for a lamp that dims
+    for data in (("1", "1", "13"), ("1", "1", "0"), ("1", "1", "x"), ("1", "2", "50"), ("0", "1", "50")):
+        _event(hass, custom_device.id, type="dim", page=data[0], slot=data[1], value=data[2])
+        await hass.async_block_till_done()
+    assert values == [20, 100, 13]
+    coordinator = config_entry.runtime_data
+    assert any(item["kind"] == "action_failed" for item in coordinator.log)
+    _event(hass, custom_device.id, type="dim", page="1", slot="1", value="60")
+    await hass.async_block_till_done()
+    assert values[-1] == 60
 
 
 async def test_confirm_asks_first(

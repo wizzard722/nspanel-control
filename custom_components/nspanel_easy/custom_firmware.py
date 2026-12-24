@@ -135,9 +135,57 @@ THEMES: dict[str, dict[str, Any]] = {
         "accent": [79, 125, 91],
         "tile_pressed": [220, 233, 223],
     },
+    # The five with a background picture (BACKGROUND_THEMES): the firmware picks the picture by the name.
+    "canal-houses": {
+        "background": [16, 25, 54],
+        "tile": [27, 37, 71],
+        "nav": [51, 64, 110],
+        "text_color": [242, 244, 251],
+        "muted": [163, 174, 208],
+        "accent": [255, 178, 62],
+        "tile_pressed": [58, 49, 70],
+    },
+    "polder": {
+        "background": [31, 33, 64],
+        "tile": [28, 29, 56],
+        "nav": [75, 60, 96],
+        "text_color": [255, 244, 232],
+        "muted": [211, 193, 204],
+        "accent": [255, 183, 101],
+        "tile_pressed": [76, 50, 71],
+    },
+    "horizon": {
+        "background": [7, 7, 15],
+        "tile": [23, 21, 31],
+        "nav": [51, 41, 58],
+        "text_color": [247, 241, 234],
+        "muted": [168, 158, 166],
+        "accent": [255, 157, 60],
+        "tile_pressed": [58, 35, 32],
+    },
+    "dunes": {
+        "background": [242, 239, 231],
+        "tile": [251, 248, 241],
+        "nav": [201, 180, 140],
+        "text_color": [42, 42, 36],
+        "muted": [95, 97, 87],
+        "accent": [163, 78, 23],
+        "tile_pressed": [246, 223, 192],
+    },
+    "contours": {
+        "background": [8, 12, 16],
+        "tile": [20, 28, 35],
+        "nav": [44, 64, 72],
+        "text_color": [233, 239, 241],
+        "muted": [147, 165, 172],
+        "accent": [245, 165, 36],
+        "tile_pressed": [48, 41, 15],
+    },
 }
 # Themes for the white housing; linen, frost and sage come from the white-housing mockups.
-LIGHT_THEMES = ("linen", "frost", "sage", "light", "light-blue", "sand")
+LIGHT_THEMES = ("linen", "frost", "sage", "light", "light-blue", "sand", "dunes")
+# Themes with a picture behind the texts (docs/backgrounds); firmware without the pictures shows only the colours.
+BACKGROUND_THEMES = ("canal-houses", "polder", "horizon", "dunes", "contours")
 DEFAULT_THEME = "graphite"
 THEME_COLORS = ("background", "tile", "nav", "text_color", "muted", "accent", "tile_pressed")
 
@@ -238,7 +286,11 @@ def theme(settings: Mapping[str, Any]) -> dict[str, Any]:
     if base not in THEMES:
         base = DEFAULT_THEME
     colours = {k: v for k, v in own.items() if k in THEME_COLORS and v is not None}
-    name = str(own.get("name") or (base if not colours else "custom"))
+    # The name chooses the picture, so a theme with one keeps its name when it has own colours
+    if base in BACKGROUND_THEMES:
+        name = base
+    else:
+        name = str(own.get("name") or (base if not colours else "custom"))
     return {**THEMES[base], **colours, "name": name}
 
 

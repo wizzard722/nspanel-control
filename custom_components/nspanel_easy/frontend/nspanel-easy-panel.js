@@ -2280,6 +2280,11 @@ Object.assign(TEXTS.en, {
   o_theme_light: "Light (white panel)",
   o_theme_light_blue: "Light blue (white panel)",
   o_theme_sand: "Sand (white panel)",
+  o_theme_canal_houses: "Canal houses at night (background)",
+  o_theme_polder: "Polder at sunset (background)",
+  o_theme_horizon: "Horizon (background)",
+  o_theme_contours: "Contour lines (background)",
+  o_theme_dunes: "Dunes (background, white panel)",
   card_system: "System",
   f_climate_values: "Climate page values (max. 4)",
   f_water_heater_values: "Water heater page values (max. 4)",
@@ -2606,6 +2611,11 @@ Object.assign(TEXTS.nl, {
   o_theme_light: "Licht (wit paneel)",
   o_theme_light_blue: "Lichtblauw (wit paneel)",
   o_theme_sand: "Zand (wit paneel)",
+  o_theme_canal_houses: "Straat in de avond (achtergrond)",
+  o_theme_polder: "Polder bij zonsondergang (achtergrond)",
+  o_theme_horizon: "Horizon (achtergrond)",
+  o_theme_contours: "Hoogtelijnen (achtergrond)",
+  o_theme_dunes: "Duinen (achtergrond, wit paneel)",
   card_system: "Systeem",
   f_climate_values: "Waarden klimaatpagina (max. 4)",
   f_water_heater_values: "Waarden boilerpagina (max. 4)",
@@ -2999,7 +3009,7 @@ const entityList = (key, max) => ({
 
 /** The group cards of the settings, with the setting keys they own. */
 // Ready-made themes of the custom firmware (custom_firmware.THEMES); the light ones suit the white panel.
-const CUSTOM_THEMES = ["graphite", "default-dark", "linen", "frost", "sage", "light", "light-blue", "sand"];
+const CUSTOM_THEMES = ["graphite", "default-dark", "linen", "frost", "sage", "light", "light-blue", "sand", "canal-houses", "polder", "horizon", "contours", "dunes"];
 
 const CARDS = [
   {

@@ -1,0 +1,505 @@
+diff --git a/esphome/nspanel_custom.h b/esphome/nspanel_custom.h
+index f52ed82..aeb2dbe 100644
+--- a/esphome/nspanel_custom.h
++++ b/esphome/nspanel_custom.h
+@@ -612,7 +612,7 @@ inline void hide_box(Nextion *d, const char *key, int x, int y, int w, int h) {
+   auto &m = sent().value;
+   const std::string k = std::string(key) + ".box";
+   const bool clean = m.find(k) == m.end() && bg == display_bg();
+-  if (changed_value(k, (uint32_t) bg << 16 | bg) && !clean) draw(d, "fill %d,%d,%d,%d,%u", x, y, w, h, bg);
++  if (changed_value(k, (uint32_t) bg << 16 | bg) && !clean) draw(d, "picq %d,%d,%d,%d,wall", x, y, w, h);
+ }
+ 
+ inline void text_on(Nextion *d, const char *name, const std::string &value, uint16_t color, uint16_t bg, bool redrawn) {
+@@ -852,7 +852,7 @@ inline void draw_dots(Nextion *d) {
+   const uint16_t bg = theme_color(THEME_BG), off = mix(bg, theme_color(THEME_MUTED), 40);
+   const int left = CENTER - WIDTH / 2;
+   const int room = s.display_page == PAGE_HOME ? 416 - 32 * chips_used() - left : WIDTH + 2;
+-  if (room > 0) draw(d, "fill %d,%d,%d,%d,%u", left, 4, std::min(WIDTH + 2, room), 22, bg);
++  if (room > 0) draw(d, "picq %d,%d,%d,%d,wall", left, 4, std::min(WIDTH + 2, room), 22);
+   if (total > MAX_DOTS) {
+     draw(d, "xstr %d,%d,%d,%d,0,%u,%u,1,1,1,\"%d/%d\"", CENTER - 24, 6, 48, 18, theme_color(THEME_MUTED), bg, shown + 1, total);
+     return;
+@@ -925,7 +925,7 @@ inline void draw_chips(Nextion *d) {
+     auto &old = sent().text[name];
+     if (old.empty()) continue;
+     // Painted over, not emptied: the display paints a changed text later, and then over the dots
+-    draw(d, "fill %d,0,32,32,%u", 384 - (n - 1) * 32, theme_color(THEME_BG));
++    draw(d, "picq %d,0,32,32,wall", 384 - (n - 1) * 32);
+     old.clear();
+   }
+   if (changed_value("chips", chips_used())) sent().value.erase("dots.box");  // they may have stood over the dots
+diff --git a/esphome/nspanel_custom_ids.h b/esphome/nspanel_custom_ids.h
+index ddb065e..ad00dc9 100644
+--- a/esphome/nspanel_custom_ids.h
++++ b/esphome/nspanel_custom_ids.h
+@@ -181,8 +181,8 @@ struct ThemedComponent {
+ static const uint16_t DEFAULT_THEME[7] = {2146, 6373, 8518, 61310, 36053, 62756, 10530};
+ 
+ static const ThemedComponent THEMED_COMPONENTS[] = {
+-    {0, "t_top", THEME_BG, THEME_MUTED, 0, 2146, 36053, 2146, 36053, ""},
+-    {0, "i_wifi", THEME_BG, THEME_MUTED, 0, 2146, 36053, 2146, 36053, ""},
++    {0, "t_top", THEME_NONE, THEME_MUTED, 0, 2146, 36053, 2146, 36053, ""},
++    {0, "i_wifi", THEME_NONE, THEME_MUTED, 0, 2146, 36053, 2146, 36053, ""},
+     {0, "c1", THEME_NONE, THEME_NONE, 0, 2146, 36053, 2146, 36053, ""},
+     {0, "c2", THEME_NONE, THEME_NONE, 0, 2146, 36053, 2146, 36053, ""},
+     {0, "c3", THEME_NONE, THEME_NONE, 0, 2146, 36053, 2146, 36053, ""},
+@@ -190,11 +190,11 @@ static const ThemedComponent THEMED_COMPONENTS[] = {
+     {0, "c5", THEME_NONE, THEME_NONE, 0, 2146, 36053, 2146, 36053, ""},
+     {0, "c6", THEME_NONE, THEME_NONE, 0, 2146, 36053, 2146, 36053, ""},
+     {0, "c7", THEME_NONE, THEME_NONE, 0, 2146, 36053, 2146, 36053, ""},
+-    {0, "t_time", THEME_BG, THEME_TEXT, 0, 2146, 61310, 2146, 61310, "00:00"},
+-    {0, "t_date", THEME_BG, THEME_MUTED, 0, 2146, 36053, 2146, 36053, ""},
+-    {0, "i_weather", THEME_BG, THEME_NONE, 0, 2146, 62756, 2146, 62756, ""},
+-    {0, "t_temp_out", THEME_BG, THEME_TEXT, 0, 2146, 61310, 2146, 61310, ""},
+-    {0, "t_status", THEME_BG, THEME_MUTED, 0, 2146, 36053, 2146, 36053, ""},
++    {0, "t_time", THEME_NONE, THEME_TEXT, 0, 2146, 61310, 2146, 61310, "00:00"},
++    {0, "t_date", THEME_NONE, THEME_MUTED, 0, 2146, 36053, 2146, 36053, ""},
++    {0, "i_weather", THEME_NONE, THEME_NONE, 0, 2146, 62756, 2146, 62756, ""},
++    {0, "t_temp_out", THEME_NONE, THEME_TEXT, 0, 2146, 61310, 2146, 61310, ""},
++    {0, "t_status", THEME_NONE, THEME_MUTED, 0, 2146, 36053, 2146, 36053, ""},
+     {0, "v1l", THEME_NONE, THEME_NONE, 0, 2146, 36053, 2146, 36053, ""},
+     {0, "v1t", THEME_NONE, THEME_NONE, 0, 2146, 61310, 2146, 61310, ""},
+     {0, "v2l", THEME_NONE, THEME_NONE, 0, 2146, 36053, 2146, 36053, ""},
+@@ -207,9 +207,9 @@ static const ThemedComponent THEMED_COMPONENTS[] = {
+     {0, "v5t", THEME_NONE, THEME_NONE, 0, 2146, 61310, 2146, 61310, ""},
+     {0, "t_hwl", THEME_NONE, THEME_NONE, 0, 2146, 61310, 2146, 61310, ""},
+     {0, "t_hwr", THEME_NONE, THEME_NONE, 0, 2146, 61310, 2146, 61310, ""},
+-    {1, "t_top", THEME_BG, THEME_MUTED, 0, 2146, 36053, 2146, 36053, ""},
+-    {1, "i_wifi", THEME_BG, THEME_MUTED, 0, 2146, 36053, 2146, 36053, ""},
+-    {1, "i_close", THEME_BG, THEME_TEXT, 0, 2146, 61310, 2146, 61310, "\ue155"},
++    {1, "t_top", THEME_NONE, THEME_MUTED, 0, 2146, 36053, 2146, 36053, ""},
++    {1, "i_wifi", THEME_NONE, THEME_MUTED, 0, 2146, 36053, 2146, 36053, ""},
++    {1, "i_close", THEME_NONE, THEME_TEXT, 0, 2146, 61310, 2146, 61310, "\ue155"},
+     {1, "g1i", THEME_NONE, THEME_NONE, 0, 2146, 61310, 2146, 61310, ""},
+     {1, "g1n", THEME_NONE, THEME_NONE, 0, 2146, 61310, 2146, 61310, ""},
+     {1, "g1s", THEME_NONE, THEME_NONE, 0, 2146, 36053, 2146, 36053, ""},
+diff --git a/hmi/src/nspanel_custom/app.toml b/hmi/src/nspanel_custom/app.toml
+index b7e03b6..25b34c8 100644
+--- a/hmi/src/nspanel_custom/app.toml
++++ b/hmi/src/nspanel_custom/app.toml
+@@ -23,7 +23,14 @@ pages = [
+     "diag",
+     "media",
+ ]
+-pictures = []
++pictures = [
++    "canal-houses",
++    "polder",
++    "blauwdruk",
++    "horizon",
++    "dunes",
++    "contours",
++]
+ fonts = [
+     "Inter16",
+     "Inter19",
+diff --git a/hmi/src/nspanel_custom/pages/grid.nx b/hmi/src/nspanel_custom/pages/grid.nx
+index fb441b1..3d199ef 100644
+--- a/hmi/src/nspanel_custom/pages/grid.nx
++++ b/hmi/src/nspanel_custom/pages/grid.nx
+@@ -2,10 +2,10 @@
+ // All logic lives in the firmware. The display only reports its page, touches and swipes.
+ on grid.load:
+   // Before the page is painted: the theme's background, also under what the firmware draws
+-  grid.bco=bgc
+-  t_top.bco=bgc
+-  i_wifi.bco=bgc
+-  i_close.bco=bgc
++  grid.pic=wall
++  t_top.picc=wall
++  i_wifi.picc=wall
++  i_close.picc=wall
+   g1i.bco=bgc
+   g1n.bco=bgc
+   g1s.bco=bgc
+diff --git a/hmi/src/nspanel_custom/pages/grid.page.toml b/hmi/src/nspanel_custom/pages/grid.page.toml
+index 200f8cb..a2d2f75 100644
+--- a/hmi/src/nspanel_custom/pages/grid.page.toml
++++ b/hmi/src/nspanel_custom/pages/grid.page.toml
+@@ -5,8 +5,8 @@ x = 0
+ y = 0
+ w = 480
+ h = 320
+-sta = 1
+-bco = "#080c10"
++sta = 2
++pic = "canal-houses"
+ 
+ [[component]]
+ name = "t_top"
+@@ -15,9 +15,9 @@ x = 12
+ y = 6
+ w = 160
+ h = 20
+-sta = 1
++sta = 0
+ font = "Inter16"
+-bco = "#080c10"
++picc = "canal-houses"
+ pco = "#8e98a8"
+ xcen = 0
+ txt = ""
+@@ -30,9 +30,9 @@ x = 384
+ y = 6
+ w = 24
+ h = 20
+-sta = 1
++sta = 0
+ font = "Icons16"
+-bco = "#080c10"
++picc = "canal-houses"
+ pco = "#8e98a8"
+ xcen = 1
+ txt = ""
+@@ -45,9 +45,9 @@ x = 412
+ y = 0
+ w = 32
+ h = 32
+-sta = 1
++sta = 0
+ font = "Icons32"
+-bco = "#080c10"
++picc = "canal-houses"
+ pco = "#e8ecf2"
+ xcen = 1
+ txt = ""
+diff --git a/hmi/src/nspanel_custom/pages/home.nx b/hmi/src/nspanel_custom/pages/home.nx
+index fdc89af..1c88321 100644
+--- a/hmi/src/nspanel_custom/pages/home.nx
++++ b/hmi/src/nspanel_custom/pages/home.nx
+@@ -2,33 +2,33 @@
+ // All logic lives in the firmware. The display only reports its page, touches and swipes.
+ on home.load:
+   // Before the page is painted: the theme's background, also under what the firmware draws
+-  home.bco=bgc
+-  t_top.bco=bgc
+-  i_wifi.bco=bgc
+-  c1.bco=bgc
+-  c2.bco=bgc
+-  c3.bco=bgc
+-  c4.bco=bgc
+-  c5.bco=bgc
+-  c6.bco=bgc
+-  c7.bco=bgc
+-  t_time.bco=bgc
+-  t_date.bco=bgc
+-  i_weather.bco=bgc
+-  t_temp_out.bco=bgc
+-  t_status.bco=bgc
++  home.pic=wall
++  t_top.picc=wall
++  i_wifi.picc=wall
++  c1.picc=wall
++  c2.picc=wall
++  c3.picc=wall
++  c4.picc=wall
++  c5.picc=wall
++  c6.picc=wall
++  c7.picc=wall
++  t_time.picc=wall
++  t_date.picc=wall
++  i_weather.picc=wall
++  t_temp_out.picc=wall
++  t_status.picc=wall
+   v1l.bco=bgc
+   v1t.bco=bgc
+   v2l.bco=bgc
+   v2t.bco=bgc
+   v3l.bco=bgc
+   v3t.bco=bgc
+-  v4l.bco=bgc
+-  v4t.bco=bgc
+-  v5l.bco=bgc
+-  v5t.bco=bgc
+-  t_hwl.bco=bgc
+-  t_hwr.bco=bgc
++  vis v4l,0
++  vis v4t,0
++  vis v5l,0
++  vis v5t,0
++  vis t_hwl,0
++  vis t_hwr,0
+ on home.loadend:
+   sendme
+ on m_bg.down:
+diff --git a/hmi/src/nspanel_custom/pages/home.page.toml b/hmi/src/nspanel_custom/pages/home.page.toml
+index 496ad44..dbd67d7 100644
+--- a/hmi/src/nspanel_custom/pages/home.page.toml
++++ b/hmi/src/nspanel_custom/pages/home.page.toml
+@@ -5,8 +5,8 @@ x = 0
+ y = 0
+ w = 480
+ h = 320
+-sta = 1
+-bco = "#080c10"
++sta = 2
++pic = "canal-houses"
+ 
+ [[component]]
+ name = "t_top"
+@@ -15,9 +15,9 @@ x = 12
+ y = 6
+ w = 160
+ h = 20
+-sta = 1
++sta = 0
+ font = "Inter16"
+-bco = "#080c10"
++picc = "canal-houses"
+ pco = "#8e98a8"
+ xcen = 0
+ txt = ""
+@@ -30,9 +30,9 @@ x = 420
+ y = 6
+ w = 24
+ h = 20
+-sta = 1
++sta = 0
+ font = "Icons16"
+-bco = "#080c10"
++picc = "canal-houses"
+ pco = "#8e98a8"
+ xcen = 1
+ txt = ""
+@@ -45,9 +45,9 @@ x = 384
+ y = 0
+ w = 32
+ h = 32
+-sta = 1
++sta = 0
+ font = "Icons32"
+-bco = "#080c10"
++picc = "canal-houses"
+ pco = "#8e98a8"
+ xcen = 1
+ txt = ""
+@@ -60,9 +60,9 @@ x = 352
+ y = 0
+ w = 32
+ h = 32
+-sta = 1
++sta = 0
+ font = "Icons32"
+-bco = "#080c10"
++picc = "canal-houses"
+ pco = "#8e98a8"
+ xcen = 1
+ txt = ""
+@@ -75,9 +75,9 @@ x = 320
+ y = 0
+ w = 32
+ h = 32
+-sta = 1
++sta = 0
+ font = "Icons32"
+-bco = "#080c10"
++picc = "canal-houses"
+ pco = "#8e98a8"
+ xcen = 1
+ txt = ""
+@@ -90,9 +90,9 @@ x = 288
+ y = 0
+ w = 32
+ h = 32
+-sta = 1
++sta = 0
+ font = "Icons32"
+-bco = "#080c10"
++picc = "canal-houses"
+ pco = "#8e98a8"
+ xcen = 1
+ txt = ""
+@@ -105,9 +105,9 @@ x = 256
+ y = 0
+ w = 32
+ h = 32
+-sta = 1
++sta = 0
+ font = "Icons32"
+-bco = "#080c10"
++picc = "canal-houses"
+ pco = "#8e98a8"
+ xcen = 1
+ txt = ""
+@@ -120,9 +120,9 @@ x = 224
+ y = 0
+ w = 32
+ h = 32
+-sta = 1
++sta = 0
+ font = "Icons32"
+-bco = "#080c10"
++picc = "canal-houses"
+ pco = "#8e98a8"
+ xcen = 1
+ txt = ""
+@@ -135,9 +135,9 @@ x = 192
+ y = 0
+ w = 32
+ h = 32
+-sta = 1
++sta = 0
+ font = "Icons32"
+-bco = "#080c10"
++picc = "canal-houses"
+ pco = "#8e98a8"
+ xcen = 1
+ txt = ""
+@@ -150,9 +150,9 @@ x = 18
+ y = 28
+ w = 290
+ h = 110
+-sta = 1
++sta = 0
+ font = "Inter110"
+-bco = "#080c10"
++picc = "canal-houses"
+ pco = "#e8ecf2"
+ xcen = 0
+ txt = "00:00"
+@@ -165,9 +165,9 @@ x = 14
+ y = 132
+ w = 230
+ h = 24
+-sta = 1
++sta = 0
+ font = "Inter19"
+-bco = "#080c10"
++picc = "canal-houses"
+ pco = "#8e98a8"
+ xcen = 0
+ txt = ""
+@@ -180,9 +180,9 @@ x = 388
+ y = 48
+ w = 48
+ h = 48
+-sta = 1
++sta = 0
+ font = "Icons48"
+-bco = "#080c10"
++picc = "canal-houses"
+ pco = "#f5a524"
+ xcen = 1
+ txt = ""
+@@ -195,9 +195,9 @@ x = 306
+ y = 104
+ w = 130
+ h = 44
+-sta = 1
++sta = 0
+ font = "Inter44"
+-bco = "#080c10"
++picc = "canal-houses"
+ pco = "#e8ecf2"
+ xcen = 2
+ txt = ""
+@@ -210,9 +210,9 @@ x = 176
+ y = 150
+ w = 260
+ h = 18
+-sta = 1
++sta = 0
+ font = "Inter16"
+-bco = "#080c10"
++picc = "canal-houses"
+ pco = "#8e98a8"
+ xcen = 2
+ txt = ""
+diff --git a/hmi/src/nspanel_custom/program.nx b/hmi/src/nspanel_custom/program.nx
+index 12bba6f..be00b0f 100644
+--- a/hmi/src/nspanel_custom/program.nx
++++ b/hmi/src/nspanel_custom/program.nx
+@@ -2,6 +2,7 @@
+ int sys0=0,sys1=0,sys2=0  // a touch: where it began (x, y), touched zone
+ int tx=0,dx=0,dy=0,swipe=0,moved=0  // a touch: where the finger is, how far it moved, swipe or tap (gen_pages.py)
+ int bgc=2146  // background of a page as it opens; the firmware sets the theme's
++int wall=0  // background picture
+ dim=100
+ recmod=0          // passive mode: ESPHome sends the commands
+ baud=921600       // same speed as the uart in ESPHome
+diff --git a/tests/panel.cpp b/tests/panel.cpp
+index 1b66533..f67c48c 100644
+--- a/tests/panel.cpp
++++ b/tests/panel.cpp
+@@ -140,26 +140,26 @@ int main() {
+   test_ha_listens();
+   test_pump();
+   auto &s = state();
+-  s.settings.language = "en";
+-  s.settings.date_format = "%A, %B %e";
+-  s.room = "Living room";
++  s.settings.language = "nl";
++  s.settings.date_format = "%A %e %B";
++  s.room = "Woonkamer";
+   s.weather_icon = "\ue58f";
+   s.temp_out = "4°";
+-  s.status = "Cloudy · 1° / 6°";
+-  s.temp_in = "20.5°";
+-  s.values[0].label = "Humidity";
++  s.status = "Bewolkt · 1° / 6°";
++  s.temp_in = "20,5°";
++  s.values[0].label = "Vocht";
+   s.values[0].value = "54%";
+-  s.values[1].label = "Front door";
+-  s.values[1].value = "Closed";
++  s.values[1].label = "Voordeur";
++  s.values[1].value = "Dicht";
+   s.values[1].color = rgb(111, 211, 154);
+   s.grid_count = 2;
+-  s.grid_title[0] = "Lights";
+-  s.grid[0][0] = slot("\ue335", "Ceiling", "On · 80%", 1);
+-  s.grid[0][1] = slot("\ue335", "Dining table", "On · 45%", 1);
+-  s.grid[0][2] = slot("\ue335", "Kitchen", "Off", 0);
+-  s.grid[0][3] = slot("\ue6a0", "Hallway", "Off", 0);
+-  s.grid[0][4] = slot("\ue8dc", "Reading lamp", "On · 100%", 1);
+-  s.grid[0][5] = slot("\ue599", "Garden", "On at 17:02", 0);
++  s.grid_title[0] = "Verlichting";
++  s.grid[0][0] = slot("\ue335", "Plafond", "Aan · 80%", 1);
++  s.grid[0][1] = slot("\ue335", "Eettafel", "Aan · 45%", 1);
++  s.grid[0][2] = slot("\ue335", "Keuken", "Uit", 0);
++  s.grid[0][3] = slot("\ue6a0", "Hal", "Uit", 0);
++  s.grid[0][4] = slot("\ue8dc", "Leeslamp", "Aan · 100%", 1);
++  s.grid[0][5] = slot("\ue599", "Tuin", "Aan om 17:02", 0);
+   s.grid_title[1] = "Scenes";
+   s.grid[1][0] = slot("\ue59b", "Good morning", "", 0, true);
+   s.grid[1][1] = slot("\ue6a0", "Home", "Active", 1, true);
+@@ -193,7 +193,37 @@ int main() {
+   m.duration = 236;
+   m.volume = 35;
+ 
+-  // The ring: home, lights, scenes, climate, media
++  {const uint16_t c[7]={rgb(16,25,54),rgb(27,37,71),rgb(51,64,110),rgb(242,244,251),rgb(163,174,208),rgb(255,178,62),rgb(58,49,70)};std::copy(c,c+7,s.theme.color);}
++  for(auto &sl:s.grid[0]){sl.color_on=theme_color(THEME_ACCENT);sl.color_off=theme_color(THEME_MUTED);}
++  s.values[1].color=rgb(111,211,154);
++  picture("canal-houses_home");printf("wall=0\n");open(PAGE_HOME);
++  picture("canal-houses_lights");s.grid_shown=1;open(PAGE_GRID);
++  {const uint16_t c[7]={rgb(31,33,64),rgb(28,29,56),rgb(75,60,96),rgb(255,244,232),rgb(211,193,204),rgb(255,183,101),rgb(76,50,71)};std::copy(c,c+7,s.theme.color);}
++  for(auto &sl:s.grid[0]){sl.color_on=theme_color(THEME_ACCENT);sl.color_off=theme_color(THEME_MUTED);}
++  s.values[1].color=rgb(111,211,154);
++  picture("polder_home");printf("wall=1\n");open(PAGE_HOME);
++  picture("polder_lights");s.grid_shown=1;open(PAGE_GRID);
++  {const uint16_t c[7]={rgb(13,43,82),rgb(20,58,107),rgb(85,133,184),rgb(241,247,255),rgb(169,199,230),rgb(255,211,92),rgb(42,84,136)};std::copy(c,c+7,s.theme.color);}
++  for(auto &sl:s.grid[0]){sl.color_on=theme_color(THEME_ACCENT);sl.color_off=theme_color(THEME_MUTED);}
++  s.values[1].color=rgb(111,211,154);
++  picture("blauwdruk_home");printf("wall=2\n");open(PAGE_HOME);
++  picture("blauwdruk_lights");s.grid_shown=1;open(PAGE_GRID);
++  {const uint16_t c[7]={rgb(7,7,15),rgb(23,21,31),rgb(51,41,58),rgb(247,241,234),rgb(168,158,166),rgb(255,157,60),rgb(58,35,32)};std::copy(c,c+7,s.theme.color);}
++  for(auto &sl:s.grid[0]){sl.color_on=theme_color(THEME_ACCENT);sl.color_off=theme_color(THEME_MUTED);}
++  s.values[1].color=rgb(111,211,154);
++  picture("horizon_home");printf("wall=3\n");open(PAGE_HOME);
++  picture("horizon_lights");s.grid_shown=1;open(PAGE_GRID);
++  {const uint16_t c[7]={rgb(242,239,231),rgb(251,248,241),rgb(201,180,140),rgb(42,42,36),rgb(95,97,87),rgb(163,78,23),rgb(246,223,192)};std::copy(c,c+7,s.theme.color);}
++  for(auto &sl:s.grid[0]){sl.color_on=theme_color(THEME_ACCENT);sl.color_off=theme_color(THEME_MUTED);}
++  s.values[1].color=rgb(38,112,70);
++  picture("dunes_home");printf("wall=4\n");open(PAGE_HOME);
++  picture("dunes_lights");s.grid_shown=1;open(PAGE_GRID);
++  {const uint16_t c[7]={rgb(8,12,16),rgb(20,28,35),rgb(44,64,72),rgb(233,239,241),rgb(147,165,172),rgb(245,165,36),rgb(48,41,15)};std::copy(c,c+7,s.theme.color);}
++  for(auto &sl:s.grid[0]){sl.color_on=theme_color(THEME_ACCENT);sl.color_off=theme_color(THEME_MUTED);}
++  s.values[1].color=rgb(111,211,154);
++  picture("contours_home");printf("wall=5\n");open(PAGE_HOME);
++  picture("contours_lights");s.grid_shown=1;open(PAGE_GRID);
++  picture("end"); return 0;
+   RingEntry ring[RING_MAX];
+   assert(ring_entries(ring) == 5);
+ 

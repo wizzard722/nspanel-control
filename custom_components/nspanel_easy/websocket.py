@@ -34,7 +34,7 @@ from .const import (
 )
 from .coordinator import NSPanelCoordinator
 from .custom_coordinator import CustomPanelCoordinator
-from .custom_firmware import is_custom_model
+from .custom_firmware import is_custom_model, rest_times
 from .custom_layout import LayoutError
 from .custom_release import CUSTOM_REF
 from .firmware import get_manager
@@ -342,6 +342,21 @@ def ws_template_preview(hass: HomeAssistant, connection: ActiveConnection, msg: 
     connection.send_result(msg["id"], templates.preview(hass, msg.get("template") or None, msg.get("area_id") or None))
 
 
+def _refuse_screensaver(
+    connection: ActiveConnection, msg: dict[str, Any], current: dict[str, Any], new: dict[str, Any]
+) -> bool:
+    """Refuse a change after which the screensaver never shows. What was already so does not stop another change."""
+    idle, sleep = rest_times(new)
+    if not 0 < sleep <= idle or rest_times(current) == (idle, sleep):
+        return False
+    connection.send_error(
+        msg["id"],
+        "screensaver_too_late",
+        "The screensaver must start before the screen goes off: choose a shorter time",
+    )
+    return True
+
+
 @websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/profiles/save",
@@ -359,6 +374,9 @@ async def ws_profile_save(hass: HomeAssistant, connection: ActiveConnection, msg
     profile_id = msg["profile_id"]
     if profile_id not in store.profiles:
         connection.send_error(msg["id"], "not_found", "Profile not found")
+        return
+    current = merge_settings(store.get_settings(profile_id), {})
+    if _refuse_screensaver(connection, msg, current, merge_settings(current, msg.get("settings"))):
         return
     if "name" in msg:
         await store.async_rename(profile_id, msg["name"])
@@ -436,10 +454,14 @@ async def ws_panel_overrides(hass: HomeAssistant, connection: ActiveConnection, 
     for key in msg["reset"]:
         overrides.pop(key, None)
     overrides.update(msg["set"])
+    store = await async_get_profile_store(hass)
+    profile = store.get_settings(entry.data.get(CONF_PROFILE_ID))
+    current = merge_settings(profile, entry.options.get(CONF_OVERRIDES))
+    if _refuse_screensaver(connection, msg, current, merge_settings(profile, overrides)):
+        return
     hass.config_entries.async_update_entry(entry, options={**entry.options, CONF_OVERRIDES: overrides})
     await _mark_stale(entry)
-    store = await async_get_profile_store(hass)
-    connection.send_result(msg["id"], _panel_settings(entry, store.get_settings(entry.data.get(CONF_PROFILE_ID))))
+    connection.send_result(msg["id"], _panel_settings(entry, profile))
 
 
 @websocket_command(
@@ -506,7 +528,7 @@ async def _source(
 )
 @async_response
 async def ws_roomcontrol(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
-    """What RoomControl fills in on the panels with these settings, to hide or move (ADR 0044)."""
+    """What RoomControl fills in on the panels with these settings, to hide or move (ADR 0041)."""
     if not _may_read(hass, connection, msg) or (found := await _source(hass, connection, msg)) is None:
         return
     settings, users = found
@@ -607,7 +629,10 @@ async def _custom_live(
     opened = str(getattr(entry.runtime_data, "details_entity", None) or "")  # a page opened from a tile
     if page == "climate" and page not in (*result["pages"], result["pull"]) and not opened.startswith("climate."):
         page = result["page"] = "thermostat"  # the thermostat on the panel itself has the same number
-    if (shown := asked or page or "home") in custom_preview.PAGES:
+    shown = asked or page or "home"
+    # A page that opens from a button is only drawn with the entity that the panel shows on it
+    known = shown not in (custom_preview.DETAILS, custom_preview.COVER) or (shown == page and opened)
+    if known and custom_preview.draws(shown, panel):
         if isinstance(entry.runtime_data, CustomPanelCoordinator):
             panel["timer"] = entry.runtime_data.kitchen_timer
             panel["stopwatch"] = entry.runtime_data.stopwatch

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
@@ -32,9 +32,11 @@ def test_modes_and_colors() -> None:
     assert ca.modes("disarmed", 63) == ["arm_away", "arm_home", "arm_night", "arm_vacation"]  # 4 places
     assert ca.modes("disarmed", 2 | 16) == ["arm_away", "arm_custom_bypass"]
     assert ca.modes("unavailable", 3) == []
-    # The check key disarms: the arm modes stay while armed, not while something is going on
-    assert ca.modes("armed_away", 3, check=True) == ["arm_away", "arm_home"]
-    assert ca.modes("triggered", 3, check=True) == ["disarm"]
+    # A panel with the bar always gets them all
+    for state in ("disarmed", "armed_away", "triggered"):
+        assert ca.modes(state, 3, bar=True) == ["disarm", "arm_away", "arm_home"]
+    assert ca.modes("disarmed", 63, bar=True) == ["disarm", "arm_away", "arm_home", "arm_night"]
+    assert ca.modes("unavailable", 3, bar=True) == []
     assert ca.color("disarmed") == ca.GREEN
     assert ca.color("armed_home") == ca.RED
     assert ca.color("triggered") == ca.RED
@@ -70,11 +72,18 @@ def test_info_call() -> None:
     empty = {"icon": "", "info": "", "active": "", "ok": "", "error": ""}
     assert ca.info_call("disarmed", code, "", "nl") == ("alarm_info", empty)
     armed = ca.info_call("armed_away", code, "x", "nl")[1]
-    assert armed == {**empty, "icon": "x", "info": "Code om uit te schakelen", "active": "arm_away", "ok": "disarm"}
-    assert ca.alarm_call("House", "armed_away", code, "nl", has_info=True)[1]["key2"] == "arm_home"
-    # Without a code there is no check key: a button to disarm
+    assert armed == {**empty, "icon": "x", "info": "Code om uit te schakelen", "active": "arm_away"}
     assert ca.info_call("armed_away", {}, "", "nl")[1] == {**empty, "active": "arm_away"}
-    assert ca.alarm_call("House", "armed_away", {"supported_features": 3}, "nl", has_info=True)[1]["key1"] == "disarm"
+    # The bar lights the current mode; the keypad opens by itself only to stop what is going on
+    for state, active, ok in (
+        ("disarmed", "disarm", ""),
+        ("armed_home", "arm_home", ""),
+        ("arming", "", ""),
+        ("pending", "", "disarm"),
+        ("triggered", "", "disarm"),
+    ):
+        data = ca.info_call(state, code, "", "nl", bar=True)[1]
+        assert (data["active"], data["ok"], bool(data["info"])) == (active, ok, bool(ok))
     assert ca.info_call("triggered", code, "", "en", "wrong_code")[1]["error"] == "Wrong code"
     assert ca.info_call(None, {}, "", "en")[1] == empty
 
@@ -93,6 +102,17 @@ def test_info_call() -> None:
 )
 def test_reached(mode: str, state: str | None, reached: bool) -> None:
     assert ca.reached(mode, state) is reached
+
+
+def test_button_call() -> None:
+    house = {"custom_alarm_entity": "alarm_control_panel.house"}
+    off = {"enabled": False, "icon": "", "color": -1, "label": "Alarm"}
+    assert ca.button_call(house) == ("alarm_button", off)
+    assert ca.button_call({**house, "custom_alarm_button": True, "custom_alarm_button_name": "Huis"})[1] == {
+        **off,
+        **{"enabled": True, "label": "Huis"},
+    }
+    assert ca.button_call({"custom_alarm_button": True})[1] == off  # nothing to open
 
 
 def test_seconds_left() -> None:
@@ -338,4 +358,19 @@ async def test_alarm_info_on_the_panel(
     _event(hass, device.id, type="alarm", mode="disarm", code="1234")
     await hass.async_block_till_done(wait_background_tasks=True)
     assert [call.data["error"] for call in info[sent:]] == [""]
+    # Firmware 0.13.22: the button on home, after the alarm it takes its colour from, and every mode on the page
+    order: list[str] = []
+    button = async_mock_service(hass, "esphome", f"{PREFIX}_alarm_button")
+    hass.bus.async_listen(
+        "call_service", callback(lambda event: order.append(event.data["service"].removeprefix(f"{PREFIX}_")))
+    )
+    await store.async_update_settings("p1", {"custom_alarm_button": True})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert button[-1].data == {"enabled": True, "icon": "", "color": -1, "label": "Alarm"}
+    shown = [action for action in order if action in ("alarm", "alarm_info", "alarm_button", "config_done")]
+    assert shown[-4:] == ["alarm", "alarm_info", "alarm_button", "config_done"]
+    assert (calls["alarm"][-1].data["key1"], info[-1].data["active"]) == ("disarm", "disarm")
+    await store.async_update_settings("p1", {"custom_alarm_entity": ""})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert button[-1].data["enabled"] is False
     await hass.config_entries.async_unload(config_entry.entry_id)

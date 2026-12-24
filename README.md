@@ -11,7 +11,7 @@ NSPanel Control was called *NSPanel Easy* until v0.31.0. The domain is still `ns
 entities and automations keep working (ADR 0034). *NSPanel Easy* now only means Edward Firmo's firmware and blueprint.
 
 > Status: NSPanel Easy panels: the home page, chips, button and entity pages, details, climate, weather,
-> QR code, hardware buttons, screensaver, date/time and icons work. Custom firmware panels (v0.13.14): all pages and
+> QR code, hardware buttons, screensaver, date/time and icons work. Custom firmware panels (v0.13.21): all pages and
 > features are built; they still need testing on a real panel. See [Known limitations](#known-limitations).
 
 ## What it does
@@ -42,7 +42,7 @@ entities and automations keep working (ADR 0034). *NSPanel Easy* now only means 
 | --- | --- |
 | Sonoff NSPanel (EU/US, landscape) with NSPanel Easy firmware ≥ 2026.11.18 | Yes |
 | NSPanel with older NSPanel Easy firmware | No: update the firmware first |
-| Sonoff NSPanel EU with the [NSPanel custom firmware](https://github.com/wizzard722/nspanel-custom-firmware) v0.13.14 (API 1) | Yes, see [Panels with the custom firmware](#panels-with-the-custom-firmware) (ADR 0023) |
+| Sonoff NSPanel EU with the [NSPanel custom firmware](https://github.com/wizzard722/nspanel-custom-firmware) v0.13.21 (API 1) | Yes, see [Panels with the custom firmware](#panels-with-the-custom-firmware) (ADR 0023) |
 | NSPanel Pro, or an NSPanel with other firmware | No |
 
 The integration follows NSPanel Easy **v2026.12.0**, API version **4.0** (see `upstream.json`).
@@ -257,6 +257,24 @@ Open a panel by its name or the cog.
 
 Only administrators can change settings; other users see everything read-only.
 
+### The settings of a panel with the custom firmware
+
+These panels, and the profiles that only they use, have a settings screen that starts from the panel's own screen
+(ADR 0045):
+
+- **Tap an empty place** and choose what goes there. The list has the entities of the panel's room; the search looks in
+  all of Home Assistant. Locks are not offered. Tap a button to rename, move or remove it, or drag it to another place;
+  dragging it off the screen removes it. *Places 7 and 8* are the second part of a page.
+- **+ Page** adds a page of buttons, a list, the alarm clocks, the kitchen timer, the stopwatch or the media player. A
+  page of buttons shows on the panel once it has a button.
+- **Home** has up to 4 values, and fixed places for the QR code and, from firmware 0.13.22, the alarm. The thermostat
+  opens with a swipe down from the top, so it is above the screen and not among the pages.
+- **Pages that fill themselves** are RoomControl's. Hide or move their buttons, or choose *Make this page my own* to turn
+  such a page into a page of your own that no longer follows RoomControl.
+- **Applies to** in the save bar: only this panel, or the whole profile.
+
+A profile that also has panels on NSPanel Easy has both screens, with a switch between them.
+
 ### Live preview
 
 Next to the settings of a profile or panel (above them on narrow screens) the page draws the panel screen:
@@ -310,7 +328,7 @@ entity's state: its name and icon, the value and slider, the buttons it supports
 | `nspanel_easy/profiles/delete` | Delete a profile; `move_to` is required when panels use it | admins |
 | `nspanel_easy/panel/get` | A panel's profile settings, overrides and effective settings | everyone (admins only when limited) |
 | `nspanel_easy/panel/overrides` | Set own settings (`set`) or go back to the profile (`reset`) | admins |
-| `nspanel_easy/roomcontrol` | What RoomControl fills in for an `entry_id` or `profile_id`, optionally with unsaved `settings`: per part its pages, buttons and lines (ADR 0044) | everyone (admins only when limited) |
+| `nspanel_easy/roomcontrol` | What RoomControl fills in for an `entry_id` or `profile_id`, optionally with unsaved `settings`: per part its pages, buttons and lines (ADR 0041) | everyone (admins only when limited) |
 | `nspanel_easy/panel/set_profile` | Give `entry_ids` a profile; `clear_overrides` removes their own settings | admins |
 | `nspanel_easy/import/blueprints` | The NSPanel Easy blueprint automations with panel and what can be taken over | admins |
 | `nspanel_easy/import/blueprints/apply` | Make profiles of `automation_ids`; `assign` gives the panels their profile, `disable` turns the automations off | admins |
@@ -350,13 +368,13 @@ What the integration does for it:
 - **Dimming**: slide up or down over the button of a lamp that can dim (ADR 0039). Except on a curtain or screen, a slide
   over any other button works as
   everywhere on the page. A button that asks for a confirmation does not dim. It needs firmware 0.13.11.
-- **Curtains, screens and awnings** (ADR 0043): the button shows how far they are closed and a slide over it moves them; a
+- **Curtains, screens and awnings** (ADR 0044): the button shows how far they are closed and a slide over it moves them; a
   long press opens a page to drag them to a position, and to open, stop and close. It needs firmware 0.13.15.
-- **Fans** (ADR 0041): a long press opens the details with a slider for the speed (firmware 0.13.17) and buttons to swing,
+- **Fans** (ADR 0042): a long press opens the details with a slider for the speed (firmware 0.13.17) and buttons to swing,
   to reverse and for the presets, as far as the fan has them.
 - **Alarm**: the panel's keypad arms and disarms the chosen alarm; the code goes straight to the alarm and is never
   stored or logged. Arming and entry show a countdown. From firmware 0.13.16 the page says when a code is refused
-  (ADR 0042). A button with this alarm opens the page.
+  (ADR 0043). A button with this alarm opens the page.
 - **Messages**: `nspanel_easy.notify` (below) with priority, sound, an action button and the
   `nspanel_easy_message_closed` event.
 - **RoomControl alarm clocks** of the panel's room: a ringing clock shows a message; Stop or a long press stops it.
@@ -368,7 +386,7 @@ What the integration does for it:
   house, the room's thermostat and air conditioners, energy and a message when there is smoke fill the pages you left free. *Coming up* and
   *Everything in order?* appear once RoomControl offers them. Vacation, *Devices off* (not the lights) and *Lock all* ask first; nothing on
   these pages unlocks a door.
-- **Display file**: Home Assistant serves the display file of the pinned firmware release (now v0.13.14) itself;
+- **Display file**: Home Assistant serves the display file of the pinned firmware release (now v0.13.21) itself;
   **Upload display** on the NSPanels page updates one panel or the selected ones over the local network (ADR 0028).
   It refuses a panel whose firmware is not that same version, because its screen could stay dark: update the
   firmware first. From v0.11.0 a panel also fetches its own display file about a minute after a firmware update.
@@ -483,8 +501,8 @@ don't ask at the same moment.
 - NSPanel Easy panels: the alarm page (code, arm and disarm) is handled by the panel firmware itself; the
   integration only sends the page's snapshot.
 - Custom firmware panels: the live preview and *Now on the panel* draw the home, button, climate, media,
-  kitchen timer and stopwatch pages and the list of alarm clocks only, from the layout of the firmware release the
-  integration follows; the HMI editor exports a file for the firmware repository instead of building the display file
+  kitchen timer, stopwatch, alarm, details, curtain and screensaver pages and the list of alarm clocks only, from the
+  layout of the firmware release the integration follows; the HMI editor exports a file for the firmware repository instead of building the display file
   itself.
 - Taking over from the blueprint reads `automations.yaml`; blueprint automations kept in YAML packages are not
   found.

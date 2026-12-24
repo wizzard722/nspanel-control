@@ -1,4 +1,4 @@
-# 0044. What a person hides or moves on RoomControl's pages is stored by key
+# 0041. What a person hides or moves on RoomControl's pages is stored by key
 
 - Status: Accepted
 - Date: 2026-12-24
@@ -33,4 +33,4 @@ adds, removes and renames things, and one profile can serve several rooms.
 - A panel's own layout replaces the one of its profile as a whole, like every setting.
 - A lamp group that is removed and made again in RoomControl has a new unique ID, so it counts as new.
 - The lines of *Coming up* and of what is still open can not be hidden one by one; the whole part can.
-- The settings screen for it follows with the new design of that screen.
+- The settings screen for it is part of [ADR 0045](0045-tap-a-place-settings-screen.md).

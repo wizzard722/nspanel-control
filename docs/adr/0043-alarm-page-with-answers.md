@@ -1,4 +1,4 @@
-# 0042. The alarm page says why a code is refused
+# 0043. The alarm page says why a code is refused
 
 - Status: Accepted
 - Date: 2026-12-24
@@ -11,9 +11,12 @@ was refused, and lost a running countdown when the panel or Home Assistant resta
 
 ## Decision
 
-- While the alarm is armed and has a code, the arm modes stay on the page with the current one marked, and the check key
-  disarms. Without a code the panel has no check key, so there the page keeps its *Disarm* button. The same goes for
-  arming, pending and triggered: then disarming is the only thing to do.
+- From firmware 0.13.22 the page has one bar with all modes, *Disarm* first, and lights the current one. The panel opens
+  the keypad when a mode is chosen that wants a code, and at once while pending or triggered (`ok`). Firmware with this
+  bar is known by its action `alarm_button`. Older firmware gets the arm modes while the alarm is off and only *Disarm*
+  in every other state.
+- `alarm_button` puts a button on home that opens the page: `custom_alarm_button`, off by default, with an own name in
+  `custom_alarm_button_name`. The panel gives it the icon and the colour of the alarm. The page then leaves the page ring.
 - The keypad is hidden while the alarm is off and does not want a code to arm (`code_arm_required`).
 - A refused mode shows an error. Some alarms ignore a wrong code without an error, so an alarm that has not reacted
   after 4 seconds counts as refused too.
@@ -26,5 +29,8 @@ was refused, and lost a running countdown when the panel or Home Assistant resta
 
 - After a restart of Home Assistant the alarm's state looks new, so the countdown can then show too many seconds.
 - A slow alarm can show the error for a moment; its next state takes it away.
-- The panel has 4 mode buttons: *Bypass* only shows when the alarm has fewer than 4 other modes.
-- The preview does not draw the alarm page.
+- The panel has 4 mode buttons: *Bypass* only shows when the alarm has fewer than 4 other modes. In the bar *Disarm*
+  takes one, so an alarm with all other modes loses *Vacation* there.
+- From one armed mode to another the panel asks for a code that is not always needed.
+- The preview draws the alarm page from firmware 0.13.16. Its keys and modes do nothing there: a tap opens the alarm in
+  Home Assistant, so no code passes through the page.

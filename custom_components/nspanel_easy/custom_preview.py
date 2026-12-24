@@ -3,7 +3,8 @@
 The places, fonts, theme roles and tiles come from the firmware's own ``layout/layout.json``; what is on the screen
 comes from the actions the integration sends to such a panel (``custom_firmware`` and ``custom_screens``), replayed
 here the way the firmware draws them (its ``draw_home``, ``draw_grid``, ``draw_timer``, ``draw_stopwatch``,
-``draw_wakeups``, ``draw_climate`` and ``draw_media``).
+``draw_wakeups``, ``draw_climate``, ``draw_media``, ``draw_alarm``, ``draw_details``, ``draw_cover`` and
+``draw_saver``).
 """
 
 from __future__ import annotations
@@ -19,11 +20,13 @@ from typing import Any
 from homeassistant.const import STATE_ON
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 
 from . import custom_alarm as ca
 from . import custom_covers as cc
+from . import custom_details as cd
 from . import custom_firmware as cf
 from . import custom_screens as cs
 from . import custom_wakeups as cw
@@ -34,7 +37,7 @@ from .custom_layout import LayoutError, async_layout
 from .custom_release import CUSTOM_REF
 from .entity_pages import UNAVAILABLE, format_value
 from .ha_icons import async_load, ha_icon
-from .panel_hardware import icon_char
+from .panel_hardware import ON_STATES, icon_char
 from .preview import async_get_preview_data, housing_color
 from .preview_pages import glyph_icon, rgb565_hex
 from .settings import is_entity, resolve_weather
@@ -54,11 +57,14 @@ STOPWATCH = "stopwatch"  # firmware ADR 0044
 WAKEUPS = "wakeups"  # the alarm clocks (firmware ADR 0045), 3 a page
 WAKEUP_PAGES = (WAKEUPS, "wakeups2", "wakeups3")
 WAKEUP_ROWS = 3
+# The pages outside the page ring: opened from a button, and the clock that comes when nobody touches the panel
+DETAILS, COVER, SCREENSAVER = "details", "cover", "screensaver"
 # The pages that are drawn, in the order of the page ring
 PAGES = (
     "home",
     *(page + part for page in GRIDS for part in ("", SECOND)),
     *(TIMER, STOPWATCH, *WAKEUP_PAGES, "climate", "media"),
+    *("alarm", DETAILS, COVER, SCREENSAVER),
 )
 
 # Page numbers in the firmware's page event (its docs/api.md) -> the integration's page names.
@@ -70,8 +76,8 @@ PAGE_NAMES = {
     "9": "notification",
     **{str(10 + number): f"entitypage0{number}" for number in range(1, 5)},
     "20": "weather01",
-    "21": "screensaver",
-    "30": "details",
+    "21": SCREENSAVER,
+    "30": DETAILS,
     "31": "qrcode",
     "32": "utilities",
     "33": "graph",
@@ -86,12 +92,13 @@ PAGE_NAMES = {
     "43": "wakeup",
     "44": "wakeup_opt",
     "45": "settings",
+    cc.COVER_PAGE: COVER,
 }
 
 # layout.json has no text alignment (the generator's "xcen").
 # shortcut: these follow tools/gen_pages.py by hand, drop them once layout.json has it.
-_RIGHT = re.compile(r"t_temp_out|t_status|t_hr\dv|t_mlen|t_mvol|t_stime")
-_CENTER = re.compile(r"g\d[jmk]|t_h(label|set|now)|t_t[hms][02]?|t_tc\d|t_sstate|b_w\w+")
+_RIGHT = re.compile(r"t_temp_out|t_status|t_hr\dv|t_mlen|t_mvol|t_stime|t_dsv")
+_CENTER = re.compile(r"g\d[jmk]|t_h(label|set|now)|t_t[hms][02]?|t_tc\d|t_sstate|b_w\w+|d\dl|t_k\w+")
 _LEFT_ICON = re.compile(r"g\di|qr_icon")
 _BOLD = ("Inter20", "Inter26", "Inter44", "Inter60", "Inter110")  # drawn semi-bold (the firmware's make_fonts.py)
 _ROLE_KEYS = {
@@ -115,7 +122,8 @@ _WAKEUP_TEXTS = {
     "nl": {"title": "Wekkers", "new": "Nieuwe wekker", "on": "Aan", "off": "Uit"},
     "en": {"title": "Alarm clocks", "new": "New alarm clock", "on": "On", "off": "Off"},
 }
-ART_COLOR = 0x7D7C  # the note on the media page
+ART_COLOR = 0x7D7C  # the note on the media page, and the glass on the page of a cover
+ALARM_ERROR = 0xF800
 
 DAYS = {
     "nl": ("maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"),
@@ -138,7 +146,17 @@ BLUETOOTH_ICON_VERSION = (0, 13, 7)
 QR_RING_VERSION = (0, 13, 9)  # the QR code page left the page ring while home has its button
 HUNDREDTHS_VERSION = (0, 13, 12)  # the stopwatch shows them
 DIM_BAR_VERSION = SMALL_BLUETOOTH_VERSION = (0, 13, 14)  # the bar in the button of a lamp; the icon as small as Wi-Fi
-COVER_BAR_VERSION = (0, 13, 15)  # the covered part in the button of a cover (ADR 0043)
+COVER_BAR_VERSION = (0, 13, 15)  # the covered part in the button of a cover (ADR 0044)
+# These pages looked different before; without an entry a page is drawn for all firmware
+PAGE_VERSIONS = {"alarm": (0, 13, 16), SCREENSAVER: (0, 13, 18)}
+ALARM_BUTTON_VERSION = (0, 13, 22)  # the alarm page leaves the page ring while home has its button
+SLIDER_VERSION = (0, 13, 17)  # on the details page (ADR 0042)
+# The domains with something to show on the details page, the one for the preview of the settings first
+DETAIL_DOMAINS = ("fan", "light", "select", "lock")
+
+# The panel's own choice of screensaver (firmware ADR 0055): the options of its "Screensaver" select
+SAVER_CLOCK, SAVER_WEATHER, SAVER_PICTURES = "Clock", "Clock and weather", "Pictures"
+SAVER_PICTURE_MIN = 10
 
 # The bar in the button of a dimmable lamp (ADR 0040): on a dark and on a light theme
 DIM_BAR_DARK, DIM_BAR_LIGHT = [127, 102, 60], [251, 209, 101]
@@ -182,6 +200,15 @@ def panel_firmware(hass: HomeAssistant, device_id: str) -> dict[str, Any]:
         "bluetooth": any(
             entry.data.get("source_device_id") == device_id for entry in hass.config_entries.async_entries("bluetooth")
         ),
+        **{
+            key: entry.entity_id
+            for entry in er.async_entries_for_device(er.async_get(hass), device_id)
+            for key, domain, end in (
+                ("saver", "select", "_screensaver"),
+                ("saver_picture_min", "number", "_screensaver_picture_time"),
+            )
+            if entry.platform == "esphome" and entry.domain == domain and entry.entity_id.endswith(end)
+        },
     }
 
 
@@ -191,6 +218,11 @@ def _before(panel: Mapping[str, Any] | None, version: tuple[int, int, int]) -> b
     return own is not None and own < version
 
 
+def draws(page: str, panel: Mapping[str, Any]) -> bool:
+    """Whether a page can be drawn as the panel shows it: some looked different on older firmware."""
+    return page in PAGES and not _before(panel, PAGE_VERSIONS.get(page, (0, 0, 0)))
+
+
 def _qr_button(settings: Mapping[str, Any], panel: Mapping[str, Any] | None, code: str) -> bool:
     """Whether home has the button for the QR code page: switched on, with a code, on firmware that has it."""
     return bool(
@@ -198,6 +230,11 @@ def _qr_button(settings: Mapping[str, Any], panel: Mapping[str, Any] | None, cod
         and cf.qrcode_call(settings, code)[1]["value"]
         and not _before(panel, QR_BUTTON_VERSION)
     )
+
+
+def _alarm_in_ring(settings: Mapping[str, Any], panel: Mapping[str, Any] | None) -> bool:
+    button = ca.button_call(settings)[1]["enabled"] and not _before(panel, ALARM_BUTTON_VERSION)
+    return bool(ca.alarm_entity(settings)) and not button
 
 
 def button_page(page: str) -> str:
@@ -233,6 +270,8 @@ def live_pages(settings: Mapping[str, Any], panel: Mapping[str, Any] | None = No
         pages.append("climate")
     if cs.media_entity(settings):
         pages.append("media")
+    if _alarm_in_ring(settings, panel) and draws("alarm", panel or {}):
+        pages.append("alarm")
     return pages
 
 
@@ -241,9 +280,20 @@ def pull_page(settings: Mapping[str, Any], panel: Mapping[str, Any]) -> str | No
     return "climate" if not _before(panel, CLIMATE_PULL_VERSION) and cs.ring_climate(settings, panel) else None
 
 
+def _example(settings: Mapping[str, Any], page: str) -> str:
+    """The entity to show in the editor on a page that opens from a button; "" when no button opens it."""
+    entities = [str(button["entity"]) for _page, _slot, button in cf.used_slots(settings)]
+    domains = ("cover",) if page == COVER else DETAIL_DOMAINS
+    return next((entity for domain in domains for entity in entities if entity.startswith(f"{domain}.")), "")
+
+
 def editor_pages(settings: Mapping[str, Any]) -> list[str]:
     """The pages to choose from in the editor: also the button pages that are still empty."""
-    live = live_pages(settings)
+    live = live_pages(settings) + [page for page in (DETAILS, COVER) if _example(settings, page)]
+    if ca.alarm_entity(settings):
+        live.append("alarm")
+    if cf.rest_times(settings)[0]:
+        live.append(SCREENSAVER)
     return [page for page in PAGES if page in live or page in BUTTON_PAGES or page == pull_page(settings, {})]
 
 
@@ -281,7 +331,7 @@ def _ring(
         *[page for page in drawn if page in (TIMER, STOPWATCH, *WAKEUP_PAGES)],
         *["thermostat"] * bool(settings.get(cf.CONF_THERMOSTAT_RELAY) and _before(panel, CLIMATE_PULL_VERSION)),
         *[page for page in drawn if page in ("climate", "media")],
-        *["alarm"] * bool(ca.alarm_entity(settings)),
+        *["alarm"] * _alarm_in_ring(settings, panel),
         *["qrcode"] * bool(qr),
     ]
 
@@ -294,7 +344,7 @@ def clock_text(seconds: int) -> str:
 
 def remote_component(page: str, name: str) -> str | None:
     """The component a tap on a drawn part clicks, as preview.remote_component does for NSPanel Easy."""
-    if name == "i_close":
+    if name in ("i_close", "b_dback") or page == SCREENSAVER:
         return "page:home"
     if name == "t_top":
         return None if page == "home" else "page:home"
@@ -326,6 +376,12 @@ def _mix(one: int, two: int, percent: int) -> int:
     return sum(parts)
 
 
+def _to_and_fro(step: int, span: int) -> int:
+    """The firmware's to_and_fro(): up and down between 0 and "span", one step each time."""
+    step %= 2 * span
+    return min(step, 2 * span - step)
+
+
 def _luma(color: int) -> int:
     return (color >> 11) * 6 + (color >> 5 & 63) * 6 + (color & 31) * 2
 
@@ -348,9 +404,13 @@ class _Screen:
         self.tiles: Mapping[str, list[list[int]]] = layout.get("tiles") or {}
         self.color = {role: rgb565(theme[key]) for role, key in _ROLE_KEYS.items()}
         self.color["secondary"] = _mix(self.color["text"], self.color["muted"], 65)
-        bg, text, accent = (_luma(self.color[role]) for role in ("bg", "text", "accent"))
-        self.color["on_accent"] = self.color["bg" if abs(bg - accent) >= abs(text - accent) else "text"]
+        self.color["on_accent"] = self.text_on(self.color["accent"])
         self.items: list[dict[str, Any]] = []
+
+    def text_on(self, color: int) -> int:
+        """The text colour on a colour: background or text, whichever differs most from it."""
+        bg, text = self.color["bg"], self.color["text"]
+        return bg if abs(_luma(bg) - _luma(color)) >= abs(_luma(text) - _luma(color)) else text
 
     def box(self, name: str, place: Sequence[float], radius: float, fill: int, border: int = -1) -> None:
         x, y, w, h = place
@@ -587,6 +647,136 @@ class _Screen:
             self.text("t_mvol", str(data["volume"]))
             self.bar("volume", 247, 272, 160, data["volume"] * 8 // 5, color["secondary"])
 
+    def alarm(self, data: Mapping[str, Any], more: Mapping[str, Any]) -> None:
+        """The state, the modes and the keypad. No digits: what is typed never leaves the panel before a mode does."""
+        color, state = self.color, data["color"]
+        self.box("shield", (14, 38, 53, 53), 26.5, state)
+        self.text("i_astate", more["icon"] or icon_char("mdi:shield-outline"), self.text_on(state))
+        self.text("t_astate", data["state"])
+        self.text("t_ainfo", more["error"] or more["info"], ALARM_ERROR if more["error"] else color["secondary"])
+        for x in range(19, 115, 24) if data["code_required"] else ():
+            self.box("code", (x - 7, 174, 15, 15), 7.5, color["muted"])
+            self.box("code", (x - 5, 176, 11, 11), 5.5, color["bg"])
+        modes = [(key, data[f"mode{n}"]) for n in range(1, ca.MODES + 1) if (key := data[f"key{n}"])]
+        for n, (key, label) in enumerate(modes):
+            fill = state if key == more["active"] else color["tile"]
+            wide = n % 2 == 0 and n == len(modes) - 1
+            place = (12 + n % 2 * 118, 260 - 48 * ((len(modes) + 1) // 2 - 1 - n // 2), 228 if wide else 110, 40)
+            self.box(f"mode{n + 1}", place, 19, fill)
+            text = {"x": place[0] + 8, "y": place[1] + 7, "w": place[2] - 16, "h": 26, "align": "center"}
+            text |= {"size": 20, "bold": True} if len(modes) == 1 else {"size": 16}
+            text_color = self.text_on(fill) if key == more["active"] else color["text"]
+            self.items.append({"name": f"mode{n + 1}", **text, "text": label, "color": rgb565_hex(text_color)})
+        if not data["code_required"]:
+            return
+        for n, key in enumerate((*"123456789", "del", "0", "ok")):
+            if key == "ok" and not more["ok"] and len(modes) != 1:  # not clear what it does
+                continue
+            name, role = f"t_k{key}", "accent" if key == "ok" else "tile"
+            if key != "del":
+                self.box(name, (250 + n % 3 * 66, 52 + n // 3 * 64, 58, 56), 25, color[role])
+            text_color = color[{"del": "muted", "ok": "on_accent"}.get(key, "text")]
+            self.text(name, self.comps[name]["txt"], text_color)
+
+    def details(self, calls: Sequence[cf.Call]) -> None:
+        """The page of details_show, its buttons and its slider."""
+        color = self.color
+        for action, data in calls:
+            if action == "details_show":
+                self.text("t_dtitle", data["title"])
+                self.text("i_dicon", data["icon"], data["color"])
+                self.text("t_dstate", data["state"])
+                self.text("t_dinfo", data["info"])
+            elif action == "details_button":
+                name = f"d{data['index']}"
+                x, y, w, h = (self.comps[f"{name}i"][key] for key in "xywh")
+                self.box(f"{name}i", (x, y, w, h + self.comps[f"{name}l"]["h"]), 0, color["tile"])
+                self.text(f"{name}i", data["icon"], color["accent" if data["active"] else "text"])
+                self.text(f"{name}l", data["label"])
+            elif data["value"] >= 0:
+                self.text("t_dsl", data["label"])
+                self.text("t_dsv", f"{data['value']}%")
+                self.bar("slider", 124, 249, 240, data["value"] * 12 // 5, color["accent"])
+        self.box("b_dback", [self.comps["b_dback"][key] for key in "xywh"], 0, color["nav"])
+        self.text("b_dback", self.comps["b_dback"]["txt"])
+
+    def _window(self, level: int, shape: str) -> None:
+        """A window with its curtain, screen or awning; empty and grey when the position is not known."""
+        color, x0, y0, w, h = self.color, 22, 48, 200, 240
+        frame, fabric = _mix(color["nav"], color["text"], 15), _mix(color["tile"], color["text"], 25)
+        fold, hem_color = _mix(fabric, color["text"], 15), _mix(fabric, color["text"], 50)
+        known, sides, hem = level != cc.NO_POSITION, shape == "curtain", 4
+
+        def fill(start: int, end: int, paint: int) -> None:
+            """Fabric from the top, or from both sides inwards."""
+            if start < end and sides:
+                self.box("window", (x0 + start, y0, end - start, h), 0, paint)
+                self.box("window", (x0 + w - end, y0, end - start, h), 0, paint)
+            elif start < end:
+                self.box("window", (x0, y0 + start, w, end - start), 0, paint)
+
+        self.box("window", (x0 - 6, y0 - 6, w + 12, h + 12), 6, frame)
+        self.box("window", (x0, y0, w, h), 0, _mix(ART_COLOR, color["bg"], 45) if known else color["tile"])
+        self.box("window", (x0 + w // 2 - 2, y0, 4, h), 0, frame)
+        self.box("window", (x0, y0 + h // 2 - 2, w, 4), 0, frame)
+        if not known:
+            return
+        size, least = (w // 2, 14) if sides else (h, hem)  # an open curtain hangs beside the glass
+        part = least + (size - least) * cc.covered(level, shape) // 100
+        fill(0, part - hem, fabric)
+        for start in range(0, part - hem, 20) if sides else ():
+            fill(start, min(part - hem, start + 5), fold)
+        fill(part - hem, part, hem_color)
+
+    def cover(self, data: Mapping[str, Any], dutch: bool) -> None:
+        color, shape, level = self.color, data["style"], data["position"]
+        self._window(level, shape)
+        self.text("t_cpos", "" if level == cc.NO_POSITION else f"{level}%")
+        self.text("t_cstate", data["state"])
+        words = {1: "Open", 2: "Stop", 3: "Dicht" if dutch else "Close"}
+        if shape == "awning":
+            words |= {1: "Uitrollen", 3: "Oprollen"} if dutch else {1: "Extend", 3: "Retract"}
+        icons = ("mdi:arrow-up", "mdi:stop", "mdi:arrow-down")
+        if shape == "curtain":
+            icons = ("mdi:arrow-expand-horizontal", "mdi:stop", "mdi:arrow-collapse-horizontal")
+        for n, icon in enumerate(icons):
+            if not data["buttons"] >> ((number := cc.button_number(n, shape)) - 1) & 1:
+                continue
+            lit = data["active"] == number
+            fill, border = ("pressed", "accent") if lit else ("tile", "nav")
+            self.box(f"c{n}", (248, 104 + n * 66, 196, 60), 9, color[fill], color[border])
+            self.text(f"i_c{n}", icon_char(icon), color["accent" if lit else "text"])
+            self.text(f"t_c{n}", words[number])
+
+    def saver(self, clock: str, date: str, minute: int, state: Mapping[str, str], picture: str | None) -> None:
+        """The clock that stands somewhere else every minute; ``state``: the texts of home, empty without weather."""
+        color, width = {"text": self.color["text"], "muted": self.color["secondary"]}, 400
+        if picture:
+            theme = cf.THEMES[picture]
+            color = {"text": rgb565(theme["text_color"]), "muted": rgb565(theme["muted"])}
+            self.picture = f"{FRONTEND_URL}/pictures/background-{picture}.png"
+        top, bottom = (4, 164) if picture else (10, 310)  # the pictures are quiet in their upper half only
+        height = 138 + (84 if state else 0)
+        x, y = 4 + _to_and_fro(minute * 7, 42), top + _to_and_fro(minute * 11, bottom - top - height)
+
+        def write(place: Sequence[int], size: int, paint: int, text: str, **more: Any) -> None:
+            item = dict(zip(("x", "y", "w", "h"), place, strict=True))
+            if text.strip():
+                style = {"size": size, "color": rgb565_hex(paint), "bold": size > 22, "align": "center", **more}
+                self.items.append({"name": "saver", **item, **style, "text": text})
+
+        write((x, y, width, 110), 60 if len(clock) > 5 else 110, color["text"], clock)
+        write((x, y + 110, width, 28), 22, color["muted"], date)
+        if not state:
+            return
+        outside = state.get("temp_out", "")
+        left = x + max(0, (width - 60 - 21 * len(outside)) // 2)
+        if icon := glyph_icon(state.get("weather_icon", "")):
+            place = {"name": "saver", "x": left, "y": y + 146, "w": 48, "h": 48, "size": 48, "align": "center"}
+            self.items.append({**place, "color": rgb565_hex(self.color["accent"]), "icon": icon})
+        write((left + 60, y + 148, x + width - left - 60, 44), 44, color["text"], outside, align="left")
+        write((x, y + 200, width, 20), 16, color["muted"], state.get("status", ""))
+
 
 def _replay(calls: list[cf.Call]) -> dict[str, Any]:
     """What the panel remembers of the actions: texts, values, chips, slots, titles and the bars set for it."""
@@ -624,8 +814,14 @@ def _links(
     """
     if page in (TIMER, STOPWATCH, *WAKEUP_PAGES):
         return {"": {"card": "custom"}}
-    if page in ("climate", "media"):
+    if page == SCREENSAVER:
+        return {"": {"card": "custom"}}
+    if page in ("climate", "media", "alarm"):
         return {"": {"card": "page_values" if page == "climate" else "custom", "entity": entity[page]}}
+    if page in (DETAILS, COVER):
+        shown = entity[page]
+        number = next((of for of, _slot, button in cf.used_slots(settings) if button["entity"] == shown), 0)
+        return {"": {"card": f"buttons_{number}" if number else "home_buttons", "entity": shown}}
     if page != "home":
         number = GRIDS[page.removesuffix(SECOND)]
         card = f"buttons_{number}" if number else "home_buttons"
@@ -705,7 +901,7 @@ async def async_render(
     bluetooth = panel.get("bluetooth") and not _before(panel, BLUETOOTH_ICON_VERSION)
     outdoor = str(settings.get("outdoor_temp_entity") or "") or weather
     indoor = str(settings.get("indoor_temp_entity") or "") or str(panel.get("temperature") or "")
-    links_to = {"weather": weather, "outdoor": outdoor, "indoor": indoor, "climate": "", "media": ""}
+    links_to = {"weather": weather, "outdoor": outdoor, "indoor": indoor}
 
     if page in (TIMER, STOPWATCH):
         screen = _Screen(layout, page, theme)
@@ -745,6 +941,30 @@ async def async_render(
             else:
                 screen.climate(call, language == "nl", str(settings.get("decimal_separator") or "."))
         screen.top(call["title"], total, shown)
+    elif page in ("alarm", DETAILS, COVER):
+        entity = ca.alarm_entity(settings) if page == "alarm" else str(panel.get("entity") or _example(settings, page))
+        links_to[page] = entity
+        value = get_state(entity) or "unavailable" if entity else "unavailable"
+        attributes = state.attributes if (state := hass.states.get(entity)) else {}
+        own_button = next((b for _page, _slot, b in cf.used_slots(settings) if b["entity"] == entity), {})
+        title = str(own_button.get("name") or "") or friendly_name(entity) or entity
+        icon = icon_char(get_icon(entity, str(own_button.get("icon") or "") if page == DETAILS else ""))
+        screen = _Screen(layout, page, theme)
+        if page == "alarm":
+            title = friendly_name(entity) or entity
+            data = ca.alarm_call(title, value, attributes, language)[1]
+            screen.alarm(data, ca.info_call(value, attributes, icon, language)[1])
+        elif page == COVER:
+            screen.cover(cc.page_call(entity, title, value, fmt(entity), attributes, True)[1], language == "nl")
+        else:
+            slider, domain = not _before(panel, SLIDER_VERSION), entity.split(".")[0]
+            paint = screen.color["accent" if value in ON_STATES else "text"]
+            info = cd.info(domain, attributes, language, str(settings.get("temperature_unit") or "°C"))
+            buttons = cd.buttons(domain, value, attributes, slider)
+            details = cd.show_calls(entity, title, icon, paint, fmt(entity), info, buttons, language)
+            screen.details(details + (cd.slider_call(entity, value, attributes, language) if slider else []))
+        if page != DETAILS:
+            screen.top(title, total, shown)
     else:
         calls = cf.config_calls(
             settings,
@@ -763,14 +983,33 @@ async def async_render(
         calls += cf.slot_dim_calls(settings, get_state, get_attr)
         calls += cc.slot_calls(settings, get_attr)
         calls += cs.home_value_label_calls(settings, get_state, get_attr, friendly_name)
-        if page == "home":
+        if page in ("home", SCREENSAVER):
             _kind, forecast = await async_forecast(hass, weather) if weather else (None, [])
             calls.append(cs.status_call(settings, fmt(weather) if weather else "", day_slots(forecast, 0, now)))
         panel_state = _replay(calls)
-        screen = _Screen(layout, "home" if page == "home" else "grid", theme)
-        if page == "home":
-            panel_state["time"] = now.strftime(str(settings.get("time_format") or "%H:%M"))
-            panel_state["date"] = localize(str(settings.get("date_format") or "%A %e %B"), now, language)
+        screen = _Screen(layout, {"home": "home", SCREENSAVER: "clock"}.get(page, "grid"), theme)
+        panel_state["time"] = now.strftime(str(settings.get("time_format") or "%H:%M"))
+        panel_state["date"] = localize(str(settings.get("date_format") or "%A %e %B"), now, language)
+        if page == SCREENSAVER:
+            # shortcut: while the panel is in its cleaning mode it shows a countdown here, which it does not report
+            kind = get_state(str(panel["saver"])) if panel.get("saver") else SAVER_WEATHER
+            minutes = (
+                cf.as_number(get_state(str(panel["saver_picture_min"]))) if panel.get("saver_picture_min") else None
+            )
+            minute, texts = now.hour * 60 + now.minute, panel_state["texts"]
+            picture = str(kind).lower().replace(" ", "-")
+            if kind == SAVER_PICTURES:
+                names = cf.BACKGROUND_THEMES
+                picture = names[minute // max(1, int(minutes or SAVER_PICTURE_MIN)) % len(names)]
+            if picture not in cf.BACKGROUND_THEMES:
+                picture = ""
+            date = panel_state["date"]
+            if picture and texts.get("temp_out", "").strip():
+                date += f" · {texts['temp_out']}"
+            screen.saver(
+                panel_state["time"], date, minute, {} if picture or kind == SAVER_CLOCK else texts, picture or None
+            )
+        elif page == "home":
             own = cf.degrees(get_state(str(panel["temperature"])), settings) if panel.get("temperature") else ""
             # A bar the integration does not set follows the panel's relay.
             relays = [str(panel.get(relay) or "") for relay in ("relay1", "relay2")]

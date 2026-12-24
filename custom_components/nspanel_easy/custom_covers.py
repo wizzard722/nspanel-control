@@ -5,6 +5,7 @@ Positions are those of Home Assistant: 100 is open. Pure functions.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -94,6 +95,18 @@ def page_call(entity: str, title: str, state: str, text: str, attributes: Mappin
         "show": show,
     }
     return (PAGE_ACTION, data)
+
+
+def button_number(place: int, shape: str) -> int:
+    """What the upper (0), middle and lower button does: the upper one always takes the fabric away."""
+    return 3 - place if shape == "awning" else place + 1
+
+
+def drawn_tap(name: str, attributes: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The panel's ``detail`` event for a part of the drawn page; None: it does nothing."""
+    if not (match := re.fullmatch(r"(?:[it]_)?c([012])", name)):
+        return None
+    return {"action": "short", "index": button_number(int(match[1]), style(attributes.get("device_class")))}
 
 
 def set_position(value: Any) -> Button | None:

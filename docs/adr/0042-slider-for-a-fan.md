@@ -1,4 +1,4 @@
-# 0041. The speed of a fan is a slider on the details page
+# 0042. The speed of a fan is a slider on the details page
 
 - Status: Accepted
 - Date: 2026-12-24
@@ -21,4 +21,5 @@ Firmware 0.13.17 adds the action `details_slider` (firmware ADR 0054).
 
 - Without Home Assistant the panel greys out the buttons and the slider itself.
 - Sliding over the button of a fan does nothing yet; that stays for lamps (ADR 0039).
-- The preview does not draw the details page.
+- The preview draws the details page of the first fan with a button, else of a lamp, a select or a lock; *Now on the
+  panel* that of the entity the panel shows. The slider cannot be moved there.

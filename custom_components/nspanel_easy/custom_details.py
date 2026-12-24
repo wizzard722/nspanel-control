@@ -6,6 +6,7 @@ the state text, the info line, the buttons and the action of each button.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -246,6 +247,12 @@ def buttons(domain: str, state: str, attributes: Mapping[str, Any], slider: bool
     if domain in TOGGLE_DOMAINS:
         return [Button("mdi:power", "power", f"{domain}.toggle", {}, on)]
     return []
+
+
+def drawn_tap(name: str, _attributes: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The panel's ``detail`` event for a part of the drawn page; None: it does nothing."""
+    match = re.fullmatch(r"d(\d)[il]", name)
+    return {"action": "short", "index": int(match[1])} if match else None
 
 
 def button_at(items: list[Button], index: Any) -> Button | None:

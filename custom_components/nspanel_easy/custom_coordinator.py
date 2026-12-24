@@ -368,6 +368,9 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             await self._call(action, data, 0)
         if alarm := ca.alarm_entity(cfg):
             await self._send_alarm(alarm)
+        if self._has_action(ca.BUTTON_ACTION):
+            await self._call(*ca.button_call(cfg), 0)
+        if alarm:
             await self._resume_alarm(alarm)
         stopwatch = cf.stopwatch_call(cfg)
         if self._has_action(stopwatch[0]):
@@ -445,7 +448,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         for action, data in calls:
             await self._call(action, data, 0)
 
-    # ----- sliding over a button dims its lamp or moves its cover (ADR 0039, 0043) -----
+    # ----- sliding over a button dims its lamp or moves its cover (ADR 0039, 0044) -----
 
     async def _send_slides(self, cfg: Mapping[str, Any], *, force: bool = False) -> None:
         """The brightness or position of every button, and whether it slides; only what changed, unless forced."""
@@ -716,10 +719,11 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         state = self.hass.states.get(entity)
         value, attributes = (state.state, state.attributes) if state else (None, {})
         title, language = self._friendly_name(entity) or entity, self._language()
-        has_info = self._has_action("alarm_info")
-        await self._call(*ca.alarm_call(title, value, attributes, language, has_info), 0)
-        if has_info:
-            await self._call(*ca.info_call(value, attributes, icon_char(self._icon(entity, "")), language, error), 0)
+        bar = self._has_action(ca.BUTTON_ACTION)
+        await self._call(*ca.alarm_call(title, value, attributes, language, bar), 0)
+        if self._has_action("alarm_info"):
+            icon = icon_char(self._icon(entity, ""))
+            await self._call(*ca.info_call(value, attributes, icon, language, error, bar), 0)
 
     async def _resume_alarm(self, entity: str) -> None:
         """After a reconnect: the open alarm page, or what is left of the countdown.
@@ -1026,6 +1030,13 @@ class CustomPanelCoordinator(NSPanelCoordinator):
                 clock = clocks[index]
                 await self._save_clock({"clock_id": clock["clock_id"], "enabled": not clock["enabled"]})
                 await self._send_wakeups()
+                return {"kind": "actions"}
+        if page in (custom_preview.DETAILS, custom_preview.COVER):
+            entity = self.details_entity or ""
+            state = self.hass.states.get(entity) if entity else None
+            tap = cc.drawn_tap if page == custom_preview.COVER else cd.drawn_tap
+            if state is not None and (event := tap(name, state.attributes)):
+                await self._detail_tap({"key": entity, **event})
                 return {"kind": "actions"}
         if page not in OWN_PAGE_NAMES or name in ("t_top", "i_close"):  # both go to home
             return await super().async_remote_tap(page, name, hold)

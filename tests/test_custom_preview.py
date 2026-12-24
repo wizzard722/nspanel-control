@@ -12,6 +12,7 @@ from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
@@ -149,7 +150,7 @@ async def test_grid(hass: HomeAssistant, layout: None) -> None:
     assert (home["t_top"]["text"], home["g1"]["card"]) == ("Buttons · 1 on", "home_buttons")
     assert cp.live_pages(settings) == ["home", "homebuttons", "buttonpage01", "buttonpage01-2"]
     # The editor also offers button pages that are still empty
-    assert cp.editor_pages(settings)[-1] == "buttonpage04"
+    assert cp.editor_pages(settings)[-2:] == ["buttonpage04", "details"]  # a lamp has something to show there
     empty = await _items(hass, settings, "buttonpage04")
     assert not [name for name in empty if name.startswith("g")]
 
@@ -491,12 +492,17 @@ async def test_live_and_tap(
     await page("30")
     result = await ask("live")
     assert (result["page"], result["render"]) == ("details", None)
+    # ... and so are details that are not known to be open, and pages that older firmware draws otherwise
+    await page("21")
+    assert (await ask("live"))["render"]["page"] == "screensaver"
+    registry = dr.async_get(hass)
+    registry.async_update_device(custom_device.id, sw_version="0.13.17")
+    assert (await ask("live"))["render"] is None
     assert await ask("tap", page="buttonpage01", name="t_top") == {"kind": "page", "page": "home"}
     assert await ask("tap", page="climate", name="i_close") == {"kind": "page", "page": "home"}
     # The climate page: sideways on older firmware, a swipe down from firmware 0.13.6
     hass.states.async_set("climate.a", "heat")
     store = await async_get_profile_store(hass)
-    registry = dr.async_get(hass)
     registry.async_update_device(custom_device.id, sw_version="0.13.5")
     await store.async_update_settings("p1", {"climate_entity": "climate.a"})
     await hass.async_block_till_done()
@@ -575,7 +581,11 @@ async def test_preview_of_a_shared_profile(
     both = await render("entitypage01")
     assert (both["firmware"], both["firmwares"], both["page"]) == ("easy", ["easy", "custom"], "entitypage01")
     drawn = await render("entitypage01", firmware="custom")
-    assert (drawn["firmware"], drawn["page"], drawn["pages"]) == ("custom", "home", ["home", *BUTTON_PAGES])
+    assert (drawn["firmware"], drawn["page"], drawn["pages"]) == (
+        "custom",
+        "home",
+        ["home", *BUTTON_PAGES, "details", "cover"],
+    )
     assert {i["name"]: i for i in drawn["items"]}["t_top"]["text"] == "Dev"
     # A profile without panels can be for either firmware.
     empty = await render(profile="p2", firmware="custom")
@@ -613,3 +623,132 @@ async def test_places(hass: HomeAssistant, layout: None) -> None:
     assert await names("homebuttons-2") == ["g1"]
     assert await names("timer") == []
     assert cp.drawable({}, "buttonpage01-2") and not cp.drawable({}, "timer")
+
+
+async def test_alarm_page(hass: HomeAssistant, layout: None) -> None:
+    settings = {"custom_alarm_entity": "alarm_control_panel.a", "custom_language": "nl"}
+    attributes = {"friendly_name": "Huis", "code_format": "number", "supported_features": 7}
+    hass.states.async_set("alarm_control_panel.a", "armed_away", attributes)
+    result = await cp.async_render(hass, settings, "alarm", NOW)
+    assert all(item["entity"] == "alarm_control_panel.a" for item in result["items"])
+    items = await _items(hass, settings, "alarm")
+    red = cp.rgb565_hex(0xF8A2)
+    assert (items["t_top"]["text"], items["t_astate"]["text"]) == ("Huis", "Afwezig")
+    assert (items["shield"]["box"], items["i_astate"]["icon"]) == (red, "mdi:shield")
+    assert items["t_ainfo"]["text"] == "Code om uit te schakelen"
+    # Armed: only a way to turn it off, which the check does too
+    assert (items["mode1"]["text"], items["mode1"]["size"], "mode2" in items) == ("Uit", 20, False)
+    assert len([item for item in result["items"] if item["name"] == "code"]) == 8  # 4 open places, never a digit typed
+    assert (items["t_k1"]["text"], items["t_kdel"]["icon"], items["t_kok"]["box"]) == ("1", "mdi:backspace", ACCENT)
+    # A key does nothing here: the page opens the alarm in Home Assistant
+    assert cp.remote_component("alarm", "t_k1") is None
+    # Off, and armed without a code: no keypad
+    hass.states.async_set("alarm_control_panel.a", "disarmed", {**attributes, "code_arm_required": False})
+    assert not {"t_k1", "t_kok", "code"} & set(await _items(hass, settings, "alarm"))
+    # With a code but three modes the check does nothing
+    hass.states.async_set("alarm_control_panel.a", "disarmed", attributes)
+    items = await _items(hass, settings, "alarm")
+    assert "t_k0" in items and "t_kok" not in items
+    # The last of an odd number of modes is wide
+    assert [(items[f"mode{n}"]["text"], items[f"mode{n}"]["box"]) for n in (1, 2, 3)] == [
+        *(("Afwezig", TILE), ("Thuis", TILE), ("Nacht", TILE)),
+    ]
+    boxes = [i for i in (await cp.async_render(hass, settings, "alarm", NOW))["items"] if "box" in i]
+    assert [(i["x"], i["y"], i["w"]) for i in boxes if i["name"].startswith("mode")] == [
+        *((12, 212, 110), (130, 212, 110), (12, 260, 228)),
+    ]
+    assert cp.live_pages(settings)[-1] == cp.editor_pages(settings)[-1] == "alarm"
+    assert cp.live_pages(settings, {"firmware": (0, 13, 15)}) == ["home"]
+    # With its button on home the page is not one of the sideways pages (firmware 0.13.22)
+    button = {**settings, "custom_alarm_button": True}
+    assert cp.live_pages(button) == ["home"] and "alarm" in cp.editor_pages(button)
+    assert cp.live_pages(button, {"firmware": (0, 13, 21)}) == ["home", "alarm"]
+
+
+async def test_details_page(hass: HomeAssistant, layout: None) -> None:
+    buttons = [{"entity": "light.a"}, {"entity": "fan.a", "name": "Slaapkamer"}]
+    settings = {"button_pages": [{"buttons": buttons}], "custom_language": "nl"}
+    assert "details" in cp.editor_pages(settings) and "details" not in cp.live_pages(settings)
+    hass.states.async_set("fan.a", "on", {"percentage": 45, "supported_features": 3, "oscillating": True})
+    items = await _items(hass, settings, "details")
+    assert (items["t_dtitle"]["text"], items["t_dtitle"]["card"]) == ("Slaapkamer", "buttons_1")
+    assert (items["d1i"]["icon"], items["d1i"]["color"], items["d1i"]["h"]) == ("mdi:power", ACCENT, 64)
+    assert (items["d2l"]["text"], items["t_dsl"]["text"], items["t_dsv"]["text"]) == ("Zwenk", "Snelheid", "45%")
+    assert items["slider"]["w"] == 108 + 6 and "d3i" not in items and "t_top" not in items
+    old = await _items(hass, settings, "details", firmware=(0, 13, 14))
+    assert (old["d2l"]["text"], "slider" in old) == ("Lager", False)
+    # The entity that the panel has open goes first; without one it is what a lamp shows
+    hass.states.async_set("light.a", "off", {"friendly_name": "Lamp"})
+    items = await _items(hass, settings, "details", entity="light.a")
+    assert (items["t_dtitle"]["text"], items["i_dicon"]["color"]) == ("Lamp", TEXT)
+    assert cp.remote_component("details", "b_dback") == "page:home"
+
+
+async def test_cover_page(hass: HomeAssistant, layout: None) -> None:
+    async def page(position: int | None, state: str = "open", kind: str = "blind", lang: str = "nl") -> dict[str, Any]:
+        attributes = {"current_position": position, "device_class": kind, "supported_features": 15}
+        hass.states.async_set("cover.a", state, attributes)
+        settings = {"home_buttons": [{"entity": "cover.a", "name": "Raam"}], "custom_language": lang}
+        assert "cover" in cp.editor_pages(settings)
+        result = await cp.async_render(hass, settings, "cover", NOW)
+        items = {item["name"]: item for item in result["items"]}
+        window = [(i["x"], i["y"], i["w"], i["h"]) for i in result["items"] if i["name"] == "window"]
+        assert items["t_top"]["text"] == "Raam" and items["t_c0"]["card"] == "home_buttons"
+        return {**items, "fabric": window[4:]}
+
+    half = await page(50)
+    # The fabric and its hem: 4 pixels, and half of the 236 that are left
+    assert (half["fabric"], half["t_cpos"]["text"]) == ([(22, 48, 200, 118), (22, 166, 200, 4)], "50%")
+    assert [half[f"t_c{n}"]["text"] for n in range(3)] == ["Open", "Stop", "Dicht"]
+    # A curtain comes from both sides, with folds; open it hangs beside the glass
+    curtain = await page(100, kind="curtain")
+    assert curtain["fabric"] == [
+        *((22, 48, 10, 240), (212, 48, 10, 240)),
+        *((22, 48, 5, 240), (217, 48, 5, 240)),
+        *((32, 48, 4, 240), (208, 48, 4, 240)),
+    ]
+    assert curtain["i_c0"]["icon"] == "mdi:arrow-expand-horizontal"
+    # An awning covers when it is out, and its upper button takes it in
+    awning = await page(0, "closing", "awning", "en")
+    assert awning["fabric"] == [(22, 48, 200, 4)]
+    assert [awning[f"t_c{n}"]["text"] for n in range(3)] == ["Retract", "Stop", "Extend"]
+    assert (awning["i_c0"]["color"], awning["i_c2"]["color"]) == (ACCENT, TEXT)
+    # Without a position: an empty window
+    unknown = await page(None)
+    assert unknown["fabric"] == [] and "t_cpos" not in unknown
+
+
+async def test_screensaver(hass: HomeAssistant, layout: None, custom_device: dr.DeviceEntry) -> None:
+    hass.states.async_set("weather.home", "cloudy", {"temperature": 11.1})
+    settings = {"custom_idle_s": 30, "custom_language": "nl", "weather_entity": "weather.home"}
+    assert cp.editor_pages(settings)[-1] == "screensaver" and cp.live_pages(settings) == ["home"]
+
+    async def page(**panel: Any) -> dict[str, Any]:
+        result = await cp.async_render(hass, settings, "screensaver", NOW, panel)
+        texts = [item["text"] for item in result["items"] if "text" in item]
+        return {**result, "texts": texts, "clock": result["items"][0]}
+
+    weather = await page()
+    assert weather["texts"][0] == "23:26" and "11" in weather["texts"][2]
+    # 23:26 is minute 1406: 14 of the 42 pixels across, 22 of the 78 down
+    assert (weather["clock"]["x"], weather["clock"]["y"], weather["clock"]["size"]) == (18, 32, 110)
+    assert weather["background_picture"] is None
+
+    registry = er.async_get(hass)
+    for domain, name in (("select", "screensaver"), ("number", "screensaver_picture_time")):
+        registry.async_get_or_create(
+            domain, "esphome", name, device_id=custom_device.id, suggested_object_id=f"test_{name}"
+        )
+    panel = cp.panel_firmware(hass, custom_device.id)
+    hass.states.async_set("select.test_screensaver", "Clock")
+    clock = await page(**panel)
+    assert len(clock["texts"]) == 2 and "select.test_screensaver" in clock["entities"]
+    # One picture, or the next one after so many minutes; the temperature is beside the date
+    hass.states.async_set("select.test_screensaver", "Canal houses")
+    picture = await page(**panel)
+    assert picture["background_picture"].endswith("background-canal-houses.png")
+    assert picture["texts"][1].endswith(" · 11°") and picture["clock"]["y"] <= 164
+    hass.states.async_set("select.test_screensaver", "Pictures")
+    hass.states.async_set("number.test_screensaver_picture_time", "1")
+    assert (await page(**panel))["background_picture"].endswith("background-polder.png")
+    assert cp.remote_component("screensaver", "saver") == "page:home"

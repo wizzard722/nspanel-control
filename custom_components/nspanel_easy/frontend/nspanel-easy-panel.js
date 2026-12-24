@@ -2245,7 +2245,7 @@ Object.assign(TEXTS.en, {
   pv_change: "With your change",
   pv_hint: "Tap a button, chip or value to open its setting. Swipe to go to another page.",
   pv_note: "Layout of NSPanel Easy {release}; fonts and button pictures are close, not exact.",
-  pv_note_custom: "Layout of the custom firmware {release}; fonts are close, not exact. Only the home, button, climate, media, kitchen timer and stopwatch pages and the list of alarm clocks are drawn so far.",
+  pv_note_custom: "Layout of the custom firmware {release}; fonts are close, not exact. The entity, weather, utilities, QR code, graph and message pages are not drawn yet.",
   pv_no_layout: "The screen layout of the custom firmware could not be downloaded from GitHub.",
   pv_fw_easy: "NSPanel Easy",
   pv_fw_custom: "Custom firmware",
@@ -2404,6 +2404,8 @@ Object.assign(TEXTS.en, {
   o_thermo_relay2: "Relay 2",
   f_custom_temp_offset: "Temperature sensor offset",
   f_custom_alarm_entity: "Alarm",
+  f_custom_alarm_button: "Button on the home page that opens the alarm page (firmware 0.13.22); needs the alarm chosen above",
+  f_custom_alarm_button_name: "Name on the button (Alarm when empty). With the QR button on too, the panel shows two small icons without names",
   f_custom_media_entity: "Media page: media player (firmware 0.12.0)",
   f_custom_alarm_exit_s: "Alarm exit delay (countdown)",
   f_custom_alarm_entry_s: "Alarm entry delay (countdown)",
@@ -2602,6 +2604,9 @@ Object.assign(TEXTS.en, {
   pv_page_screensaver: "Screensaver",
   pv_page_climate: "Climate",
   pv_page_media: "Media",
+  pv_page_alarm: "Alarm",
+  pv_page_details: "Details",
+  pv_page_cover: "Curtains and screens",
   pv_page_homebuttons: "Home buttons",
   f_date_format: "Date format",
   f_time_format: "Time format",
@@ -2686,7 +2691,7 @@ Object.assign(TEXTS.nl, {
   pv_change: "Met je wijziging",
   pv_hint: "Tik op een knop, chip of waarde om de instelling te openen. Swipe om naar een andere pagina te gaan.",
   pv_note: "Indeling van NSPanel Easy {release}; lettertypen en knopafbeeldingen lijken, maar zijn niet exact.",
-  pv_note_custom: "Indeling van de eigen firmware {release}; lettertypen lijken, maar zijn niet exact. Alleen de startpagina, de knoppenpagina's, klimaat, media, de kookwekker, de stopwatch en de lijst met wekkers worden al getekend.",
+  pv_note_custom: "Indeling van de eigen firmware {release}; lettertypen lijken, maar zijn niet exact. De pagina's met entiteiten, het weer, de hulpprogramma's, de QR-code, een grafiek of een melding worden nog niet getekend.",
   pv_no_layout: "De schermindeling van de eigen firmware kon niet van GitHub gehaald worden.",
   pv_fw_easy: "NSPanel Easy",
   pv_fw_custom: "Eigen firmware",
@@ -2845,6 +2850,8 @@ Object.assign(TEXTS.nl, {
   o_thermo_relay2: "Relais 2",
   f_custom_temp_offset: "Correctie temperatuursensor",
   f_custom_alarm_entity: "Alarm",
+  f_custom_alarm_button: "Knop op de startpagina die de alarmpagina opent (firmware 0.13.22); werkt met het alarm dat hierboven gekozen is",
+  f_custom_alarm_button_name: "Naam op de knop (leeg: Alarm). Staat de QR-knop ook aan, dan toont het paneel twee kleine iconen zonder naam",
   f_custom_media_entity: "Mediapagina: mediaspeler (firmware 0.12.0)",
   f_custom_alarm_exit_s: "Vertraging bij inschakelen (aftellen)",
   f_custom_alarm_entry_s: "Vertraging bij binnenkomst (aftellen)",
@@ -3043,6 +3050,9 @@ Object.assign(TEXTS.nl, {
   pv_page_screensaver: "Screensaver",
   pv_page_climate: "Klimaat",
   pv_page_media: "Media",
+  pv_page_alarm: "Alarm",
+  pv_page_details: "Details",
+  pv_page_cover: "Gordijnen en screens",
   pv_page_homebuttons: "Knoppen van home",
   f_date_format: "Datumnotatie",
   f_time_format: "Tijdnotatie",
@@ -3566,7 +3576,7 @@ const CARDS = [
     id: "custom",
     icon: "mdi:palette-swatch-outline",
     tone: "info",
-    keys: ["custom_theme", "custom_language", "custom_sleep_s", "custom_brightness", "custom_home_after_s", "custom_idle_s", "custom_night_brightness", "custom_night_from", "custom_night_to", "custom_night_alarm", "custom_timer", "custom_stopwatch", "custom_wakeups", "custom_roomcontrol", "custom_roomcontrol_layout", "custom_thermostat_relay", "custom_temp_offset", "custom_media_entity", "custom_alarm_entity", "custom_alarm_exit_s", "custom_alarm_entry_s"],
+    keys: ["custom_theme", "custom_language", "custom_sleep_s", "custom_brightness", "custom_home_after_s", "custom_idle_s", "custom_night_brightness", "custom_night_from", "custom_night_to", "custom_night_alarm", "custom_timer", "custom_stopwatch", "custom_wakeups", "custom_roomcontrol", "custom_roomcontrol_layout", "custom_thermostat_relay", "custom_temp_offset", "custom_media_entity", "custom_alarm_entity", "custom_alarm_button", "custom_alarm_button_name", "custom_alarm_exit_s", "custom_alarm_entry_s"],
     fields: [
       {
         key: "custom_theme",
@@ -3626,6 +3636,8 @@ const CARDS = [
       { ...plain("custom_temp_offset", { number: { min: -10, max: 10, step: 0.1, mode: "box", unit_of_measurement: "\u00b0C" } }), get: (s) => s.custom_temp_offset ?? 0 },
       entity("custom_media_entity", "media_player"),
       entity("custom_alarm_entity", "alarm_control_panel"),
+      { ...plain("custom_alarm_button", { boolean: {} }), get: (s) => !!s.custom_alarm_button },
+      plain("custom_alarm_button_name", { text: {} }),
       { ...plain("custom_alarm_exit_s", { number: { min: 1, max: 3600, mode: "box", unit_of_measurement: "s" } }), get: (s) => s.custom_alarm_exit_s ?? 30 },
       { ...plain("custom_alarm_entry_s", { number: { min: 1, max: 3600, mode: "box", unit_of_measurement: "s" } }), get: (s) => s.custom_alarm_entry_s ?? 30 },
     ],
@@ -4214,7 +4226,7 @@ class NSPanelEasyEditor extends HTMLElement {
     }
   }
 
-  /** What a person hides or moves of RoomControl: by key, with all keys of the parts it touches (ADR 0044). */
+  /** What a person hides or moves of RoomControl: by key, with all keys of the parts it touches (ADR 0041). */
   _rcArrange(parts, change) {
     const layout = clone(this._draft.custom_roomcontrol_layout) || {};
     const hidden = new Set(layout.hidden || []);
@@ -4594,7 +4606,7 @@ class NSPanelEasyEditor extends HTMLElement {
       if (pg.id === "home") {
         if (name === "qr" || name === "alarm") {
           id = name;
-          empty = !r.items.some((i) => i.name === name);
+          empty = name === "alarm" ? !(this._draft.custom_alarm_button && this._draft.custom_alarm_entity) : !r.items.some((i) => i.name === name);
         } else {
           const drawn = r.items.find((i) => i.name === name);
           const value = drawn?.card?.startsWith("home_value_") ? Number(drawn.card.slice(-1)) - 1 : r.sketch && drawn ? Number(name.slice(1)) - 1 : null;
@@ -4696,7 +4708,7 @@ class NSPanelEasyEditor extends HTMLElement {
     const s = this._draft;
     const back = `<button class="link" data-x="slot" data-v=""><ha-icon icon="mdi:arrow-left"></ha-icon>${esc(this._t("x_home"))}</button>`;
     if (at === "qr") return `${back}<h2>${esc(this._t("x_slot_qr"))}</h2><p>${esc(this._t("x_about_qr"))}</p><div class="x-stack">${this._fields("qrcode", ["qr_home_button", "qr_title", "qr_value", "qr_entity"])}</div>`;
-    if (at === "alarm") return `${back}<h2>${esc(this._t("x_slot_alarm"))}</h2><p>${esc(this._t("x_about_alarm"))}</p><div class="x-stack">${this._fields("custom", ["custom_alarm_entity", "custom_alarm_exit_s", "custom_alarm_entry_s", "custom_night_alarm"])}</div>`;
+    if (at === "alarm") return `${back}<h2>${esc(this._t("x_slot_alarm"))}</h2><p>${esc(this._t("x_about_alarm"))}</p><div class="x-stack">${this._fields("custom", ["custom_alarm_entity", "custom_alarm_button", "custom_alarm_button_name", "custom_alarm_exit_s", "custom_alarm_entry_s", "custom_night_alarm"])}</div>`;
     if (at === "in") return `${back}<h2>${esc(this._t("x_slot_in"))}</h2><div class="x-stack">${this._fields("home", ["show_indoor_temp", "indoor_temp_entity"])}</div>`;
     const row = (id, icon, name, text) => `<button class="x-row" data-x="slot" data-v="${id}">${icon}<span class="grow">${esc(name)}</span><small>${esc(text)}</small></button>`;
     const values = this._items();

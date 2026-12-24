@@ -86,47 +86,48 @@ e._openPage("utilities");
 e._dropPage();
 assert.deepEqual(plain([e._draft.utilities, e._pageList().length]), [{ enabled: false, groups: { grid: { value1: "sensor.a" } } }, 1]);
 
-// The bars of the hardware buttons: a way back for who switched them off, the other pages stay
-e = open({ hardware: { bars_pages: ["qrcode"] } });
-const THERMOSTAT = vm.runInContext(`CARDS.find((c) => c.id === "custom").fields.findIndex((f) => f.key === "custom_thermostat_relay")`, context);
-const { bars } = vm.runInContext("X_HARDWARE", context);
-assert.ok(!bars.get(e._draft) && e._renderCustom("").includes('data-xf="hw:bars"'));
-e._open.add("x_other");
-assert.ok(!e._renderCustom("").includes("custom:" + THERMOSTAT));
-e._draft.custom_thermostat_relay = 1; // chosen before: it stays there, to switch it off
-assert.ok(e._renderCustom("").includes("custom:" + THERMOSTAT));
+// The buttons under the screen: tapped in the drawing on any page; the bars have a way back for who switched them off
+const X = (name) => vm.runInContext(name, context);
+e = open({ hardware: { bars_pages: ["qrcode"], left: { entity: "light.a", name: "Bureau" } }, relay1_entity: "switch.r1" });
+assert.ok(/data-v="left"[^>]*><b>Bureau<.*data-v="right"[^>]*><b>/s.test(e._xStage()));
+const sideOf = (slot, page = "home") => ((e._page = page), (e._slot = slot), e._xSide());
+const { bars } = X("X_HARDWARE");
+assert.ok(!bars.get(e._draft) && sideOf("left").includes('data-xf="hw:bars"'));
 bars.set(e._draft, true);
 assert.deepEqual(plain(e._draft.hardware.bars_pages), ["home", "qrcode"]);
-assert.ok(!e._renderCustom("").includes('data-xf="hw:bars"'));
+assert.ok(!sideOf("left").includes('data-xf="hw:bars"'));
 
-// The dialog of a hardware button: what the custom firmware has no use for shows only while it has a value
-const dialog = (custom, value) => {
-  e._main._panels[0].custom = custom;
-  const spec = vm.runInContext(`CARDS.find((c) => c.id === "hardware").fields.find((f) => f.key === "hw_left").object`, context);
-  return Object.keys(e._objectSelector(spec, value).object.fields).filter((k) => ["state_entity", "hold_select", "double_click_action"].includes(k));
-};
-assert.deepEqual(dialog(true, { entity: "light.a" }), []);
-assert.deepEqual(dialog(true, { state_entity: "light.b" }), ["state_entity"]);
-assert.deepEqual(dialog(false, {}), ["state_entity", "hold_select", "double_click_action"]);
-// "On hold" follows the own actions; a stored choice that says something else stays as it is, and in sight
+// Fields the custom firmware has no use for are only there while they have a value
+const fieldOf = (card, key) => X(`"${card}:" + CARDS.find((c) => c.id === "${card}").fields.findIndex((f) => f.key === "${key}")`);
+assert.ok(sideOf("left").includes(fieldOf("panel_parts", "relay1_entity")) && !sideOf("right").includes("panel_parts:"));
+assert.ok(!sideOf(null, "climate").includes(fieldOf("custom", "custom_thermostat_relay")));
+e._draft.custom_thermostat_relay = 1;
+assert.ok(sideOf(null, "climate").includes(fieldOf("custom", "custom_thermostat_relay")));
+const extra = (button) => ((e._draft.hardware.left = button), ["state_entity", "hold_select", "double_click_action"].filter((k) => sideOf("left").includes(`left:${k}"`)));
 const ACTIONS = [{ action: "light.toggle" }];
-assert.deepEqual(dialog(true, { hold_select: "custom", hold_action: ACTIONS }), []);
-assert.deepEqual(dialog(true, { hold_select: "custom" }), ["hold_select"]);
-assert.deepEqual(dialog(true, { hold_action: ACTIONS }), ["hold_select"]);
-const edit = (custom, before, after) => {
-  e._main._panels[0].custom = custom;
-  const target = { hardware: { left: before } };
-  const field = vm.runInContext(`CARDS.find((c) => c.id === "hardware").fields.find((f) => f.key === "hw_left")`, context);
-  e._fallbackField = (_field, _label, _value, _disabled, changed) => changed(after);
-  e._mountField({ appendChild: () => {} }, field, "", target, false);
-  delete e._fallbackField;
-  return plain(target.hardware.left);
+assert.deepEqual(extra({ entity: "light.a" }), []);
+assert.deepEqual(extra({ state_entity: "light.b", double_click_action: ACTIONS }), ["state_entity", "double_click_action"]);
+assert.deepEqual(extra({ hold_select: "custom", hold_action: ACTIONS }), []);
+assert.deepEqual(extra({ hold_select: "custom" }), ["hold_select"]);
+assert.deepEqual(extra({ hold_action: ACTIONS }), ["hold_select"]);
+
+// "On hold" follows the own actions; a stored choice that says something else stays as it is
+const edit = (before, key, value) => {
+  const s = { hardware: { left: before } };
+  X("keyField")("left", key).set(s, value);
+  return plain(s.hardware.left);
 };
-assert.deepEqual(edit(true, {}, { hold_action: ACTIONS }), { hold_action: ACTIONS, hold_select: "custom" });
-assert.deepEqual(edit(true, { hold_select: "custom", hold_action: ACTIONS }, { hold_select: "custom", name: "A" }), { name: "A" });
-assert.deepEqual(edit(true, { hold_select: "custom" }, { hold_select: "custom", name: "A" }), { hold_select: "custom", name: "A" });
-assert.deepEqual(edit(false, {}, { hold_action: ACTIONS }), { hold_action: ACTIONS });
-e._main._panels[0].custom = true;
+assert.deepEqual(edit(undefined, "entity", "light.a"), { entity: "light.a" });
+assert.deepEqual(edit({}, "hold_action", ACTIONS), { hold_action: ACTIONS, hold_select: "custom" });
+assert.deepEqual(edit({ hold_select: "custom", hold_action: ACTIONS }, "hold_action", []), {});
+assert.deepEqual(edit({ hold_select: "custom" }, "name", "A"), { hold_select: "custom", name: "A" });
+
+// Every setting is on the screen once, whatever is tapped
+e = open({ button_pages: [{ buttons: [{ entity: "light.a" }] }] });
+const whole = [...e._renderCustom("").matchAll(/data-field="([^"]+)"/g)].map((m) => m[1]);
+assert.equal(new Set(whole).size, whole.length);
+for (const slot of ["left", "right", "in", "qr", "alarm", "chips", null])
+  for (const [, field] of sideOf(slot).matchAll(/data-field="([^"]+)"/g)) assert.ok(!whole.includes(field), field);
 
 // Home: what is put on a place stays there, gaps too; the indoor temperature has a place like the values
 const shown = (e) => plain(e._items()).map((i) => (i?.indoor ? "in" : (i?.entity ?? null)));

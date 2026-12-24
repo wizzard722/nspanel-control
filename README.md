@@ -271,6 +271,7 @@ These panels, and the profiles that only they use, have a settings screen that s
   entity; without it the weather stays on home. Without the alarm clocks page an alarm clock still rings.
 - **Home** has five places for values, of which the indoor temperature takes one, and fixed places for the chips (top right), the QR code and, from firmware 0.13.22, the alarm. The thermostat
   opens with a swipe down from the top, so it is above the screen and not among the pages.
+- **The two buttons under the screen** are set by tapping them in the drawing, on any page.
 - **Pages that fill themselves** are RoomControl's. Hide or move their buttons, or choose *Make this page my own* to turn
   such a page into a page of your own that no longer follows RoomControl.
 - **Applies to** in the save bar: only this panel, or the whole profile.

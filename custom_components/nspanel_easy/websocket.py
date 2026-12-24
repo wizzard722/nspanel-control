@@ -16,7 +16,7 @@ from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import floor_registry as fr
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
-from homeassistant.loader import async_get_integration
+from homeassistant.loader import async_get_integration, async_get_loaded_integration
 
 from . import backup, custom_layout, custom_preview, ha_icons, templates, upstream
 from . import custom_roompages as rp
@@ -160,12 +160,12 @@ def ws_subscribe(hass: HomeAssistant, connection: ActiveConnection, msg: dict[st
     if not _may_read(hass, connection, msg):
         return
 
+    version = str(async_get_loaded_integration(hass, DOMAIN).version)  # an open page of another version loads again
+
     @callback
     def _send() -> None:
-        panels = async_panels(hass)
-        connection.send_message(
-            event_message(msg["id"], {"panels": panels, "release": upstream.release(hass).as_dict()})
-        )
+        data = {"panels": async_panels(hass), "release": upstream.release(hass).as_dict(), "version": version}
+        connection.send_message(event_message(msg["id"], data))
 
     upstream.check_if_due(hass)
 

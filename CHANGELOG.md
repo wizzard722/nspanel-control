@@ -1,11 +1,22 @@
 # Changelog
 
-## Unreleased
+## v1.0.2 – Every setting on one place
 
-- The dialog of a hardware button no longer shows *State from another entity* and *Own actions on a double click* for a
-  panel on the custom firmware, unless you had filled them in. That firmware has no double press.
-- There is no choice *On hold* any more in that dialog: fill in own actions on a hold and they run, leave them out and
-  the details page opens. A stored choice that says something else keeps working and stays in sight.
+For panels with the [custom firmware](https://github.com/wizzard722/nspanel-custom-firmware); the firmware stays 1.0.1.
+Panels on NSPanel Easy keep their cards. No stored setting is lost. Is the NSPanels page open in a browser while you
+update, refresh it once by hand (Ctrl+F5); from this version on it does that itself.
+
+- **Tap a button under the screen** in the drawing of the panel to set it, on any page: its entity, name, icon, own
+  actions, and whether it switches its relay itself while Home Assistant is away.
+- *State from another entity* and *Own actions on a double click* of such a button are gone, unless you had filled them
+  in. That firmware has no double press.
+- The choice *On hold* is gone too: fill in own actions on a hold and they run, leave them out and the details page
+  opens. A stored choice that says something else keeps working and stays in sight.
+- The cards *Date and time* and *Units, language and controls* are gone. The temperature offset is with the indoor
+  temperature on home, the panel's colour and the motion sensor with *Whole panel*, and the rest in one short section.
+  The relay of the panel's own thermostat and the panel's own entities, shown only when filled in, are with the
+  thermostat page and the buttons.
+- The page notices that NSPanel Control was updated and loads itself again. With unsaved changes it asks you to.
 
 ## v1.0.1 – Fixed places on home and dimming with the hardware buttons
 

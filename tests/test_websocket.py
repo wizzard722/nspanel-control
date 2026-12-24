@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
@@ -14,6 +15,7 @@ from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
+from custom_components.nspanel_easy import page
 from custom_components.nspanel_easy.const import DOMAIN
 from custom_components.nspanel_easy.profiles import async_get_profile_store
 
@@ -93,6 +95,10 @@ async def test_subscribe(
     sub_id = msg["id"]
     msg = await client.receive_json()
     assert msg["event"]["panels"][0]["available"] is True
+    # The page loads itself again when it is of another version, so the two must be the same.
+    bundle = Path(page.__file__).parent / "frontend/nspanel-easy-panel.js"
+    text = await hass.async_add_executor_job(bundle.read_text)
+    assert f'const VERSION = "{msg["event"]["version"]}";' in text
 
     # The panel goes offline: a new list.
     hass.states.async_set(f"sensor.{PREFIX}_device_name", "unavailable")

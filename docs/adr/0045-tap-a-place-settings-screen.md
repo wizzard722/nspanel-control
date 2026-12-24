@@ -33,11 +33,16 @@ chose the one that starts from an empty screen: tap a place, choose what goes th
   my own*, copies its buttons to an own page and hides them on RoomControl's. Not for a profile with several rooms:
   every room has its own buttons there.
 - Saving for the whole profile writes only the changed keys to the profile and lets the panel follow it for those keys.
+- The two buttons under the screen are places too, on every page (1.0.2). What a hold does follows from the own actions;
+  a stored `hold_select` that says something else stays in sight.
+- The server sends its version with the list of panels. A page of another version loads itself again, once (1.0.2):
+  Home Assistant keeps the old page in an open window after an update.
 - Locks are not offered: nothing on the panel unlocks a door.
 
 ## Consequences
 
-- Settings without a place on the screen stay in a list below it.
+- Settings without a place on the screen stay in a list below it. Every setting is on the screen once, next to what it
+  changes (1.0.2); a test checks that.
 - A setting the custom firmware does not use is left out (1.0.1). One that works but is rarely needed is shown only
   while it has a value, so nobody is stuck with it. The stored values stay, for panels that go back to NSPanel Easy.
 - The two screens share the fields of the cards, so a new field is written once, but it has to be given a place in the

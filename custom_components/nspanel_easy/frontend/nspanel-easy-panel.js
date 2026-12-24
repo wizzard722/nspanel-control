@@ -8,7 +8,7 @@
  * and the profile, panel, preview and diagnostics commands listed in the README.
  */
 
-const VERSION = "1.0.1";
+const VERSION = "1.0.2";
 // What a panel with the custom firmware can show of RoomControl (custom_roompages.py), and the general choice.
 const ROOMCONTROL_PARTS = ["room", "house", "climate", "energy", "upcoming", "departure", "smoke"];
 let roomControlDefault = [];
@@ -431,7 +431,7 @@ const barClips = ({ bar, bar_from: from, w, h }) =>
   from === "sides" ? [`0 ${w - bar}px 0 0`, `0 0 0 ${w - bar}px`] : [from === "top" ? `0 0 ${h - bar}px 0` : `${h - bar}px 0 0 0`];
 
 /** One 480x320 screen; it scales with its container (SVG viewBox). */
-const screenSvg = (r, live = false, over = "") => {
+const screenSvg = (r, live = false, over = "", keys = "<span></span><span></span>") => {
   const parts = r.items.map((it) => {
     const card = live
       ? ` data-live="${esc(it.name || "")}"${it.entity ? ` data-live-entity="${esc(it.entity)}"` : ""} class="pv-hit"`
@@ -498,7 +498,7 @@ const screenSvg = (r, live = false, over = "") => {
       }${parts.join("")}${over}</svg>`;
   // The screen in the panel's housing, black or white as the user chose; the two hardware buttons below it.
   const housing = r.housing === "white" ? "white" : "black";
-  return `<div class="pv-housing pv-housing-${housing}">${svg}<div class="pv-keys"><span></span><span></span></div></div>`;
+  return `<div class="pv-housing pv-housing-${housing}">${svg}<div class="pv-keys">${keys}</div></div>`;
 };
 
 /** Only shrink texts that are too wide; SVG textLength would also stretch short ones. */
@@ -613,6 +613,7 @@ class NSPanelEasyPanel extends HTMLElement {
       (msg) => {
         this._panels = msg.panels;
         this._release = msg.release || this._release;
+        if (msg.version && msg.version !== VERSION) this._outdated(msg.version);
         const ids = new Set(this._panels.map((p) => p.entry_id));
         for (const id of [...this._selected]) if (!ids.has(id)) this._selected.delete(id);
         if (this._view) this._editor.panelsChanged();
@@ -620,6 +621,14 @@ class NSPanelEasyPanel extends HTMLElement {
       },
       { type: "nspanel_easy/subscribe" },
     );
+  }
+
+  /** After an update an open page still runs the old code: load it again, once, and not over work that is not saved. */
+  _outdated(version) {
+    if (!this._hmi && !this._creating && !this._editor?.dirty && sessionStorage.getItem("nspanel_easy.reloaded") !== version) {
+      sessionStorage.setItem("nspanel_easy.reloaded", version);
+      location.reload();
+    } else this.shadowRoot.getElementById("outdated").style.display = "";
   }
 
   // ----- firmware builds ------------------------------------------------
@@ -975,6 +984,7 @@ class NSPanelEasyPanel extends HTMLElement {
         <span class="status" id="status"></span>
       </div>
       <div class="page">
+        <p id="outdated" class="note warn" style="display:none">${esc(this._t("outdated"))} <button class="link">${esc(this._t("outdated_do"))}</button></p>
         <div id="main">
           <div class="tabs" id="tabs"></div>
           <input class="search" id="search" type="search" placeholder="${esc(this._t("search"))}" />
@@ -983,6 +993,7 @@ class NSPanelEasyPanel extends HTMLElement {
         <div id="view"></div>
       </div>
       <div id="live" class="live hidden" role="dialog" aria-modal="true"></div>`;
+    this.shadowRoot.querySelector("#outdated button").addEventListener("click", () => location.reload());
     const menu = document.createElement("ha-menu-button");
     menu.hass = this._hass;
     menu.narrow = this._narrow;
@@ -2278,6 +2289,12 @@ Object.assign(TEXTS.en, {
   x_first: "Places 1 to 6",
   x_second: "Places 7 and 8",
   x_seventh: "Place 7",
+  x_key_left: "Left button under the screen",
+  x_key_right: "Right button under the screen",
+  x_key_relay: "Relay {n}",
+  x_key_about: "Press: switch. Hold: its page, where both buttons dim a lamp that can dim. Own actions on a hold replace that.",
+  outdated: "This page is of another version than NSPanel Control. Refresh it. If this stays, restart Home Assistant.",
+  outdated_do: "Refresh",
   x_hint_tap: "Tap an empty place and choose what goes there.",
   x_hint_drag: "Drag a button to move it, or off the screen to remove it.",
   x_hint_rc: "RoomControl fills this page. You can move and hide its buttons.",
@@ -2362,10 +2379,8 @@ Object.assign(TEXTS.en, {
   x_times: "First the screensaver comes, then the screen goes off. The screensaver time is the shorter one.",
   x_too_late: "The screensaver must come before the screen goes off: choose a shorter time.",
   x_hw_bars: "Show on the home page which button is on",
-  x_relay_note: "Without an entity of its own, a button always switches its relay itself, also without Home Assistant. With an entity it switches the relay only while Home Assistant is away, and only when that is on here (firmware 1.0.1 and newer).",
-  x_more: "Other settings",
-  x_other: "Units, language and controls",
-  x_other_sum: "Temperature unit, tapping and the motion sensor",
+  x_relay_note: "Without an entity this button always switches its relay itself, also without Home Assistant. With an entity it switches the relay only while Home Assistant is away, and only when that is on here (firmware 1.0.1 and newer).",
+  x_other: "Tapping, date and units",
   x_wake_up_sensors: "Motion sensor",
   x_wake_note: "The screen turns on when the sensor sees motion. It turns off again after its usual time, also when someone is still there.",
   x_offline: "The panel is offline. Changes are sent when it is back.",
@@ -2738,6 +2753,12 @@ Object.assign(TEXTS.nl, {
   x_first: "Plek 1 tot 6",
   x_second: "Plek 7 en 8",
   x_seventh: "Plek 7",
+  x_key_left: "Linkerknop onder het scherm",
+  x_key_right: "Rechterknop onder het scherm",
+  x_key_relay: "Relais {n}",
+  x_key_about: "Drukken: schakelen. Vasthouden: de pagina ervan, waar je een dimbare lamp met beide knoppen dimt. Eigen acties bij vasthouden komen daarvoor in de plaats.",
+  outdated: "Deze pagina is van een andere versie dan NSPanel Control. Ververs de pagina. Blijft dit staan, herstart dan Home Assistant.",
+  outdated_do: "Verversen",
   x_hint_tap: "Tik op een lege plek en kies wat daar komt.",
   x_hint_drag: "Sleep een knop om hem te verplaatsen, of van het scherm af om hem weg te halen.",
   x_hint_rc: "RoomControl vult deze pagina. Je kunt de knoppen verplaatsen en verbergen.",
@@ -2822,10 +2843,8 @@ Object.assign(TEXTS.nl, {
   x_times: "Eerst komt de screensaver, daarna gaat het scherm uit. De tijd van de screensaver is de kortste.",
   x_too_late: "De screensaver moet komen voordat het scherm uitgaat: kies een kortere tijd.",
   x_hw_bars: "Toon op de startpagina welke knop aan is",
-  x_relay_note: "Zonder eigen entiteit schakelt een knop altijd zelf zijn relais, ook zonder Home Assistant. Met een entiteit schakelt hij het relais alleen als Home Assistant weg is, en alleen als dat hier aan staat (vanaf firmware 1.0.1).",
-  x_more: "Overige instellingen",
-  x_other: "Eenheden, taal en bediening",
-  x_other_sum: "Temperatuureenheid, tikken en de bewegingssensor",
+  x_relay_note: "Zonder entiteit schakelt deze knop altijd zelf zijn relais, ook zonder Home Assistant. Met een entiteit schakelt hij het relais alleen als Home Assistant weg is, en alleen als dat hier aan staat (vanaf firmware 1.0.1).",
+  x_other: "Tikken, datum en eenheden",
   x_wake_up_sensors: "Bewegingssensor",
   x_wake_note: "Het scherm gaat aan zodra de sensor beweging ziet. Na de gewone tijd gaat het weer uit, ook als er nog iemand is.",
   x_offline: "Het paneel is offline. Wijzigingen worden gestuurd als het terug is.",
@@ -3243,10 +3262,6 @@ const BUTTON_FIELDS = [
   ["state_entity", { entity: {} }],
   ["action", ACTION],
 ];
-// Of a hardware button, for the labels and bars of NSPanel Easy
-const EASY_LABEL = ["label_type", "color", "bar_always_visible"];
-// Of a hardware button, only shown on the custom firmware while it has a value: that firmware has no double press
-const EASY_BUTTON = ["state_entity", "double_click_action"];
 // Whether "on hold" says something else than its own actions do: only then the custom firmware's screen shows the choice
 const holdDiffers = (button) => (button?.hold_select === "custom") !== Boolean(button?.hold_action?.length);
 const HARDWARE_FIELDS = [
@@ -3817,7 +3832,6 @@ const X_GROUPS = [...new Set(Object.values(X_DOMAINS))];
 const HOME_PLACES = 5;
 const X_MAX = 300; // entities in the list; a search finds the rest
 const X_BUTTON = { name: { text: {} }, icon: { icon: {} }, icon_color: COLOR, confirm: { boolean: {} }, state_entity: { entity: {} }, action: ACTION, hold_action: ACTION };
-/** What a button under the screen switches; the rest of it is on the card "hardware". */
 // Fields that do something else, or have another limit, on the custom firmware
 const X_LABELS = ["wake_up_sensors", "climate_values"];
 // The line above a hardware button that is on; the custom firmware has it on the home page only
@@ -3829,6 +3843,20 @@ const X_HARDWARE = {
     set: (s, v) => (hw(s).bars_pages = [...(v ? ["home"] : []), ...(s.hardware?.bars_pages ?? []).filter((p) => p !== "home")]),
   },
 };
+
+const SIDES = ["left", "right"]; // of the buttons under the screen; the left one has relay 1
+/** One field of such a button. */
+const keyField = (side, key) => ({
+  ...plain(key, HARDWARE_FIELDS.find(([name]) => name === key)[1]),
+  get: (s) => s.hardware?.[side]?.[key],
+  set: (s, v) => {
+    const old = s.hardware?.[side];
+    const button = { ...old, [key]: v };
+    // Without the choice on screen, own actions on a hold are what makes them run
+    if (key === "hold_action" && !holdDiffers(old)) button.hold_select = v?.length ? "custom" : undefined;
+    hw(s)[side] = clean(button);
+  },
+});
 
 let selectorsLoading = null;
 /** Home Assistant loads ha-selector lazily; load it through a card editor, like other custom panels do. */
@@ -4568,34 +4596,22 @@ class NSPanelEasyEditor extends HTMLElement {
       </div>
       <section class="grp x-card" data-xpart="auto"></section>
       <section class="grp x-card"><h2>${esc(this._t("x_whole"))}</h2><div class="x-fields">
-        ${this._fields("custom", ["custom_theme", "custom_brightness"])}</div>
+        ${this._fields("custom", ["custom_theme", "custom_brightness"])}${this._fields("display", ["housing_color"])}</div>
         <div class="x-fields">${this._fields("custom", ["custom_idle_s", "custom_sleep_s", "custom_home_after_s"])}</div>
         <p class="note" data-xpart="times"></p>
         <div class="x-fields">${this._fields("custom", ["custom_night_brightness", "custom_night_from", "custom_night_to"])}</div>
-        <div class="x-fields">${this._fields("hardware", ["hw_left", "hw_right"])}</div>
-        <div class="x-fields">${this._fields("hardware", ["hw_relay1_fallback", "hw_relay2_fallback"])}${
-          X_HARDWARE.bars.get(this._draft) ? "" : `<div data-xf="hw:bars"></div>` // switched off before: a way back
-        }</div><p class="note">${esc(this._t("x_relay_note"))}</p></section>
-      <h2 class="x-h">${esc(this._t("x_more"))}</h2>
-      ${card("datetime")}
-      <div class="grp ${this._open.has("x_other") ? "open" : ""}"><button class="grp-head" data-card="x_other">
-        <span class="tile info"><ha-icon icon="mdi:cog-outline"></ha-icon></span><span class="grp-text"><span class="grp-title">${esc(this._t("x_other"))}</span>
-        <span class="grp-sum">${esc(this._t("x_other_sum"))}</span></span><ha-icon class="chev" icon="mdi:chevron-down"></ha-icon></button>
-        ${
-          this._open.has("x_other")
-            ? `<div class="grp-body fields">${this._fields("custom", ["custom_language", ...(this._draft.custom_thermostat_relay ? ["custom_thermostat_relay"] : []), "custom_temp_offset"])}<p class="note">${esc(this._t("x_offset_note"))}</p>
-              ${this._fields("display", ["temperature_unit", "decimal_separator", "housing_color"])}
-              ${this._fields("tap", ["button_tap_behavior"])}${this._fields("system", ["automation_button_action"])}
-              ${this._fields("panel_parts", ["relay1_entity", "relay2_entity", "thermostat_entity"].filter((key) => this._draft[key]))}${this._fields("screensaver", ["wake_up_sensors"])}<p class="note">${esc(this._t("x_wake_note"))}</p></div>`
-            : ""
-        }</div>
+        <div class="x-fields">${this._fields("screensaver", ["wake_up_sensors"])}</div><p class="note">${esc(this._t("x_wake_note"))}</p></section>
+      <section class="grp x-card"><h2>${esc(this._t("x_other"))}</h2>
+        <div class="x-fields">${this._fields("tap", ["button_tap_behavior"])}${this._fields("system", ["automation_button_action"])}</div>
+        <div class="x-fields">${this._fields("datetime", ["date_format", "time_format"])}${this._fields("custom", ["custom_language"])}</div>
+        <div class="x-fields">${this._fields("display", ["temperature_unit", "decimal_separator"])}${this._fields("datetime", ["compact_unit_display"])}</div></section>
       ${this._draft.utilities?.enabled ? UTILITY_GROUPS.map((g) => card(`utilities_${g}`)).join("") : ""}`;
   }
 
   /** Draw the changing parts again; "keepSide" leaves the fields a person is typing in. */
   _paint(keepSide = false) {
     if (!this.querySelector(".x")) return;
-    const place = this.getRootNode().activeElement?.closest?.(".x-place")?.dataset.v;
+    const place = this.getRootNode().activeElement?.closest?.(".x-place, .x-key")?.dataset.v;
     const parts = { own: this._xOwn(), pages: this._xPages(), stage: this._xStage(), under: this._xUnder(), auto: this._xAuto(), times: this._xTimes() };
     const side = this.querySelector('[data-xpart="side"]');
     if (!keepSide || !side.contains(this.getRootNode().activeElement)) parts.side = this._xSide();
@@ -4613,7 +4629,7 @@ class NSPanelEasyEditor extends HTMLElement {
     }
     this._mountFields();
     this._fitTexts();
-    if (place !== undefined) this.querySelector(`.x-place[data-v="${place}"]`)?.focus();
+    if (place !== undefined) this.querySelector(`:is(.x-place, .x-key)[data-v="${place}"]`)?.focus();
   }
 
   _xOwn() {
@@ -4711,7 +4727,35 @@ class NSPanelEasyEditor extends HTMLElement {
         <rect x="${x + 1}" y="${y + 1}" width="${w - 2}" height="${h - 2}" rx="9" />${empty ? `<path d="M${cx - 9} ${cy}h18M${cx} ${cy - 9}v18" />${word}` : unseen}</g>`;
     });
     const cover = pg.places || pg.id === "home" ? "" : `<rect width="${r.width}" height="${r.height}" fill="transparent" />`;
-    return screenSvg({ ...r, items: r.items.map((i) => (pg.id === "home" ? i : { ...i, card: undefined })) }, false, shapes.join("") + cover);
+    return screenSvg({ ...r, items: r.items.map((i) => (pg.id === "home" ? i : { ...i, card: undefined })) }, false, shapes.join("") + cover, SIDES.map((side) => this._xKey(side)).join(""));
+  }
+
+  /** A button under the screen, in the drawing of the panel. */
+  _xKey(side) {
+    const { entity, name } = this._draft.hardware?.[side] || {};
+    const text = entity ? name || this._name(entity) : this._t("x_key_relay", { n: SIDES.indexOf(side) + 1 });
+    const on = this._slot === side;
+    return `<button class="x-key ${on ? "on" : ""}" data-x="slot" data-v="${side}" aria-pressed="${on}" aria-label="${esc(`${this._t(`x_key_${side}`)}, ${text}`)}"><b>${esc(text)}</b></button>`;
+  }
+
+  _xKeySide(side) {
+    const button = this._draft.hardware?.[side] || {};
+    const relay = `relay${SIDES.indexOf(side) + 1}`;
+    const field = (key) => `<div data-xf="${side}:${key}"></div>`;
+    // This firmware has no double press and shows no other state; what is stored there stays in sight
+    const stored = ["state_entity", "double_click_action"].filter((key) => button[key]);
+    return `<h2>${esc(this._t(`x_key_${side}`))}</h2><p>${esc(this._t("x_key_about"))}</p>
+      <div class="x-stack">${["entity", "name", "icon"].map(field).join("")}
+        ${this._fields("hardware", [`hw_${relay}_fallback`])}<p class="note">${esc(this._t("x_relay_note"))}</p>
+        ${X_HARDWARE.bars.get(this._draft) ? "" : `<div data-xf="hw:bars"></div>` /* switched off before: a way back */}
+        <details class="x-stack" ${this._open.has("rc_extra") ? "open" : ""} data-xopen="extra"><summary>${esc(this._t("x_extra"))}</summary>
+        ${["click_action", ...(holdDiffers(button) ? ["hold_select"] : []), "hold_action", ...stored].map(field).join("")}
+        ${this._stored("panel_parts", [`${relay}_entity`])}</details></div>`;
+  }
+
+  /** Fields that only matter to who filled them in before. */
+  _stored(cardId, keys) {
+    return this._fields(cardId, keys.filter((key) => this._draft[key]));
   }
 
   _xUnder() {
@@ -4735,6 +4779,7 @@ class NSPanelEasyEditor extends HTMLElement {
     const pg = this._pageNow();
     if (!this.admin) return `<h2>${esc(pg.label)}</h2><p class="note">${esc(this._t("read_only"))}</p>`;
     const at = this._slot;
+    if (SIDES.includes(at)) return this._xKeySide(at);
     if (typeof at === "number" && (pg.places || pg.id === "home")) {
       const item = this._items(pg)[at];
       if (item?.indoor) return this._xHome("in");
@@ -4748,7 +4793,8 @@ class NSPanelEasyEditor extends HTMLElement {
     if (pg.id === "utilities") return `${head}<div class="x-stack">${this._fields("utilities", ["ut_title"])}</div>`;
     if (pg.id === "climate") {
       const found = this._rcPart("climate")?.items.length ? `<h3>${esc(this._t("x_g_roomcontrol"))}</h3>${this._xRows("climate")}` : "";
-      return `${head}${found}<div class="x-stack">${this._fields("climate", ["climate_entity", "climate_chip_visibility"])}${this._fields("page_values", ["climate_values"])}</div><p class="note">${esc(this._t("x_climate_note"))}</p>`;
+      return `${head}${found}<div class="x-stack">${this._fields("climate", ["climate_entity", "climate_chip_visibility"])}${this._fields("page_values", ["climate_values"])}
+        ${this._stored("custom", ["custom_thermostat_relay"])}${this._stored("panel_parts", ["thermostat_entity"])}</div><p class="note">${esc(this._t("x_climate_note"))}</p>`;
     }
     return head;
   }
@@ -4794,7 +4840,8 @@ class NSPanelEasyEditor extends HTMLElement {
     if (at === "qr") return `${back}<h2>${esc(this._t("x_slot_qr"))}</h2><p>${esc(this._t("x_about_qr"))}</p><div class="x-stack">${this._fields("qrcode", ["qr_home_button", "qr_title", "qr_value", "qr_entity"])}</div>`;
     if (at === "alarm") return `${back}<h2>${esc(this._t("x_slot_alarm"))}</h2><p>${esc(this._t("x_about_alarm"))}</p><div class="x-stack">${this._fields("custom", ["custom_alarm_entity", "custom_alarm_button", "custom_alarm_button_name", "custom_alarm_exit_s", "custom_alarm_entry_s", "custom_night_alarm"])}</div>`;
     if (at === "chips") return `${back}<h2>${esc(this._t("x_slot_chips"))}</h2><p>${esc(this._t("x_about_chips"))}</p><div class="x-stack">${this._fields("chips", ["chips"])}</div>`;
-    if (at === "in") return `${back}<h2>${esc(this._t("x_slot_in"))}</h2><div class="x-stack">${this._fields("home", ["show_indoor_temp", "indoor_temp_entity"])}</div>`;
+    if (at === "in") return `${back}<h2>${esc(this._t("x_slot_in"))}</h2><div class="x-stack">${this._fields("home", ["show_indoor_temp", "indoor_temp_entity"])}
+      ${this._fields("custom", ["custom_temp_offset"])}<p class="note">${esc(this._t("x_offset_note"))}</p></div>`;
     const row = (id, icon, name, text) => `<button class="x-row" data-x="slot" data-v="${id}">${icon}<span class="grow">${esc(name)}</span><small>${esc(text)}</small></button>`;
     const values = this._items();
     const free = values.indexOf(null);
@@ -5180,6 +5227,7 @@ class NSPanelEasyEditor extends HTMLElement {
     for (const slot of this.querySelectorAll("[data-xf]:empty")) {
       const [what, key] = slot.dataset.xf.split(":");
       if (what === "hw") this._mountField(slot, X_HARDWARE[key], this._t(`x_hw_${key}`), this._draft, !this.admin);
+      else if (SIDES.includes(what)) this._mountField(slot, keyField(what, key), this._t(`o_f_${key}`), this._draft, !this.admin);
       else {
         // A field of the button on the chosen place, which stays the same object until another place is chosen
         const field = { ...plain(key, X_BUTTON[key]), key, set: (item, v) => (v === "" || v === null || v === undefined || v === false ? delete item[key] : (item[key] = v)) };
@@ -5191,10 +5239,8 @@ class NSPanelEasyEditor extends HTMLElement {
   /** One field of "target" (the settings, or a button in them). */
   _mountField(slot, field, label, target, disabled) {
     const value = field.get(target);
-    const followsActions = this._custom && field.object && !field.object.multiple && !holdDiffers(value);
     const changed = (v) => {
-      // Without the choice on screen, own actions on a hold are what makes them run
-      field.set(target, followsActions && v ? { ...v, hold_select: v.hold_action?.length ? "custom" : undefined } : v);
+      field.set(target, v);
       this._refresh();
     };
     if (!customElements.get("ha-selector")) {
@@ -5204,7 +5250,7 @@ class NSPanelEasyEditor extends HTMLElement {
     const el = document.createElement("ha-selector");
     el.hass = this._hass;
     el.selector = field.object
-      ? this._objectSelector(field.object, value)
+      ? this._objectSelector(field.object)
       : field.labels
         ? {
             select: {
@@ -5227,11 +5273,9 @@ class NSPanelEasyEditor extends HTMLElement {
 
   /** Plain inputs when Home Assistant's selectors are not available. */
   /** HA's object selector with a form per item; the field labels are translated here. */
-  _objectSelector(spec, value) {
+  _objectSelector(spec) {
     const fields = {};
     for (const [name, selector, required] of spec.fields) {
-      if (this._custom && EASY_LABEL.includes(name)) continue;
-      if (this._custom && !spec.multiple && (name === "hold_select" ? !holdDiffers(value) : EASY_BUTTON.includes(name) && !value?.[name])) continue;
       fields[name] = { label: this._t(`o_f_${name}`), selector, required: Boolean(required) };
     }
     return { object: { multiple: Boolean(spec.multiple), label_field: spec.fields[0][0], fields } };
@@ -6042,7 +6086,6 @@ const STYLE = `
   .page:has(.x) { max-width: 1280px; }
   .page:has(.x) h2 { font-size: 18px; font-weight: 500; margin: 0 0 8px; }
   .page:has(.x) h3 { font-size: 14px; font-weight: 500; margin: 14px 0 2px; color: var(--secondary-text-color); }
-  .page .x-h { margin: 24px 0 12px; }
   .x { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-bottom: 16px; }
   .x p { margin: 0 0 8px; }
   .x-card, .x-side { padding: 16px; }
@@ -6090,6 +6133,11 @@ const STYLE = `
   .x-place.on rect, .x-place.aim rect, .x-place:focus-visible rect { stroke: #35b9ea; stroke-width: 3; stroke-dasharray: none; }
   .x-place.on.empty path { stroke: #35b9ea; }
   .x-place.aim rect { fill: #35b9ea55; }
+  .x-key { min-width: 0; min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--pv-key); font: inherit; font-size: 14px; cursor: pointer; }
+  .x-key + .x-key { border-left: 1px solid var(--pv-seam); }
+  .x-key b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+  .x-key:hover { box-shadow: inset 0 0 0 2px var(--primary-color); }
+  .x-key.on { box-shadow: inset 0 0 0 3px #35b9ea; }
   .x-ghost { position: fixed; z-index: 20; transform: translate(-50%, -50%); pointer-events: none; padding: 12px 16px; border-radius: 10px; font-weight: 500;
     background: var(--primary-color); color: var(--text-primary-color, #fff); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); }
   .x-own { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 14px; }
@@ -6117,8 +6165,8 @@ const STYLE = `
   /* Sizes in % of the 590 px wide front in the mockups (docs/mockups): screen 480 x 320, button strip 550 x 140. */
   .pv-housing { border-radius: 8px; padding: 8.8% 3.4% 3.4%; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); }
   .pv-housing .pv-screen { width: 87.3%; margin: 0 auto; border-radius: 0; }
-  .pv-housing-black { --pv-plate: #101113; --pv-seam: #23262b; background: #0a0a0b; border: 1px solid #1e2024; }
-  .pv-housing-white { --pv-plate: #e9e9e5; --pv-seam: #c8c8c2; background: #f1f1ee; border: 1px solid #d3d3ce; }
+  .pv-housing-black { --pv-plate: #101113; --pv-seam: #23262b; --pv-key: #a9b2c0; background: #0a0a0b; border: 1px solid #1e2024; }
+  .pv-housing-white { --pv-plate: #e9e9e5; --pv-seam: #c8c8c2; --pv-key: #4a4d52; background: #f1f1ee; border: 1px solid #d3d3ce; }
   .pv-keys { display: grid; grid-template-columns: 1fr 1fr; margin-top: 9.1%; aspect-ratio: 550 / 140; box-sizing: border-box;
     background: var(--pv-plate); border: 1px solid var(--pv-seam); }
   .pv-keys span + span { border-left: 1px solid var(--pv-seam); }

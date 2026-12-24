@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -104,6 +105,15 @@ def test_named_and_light_themes() -> None:
     assert all(name in cf.THEMES for name in cf.LIGHT_THEMES)
     for colours in cf.THEMES.values():
         assert set(colours) == set(cf.THEME_COLORS)
+
+
+def test_background_themes() -> None:
+    """The firmware picks the picture by the theme's name: own colours keep it, and every picture is there."""
+    pictures = Path(cf.__file__).parent / "frontend/pictures"
+    for name in cf.BACKGROUND_THEMES:
+        assert cf.theme({cf.CONF_THEME: name}) == {"name": name, **cf.THEMES[name]}
+        assert cf.theme_call({cf.CONF_THEME: {"base": name, "accent": [1, 2, 3]}})[1]["name"] == name
+        assert (pictures / f"background-{name}.png").is_file()
 
 
 def test_custom_settings_schema() -> None:

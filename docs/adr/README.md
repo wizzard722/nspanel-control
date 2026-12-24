@@ -42,3 +42,4 @@ set the status to *Proposed* until it is accepted.
 | [0035](0035-screens-of-the-mockups.md) | The screens of the mockups on the custom firmware | Accepted |
 | [0036](0036-alarm-clocks-page.md) | RoomControl's alarm clocks can be set on the panel | Accepted |
 | [0037](0037-roomcontrol-on-the-panel.md) | RoomControl fills free pages of the panel by itself | Accepted |
+| [0038](0038-background-pictures-are-themes.md) | A background picture belongs to a theme | Accepted |

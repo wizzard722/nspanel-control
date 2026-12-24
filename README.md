@@ -337,7 +337,9 @@ What the integration does for it:
   entity pages, weather (5 days), details with controls, QR code, utilities (energy, water, waste) and a 24-hour
   graph behind each home value.
 - **Custom firmware card** in the editor: theme by name (`graphite`, the default, `default-dark`, and for the white
-  panel `linen`, `frost`, `sage`, `light`, `light-blue`, `sand`) or own colours, language, brightness by day and night,
+  panel `linen`, `frost`, `sage`, `light`, `light-blue`, `sand`), with a background picture (`canal-houses`, `polder`,
+  `horizon`, `contours`, and `dunes` for the white panel; older firmware shows only their colours) or own colours,
+  language, brightness by day and night,
   screen off, clock screensaver, back to home, kitchen timer, stopwatch, alarm clocks, thermostat relay and
   temperature offset, media player, alarm entity with exit and entry delay.
 - **Alarm**: the panel's keypad arms and disarms the chosen alarm; the code goes straight to the alarm and is never

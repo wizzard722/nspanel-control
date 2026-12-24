@@ -287,10 +287,7 @@ def theme(settings: Mapping[str, Any]) -> dict[str, Any]:
         base = DEFAULT_THEME
     colours = {k: v for k, v in own.items() if k in THEME_COLORS and v is not None}
     # The name chooses the picture, so a theme with one keeps its name when it has own colours
-    if base in BACKGROUND_THEMES:
-        name = base
-    else:
-        name = str(own.get("name") or (base if not colours else "custom"))
+    name = base if base in BACKGROUND_THEMES else str(own.get("name") or (base if not colours else "custom"))
     return {**THEMES[base], **colours, "name": name}
 
 

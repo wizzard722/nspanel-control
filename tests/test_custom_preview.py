@@ -464,3 +464,20 @@ async def test_preview_of_a_shared_profile(
     empty = await render(profile="p2", firmware="custom")
     assert (empty["firmware"], empty["firmwares"]) == ("custom", ["easy", "custom"])
     assert "t_top" not in {i["name"] for i in empty["items"]}
+
+
+async def test_background_picture(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """A theme with a picture: only when the display file has it, and only on the pages that show it."""
+    pages = [{**p, "background": True} if p["name"] == "home" else p for p in LAYOUT["pages"]]
+    aioclient_mock.get(URL, json={**LAYOUT, "pages": pages, "backgrounds": ["dunes"]})
+
+    async def picture(theme: str, page: str = "home") -> str | None:
+        result = await cp.async_render(hass, {"custom_theme": theme}, page, NOW)
+        # A bar that is off is the background: no box over the picture
+        assert result["background_picture"] is None or "t_hwl" not in [i["name"] for i in result["items"]]
+        return result["background_picture"]  # type: ignore[no-any-return]
+
+    assert await picture("dunes") == "/nspanel_easy/frontend/pictures/background-dunes.png"
+    assert await picture("polder") is None
+    assert await picture("linen") is None
+    assert await picture("dunes", "buttonpage01") is None

@@ -23,6 +23,9 @@
   *General* tab; a profile or panel can differ. Your own pages stay as they are. *Coming up*, *Everything in order?*,
   taking over a room, the air conditioners and *All safe* appear once RoomControl offers them, which no release does
   yet.
+- Five themes with a background picture for the custom firmware (ADR 0038): canal houses at night, polder at sunset,
+  horizon, contour lines, and dunes for the white panel. The pictures need a firmware that has them, which is not
+  released yet; older firmware shows only the colours.
 - Custom firmware: a tap on a select shows its options.
 - With custom firmware 0.13.1, which is not released yet, buttons for the panel's own relays keep working without Home
   Assistant, and an open details or graph page gets its values again after a restart of Home Assistant.

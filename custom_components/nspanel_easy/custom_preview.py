@@ -26,7 +26,7 @@ from . import custom_firmware as cf
 from . import custom_screens as cs
 from . import custom_wakeups as cw
 from . import home_values as hv
-from .const import BUTTON_PAGES
+from .const import BUTTON_PAGES, FRONTEND_URL
 from .custom_layout import LayoutError, async_layout
 from .custom_release import CUSTOM_REF
 from .entity_pages import UNAVAILABLE, format_value
@@ -250,10 +250,20 @@ def _luma(color: int) -> int:
     return (color >> 11) * 6 + (color >> 5 & 63) * 6 + (color & 31) * 2
 
 
+def _background(layout: Mapping[str, Any], page: str, theme: Mapping[str, Any]) -> str | None:
+    """The picture behind a page: when the display file has one with the theme's name, on the pages that show it."""
+    name = theme["name"]
+    shown = any(p["name"] == page and p.get("background") for p in layout.get("pages", []))
+    if not shown or name not in cf.BACKGROUND_THEMES or name not in layout.get("backgrounds", []):
+        return None
+    return f"{FRONTEND_URL}/pictures/background-{name}.png"
+
+
 class _Screen:
     """The parts of a drawn page, in the order the firmware draws them; colours are RGB565 as on the panel."""
 
     def __init__(self, layout: Mapping[str, Any], page: str, theme: Mapping[str, Any]) -> None:
+        self.picture = _background(layout, page, theme)
         self.comps = {c["name"]: c for p in layout.get("pages", []) if p["name"] == page for c in p["components"]}
         self.tiles: Mapping[str, list[list[int]]] = layout.get("tiles") or {}
         self.color = {role: rgb565(theme[key]) for role, key in _ROLE_KEYS.items()}
@@ -339,7 +349,8 @@ class _Screen:
             self.text(f"c{number}", icon, chip_color)
         for name, on in zip(("t_hwl", "t_hwr"), bars, strict=True):
             comp = self.comps[name]
-            self.box(name, [comp[key] for key in "xywh"], 0, color["accent" if on else "bg"])
+            if on or not self.picture:
+                self.box(name, [comp[key] for key in "xywh"], 0, color["accent" if on else "bg"])
         return [tile[0] for tile in tiles]
 
     def grid(self, slots: Mapping[int, dict[str, Any]], part: int) -> None:
@@ -668,7 +679,7 @@ async def async_render(
     return {
         "page": page,
         "background": rgb565_hex(screen.color["bg"]),
-        "background_picture": None,
+        "background_picture": screen.picture,
         "width": size["width"],
         "height": size["height"],
         "release": CUSTOM_REF,

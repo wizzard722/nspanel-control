@@ -492,7 +492,8 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             calls = cf.slot_calls(self.settings, self._state, self._icon, self._friendly_name)
             sent = {(data["page"], data["slot"]): data for action, data in calls if action == "slot"}
             for page, slot in slots:
-                data = sent[page, slot]
+                if (data := sent.get((page, slot))) is None:
+                    continue  # a profile change that is still being sent
                 if data["icon"] != self._slot_icons.get((page, slot)):  # such as a cover that opened
                     self._slot_icons[page, slot] = data["icon"]
                     await self._call("slot", data, 0)

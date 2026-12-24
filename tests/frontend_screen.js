@@ -225,3 +225,9 @@ assert.deepEqual(plain(e._choices(e._pageNow())), []);
   e._touch();
   assert.deepEqual([[...e._own], e.dirty], [[], true]);
 })();
+
+// A closed group names its panels, so a panel that moved to another profile is not out of sight
+const Page = vm.runInContext("NSPanelEasyPanel", context);
+const group = { name: "Boven", panels: [{ name: "Werkkamer", overrides: [] }, { name: "Hal", overrides: [] }] };
+const page = { _t: (k) => k, _count: (k) => k, _ago: () => "", _groupBy: "profile", _renderPanel: (p) => p.name };
+assert.match(Page.prototype._renderGroup.call(page, "p", group, false, true), /Werkkamer, Hal/);

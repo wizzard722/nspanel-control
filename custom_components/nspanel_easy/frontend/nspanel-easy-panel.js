@@ -8,7 +8,7 @@
  * and the profile, panel, preview and diagnostics commands listed in the README.
  */
 
-const VERSION = "1.0.3";
+const VERSION = "1.0.4";
 // What a panel with the custom firmware can show of RoomControl (custom_roompages.py), and the general choice.
 const ROOMCONTROL_PARTS = ["room", "house", "climate", "energy", "upcoming", "departure", "smoke"];
 let roomControlDefault = [];
@@ -1725,7 +1725,8 @@ class NSPanelEasyPanel extends HTMLElement {
       <div class="grp ${open ? "open" : ""}">
         <button class="grp-head" data-group="${esc(key)}">
           <span class="tile ${tone(panels)}"><ha-icon icon="mdi:tablet-dashboard"></ha-icon></span>
-          <span class="grp-text"><span class="grp-title">${esc(group.name)}</span><span class="grp-sum">${esc(summary)}</span></span>
+          <span class="grp-text"><span class="grp-title">${esc(group.name)}</span><span class="grp-sum">${esc(summary)}</span>
+            ${open ? "" : `<span class="grp-names">${esc(panels.map((p) => p.name).join(", "))}</span>`}</span>
           ${
             this._groupBy === "profile" && key
               ? `<span class="icon" role="button" data-open-profile="${esc(key)}" title="${esc(this._t("edit_profile"))}"><ha-icon icon="mdi:pencil"></ha-icon></span>`
@@ -2062,6 +2063,7 @@ Object.assign(TEXTS.en, {
   copy_name: "{name} (copy)",
   duplicated: "Profile duplicated.",
   delete: "Delete",
+  deleted_moved: "Profile deleted. {panels}: now with the profile {profile}.",
   delete_title: "Delete this profile?",
   delete_unused: "No panel uses it. This cannot be undone.",
   delete_move: "Its {n} panels get this profile instead:",
@@ -2186,6 +2188,7 @@ Object.assign(TEXTS.nl, {
   copy_name: "{name} (kopie)",
   duplicated: "Profiel gedupliceerd.",
   delete: "Verwijderen",
+  deleted_moved: "Profiel verwijderd. {panels}: nu met het profiel {profile}.",
   delete_title: "Dit profiel verwijderen?",
   delete_unused: "Geen paneel gebruikt het. Dit kan niet ongedaan worden gemaakt.",
   delete_move: "De {n} panelen krijgen in plaats daarvan dit profiel:",
@@ -5368,7 +5371,7 @@ class NSPanelEasyEditor extends HTMLElement {
     let body = `<p>${esc(this._t("delete_unused"))}</p>`;
     if (users.length && !others.length) body = `<p>${esc(this._t("delete_need_other"))}</p>`;
     else if (users.length) {
-      body = `<p>${esc(this._count("delete_move", users.length))}</p>
+      body = `<p>${esc(users.map((p) => p.name).join(", "))}. ${esc(this._count("delete_move", users.length))}</p>
         <select id="emoveto">${others.map((pr) => `<option value="${esc(pr.profile_id)}">${esc(pr.name)}</option>`).join("")}</select>`;
     }
     return `
@@ -5404,9 +5407,12 @@ class NSPanelEasyEditor extends HTMLElement {
     const msg = { type: "nspanel_easy/profiles/delete", profile_id: this._id };
     const moveTo = this.querySelector("#emoveto")?.value;
     if (moveTo) msg.move_to = moveTo;
+    const moved = (this._main._panels || []).filter((p) => p.profile_id === this._id).map((p) => p.name).join(", ");
+    const to = (this._profiles || []).find((pr) => pr.profile_id === moveTo)?.name;
     try {
       await this._ws(msg);
-      this._main._toast(this._t("deleted"));
+      this._main._open.add(moveTo); // the panels are there now
+      this._main._toast(moved && to ? this._t("deleted_moved", { panels: moved, profile: to }) : this._t("deleted"));
       this._main._closeView(true);
     } catch (err) {
       this._main._toast(this._t("save_failed", { error: err?.message || err?.code || err }));
@@ -6301,6 +6307,7 @@ const STYLE = `
   .grp-title { font-weight: 500; }
   .grp-sum { font-size: 13px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .grp.open .grp-sum { white-space: normal; }
+  .grp-names { font-size: 13px; overflow-wrap: anywhere; }
   .chev { transition: transform 0.2s; color: var(--secondary-text-color); }
   .grp.open .chev { transform: rotate(180deg); }
   .grp-body { border-top: 1px solid var(--divider-color); }

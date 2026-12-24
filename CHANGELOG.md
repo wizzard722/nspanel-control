@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.4 – See which panels a profile has
+
+- **A closed group on the NSPanels page names its panels.** After you deleted a profile, its panels moved to the profile
+  you chose, but in a closed group they seemed to be gone.
+- Deleting a profile names the panels that move, says afterwards which profile they have, and opens that group.
+
 ## v1.0.3 – Tidy up the old profile after a move
 
 For panels with the [custom firmware](https://github.com/wizzard722/nspanel-custom-firmware); the firmware stays 1.0.1.

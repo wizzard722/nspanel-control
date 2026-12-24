@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+**New**
+- Custom firmware: the details page of a fan has a slider for its speed, and buttons to swing, to reverse and for its
+  presets (ADR 0041). The slider needs firmware 0.13.17; older firmware keeps *Slower* and *Faster*.
+
 ## v0.34.0b4 – A bar for the brightness of a lamp, test version for firmware 0.13.14
 
 This is a pre-release to try with custom firmware 0.13.14. The Marketplace offers it only with the *Pre-release* switch

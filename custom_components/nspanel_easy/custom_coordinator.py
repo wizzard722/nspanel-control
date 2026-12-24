@@ -52,6 +52,7 @@ OWN_PAGE_NAMES = {"climate": "climate", "media": "media_player"}
 OWN_PAGES = {"climate": cs.CLIMATE_PAGE, "media_player": cs.MEDIA_PAGE}
 TIMER_PAGE = "34"
 DETAIL_SENSOR, PAGE_SENSOR = OPEN_PAGE_SENSORS = ("_detailed_entity", "_current_page")  # what the panel has open
+SLIDER_CHECK_S = 2  # after a touch of the slider: the value the fan really took, also when its state did not change
 SETTLE_S = 5  # after a reconnect or a change of RoomControl: one configuration for everything that comes with it
 
 
@@ -526,8 +527,22 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             color,
             self._format(entity),
             cd.info(entity.split(".")[0], attributes, self._language(), unit),
-            cd.buttons(entity.split(".")[0], value, attributes),
+            cd.buttons(entity.split(".")[0], value, attributes, self._has_action("details_slider")),
         )
+
+    async def _send_slider(self, entity: str) -> None:
+        """The slider of the open details page, after its buttons (firmware 0.13.17)."""
+        if not self._has_action("details_slider"):
+            return
+        state = self.hass.states.get(entity)
+        value, attributes = (state.state, state.attributes) if state else ("unavailable", {})
+        for action, data in cd.slider_call(entity, value, attributes, self._language()):
+            await self._call(action, data, 0)
+
+    async def _check_slider(self, entity: str) -> None:
+        await asyncio.sleep(SLIDER_CHECK_S)
+        if self._details and self._details[0] == entity:
+            await self._send_slider(entity)
 
     async def _show_details(self, entity_id: str, back: str, name: str, icon: str) -> None:
         if self._icons is None:
@@ -540,6 +555,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             title = name or self._friendly_name(entity_id) or entity_id
             for action, data in cd.show_calls(entity_id, title, glyph, color, text, line, items, self._language()):
                 await self._call(action, data, 0)
+            await self._send_slider(entity_id)
         self._follow_details(entity_id, name, icon)
         self._record("details", f"open {entity_id}")
 
@@ -597,6 +613,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         glyph, color, text, line, items = self._details_view(entity, own)
         for action, data in cd.update_calls(entity, glyph, color, text, line, items, self._language()):
             await self._call(action, data, 0)
+        await self._send_slider(entity)
 
     async def _detail_tap(self, data: Mapping[str, Any]) -> None:
         entity = str(data.get("key") or "")
@@ -606,8 +623,12 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         item: cd.Button | None
         if self._own_page(entity, ""):
             item = cs.tap(state.domain, data, state.attributes)
+        elif data.get("action") == "set":
+            item = cd.slider_tap(state.domain, state.state, state.attributes, data.get("value"))
+            self.entry.async_create_background_task(self.hass, self._check_slider(entity), "nspanel_custom_slider")
         else:
-            item = cd.button_at(cd.buttons(state.domain, state.state, state.attributes), data.get("index"))
+            slider = self._has_action("details_slider")
+            item = cd.button_at(cd.buttons(state.domain, state.state, state.attributes, slider), data.get("index"))
         if item is None:
             return
         domain, service = item.service.split(".")

@@ -22,6 +22,8 @@ LABELS: dict[str, dict[str, str]] = {
         "close": "Close",
         "slower": "Slower",
         "faster": "Faster",
+        "oscillate": "Swing",
+        "direction": "Reverse",
         "colder": "Colder",
         "warmer": "Warmer",
         "prev": "Prev",
@@ -46,6 +48,8 @@ LABELS: dict[str, dict[str, str]] = {
         "close": "Dicht",
         "slower": "Lager",
         "faster": "Hoger",
+        "oscillate": "Zwenk",
+        "direction": "Omkeer",
         "colder": "Kouder",
         "warmer": "Warmer",
         "prev": "Vorige",
@@ -73,6 +77,12 @@ HVAC_ICONS = {
     "dry": "mdi:water-percent",
     "fan_only": "mdi:fan",
 }
+# fan supported features
+FAN_SPEED = 1
+FAN_OSCILLATE = 2
+FAN_DIRECTION = 4
+FAN_PRESET = 8
+MAX_BUTTONS = 6
 
 
 @dataclass(frozen=True)
@@ -84,6 +94,7 @@ class Button:
     service: str  # domain.service
     data: Mapping[str, Any]
     active: bool = False
+    own_text: bool = False  # the label is a name from Home Assistant, not a key of LABELS
 
 
 def _label(key: str, language: str) -> str:
@@ -106,8 +117,78 @@ def climate_modes(attributes: Mapping[str, Any]) -> list[str]:
     return [m for m in modes if m != "off"][: 4 - len(off)] + off
 
 
-def buttons(domain: str, state: str, attributes: Mapping[str, Any]) -> list[Button]:
-    """The control buttons of an entity, at most 6."""
+def _choices(options: list[str], current: Any, service: str, key: str) -> list[Button]:
+    """One button per option, the current one marked."""
+    return [
+        Button(
+            "mdi:check" if option == current else "mdi:circle-outline",
+            option,
+            service,
+            {key: option},
+            option == current,
+            own_text=True,
+        )
+        for option in options
+    ]
+
+
+def _fan_buttons(on: bool, attributes: Mapping[str, Any], slider: bool) -> list[Button]:
+    """Power and what the fan supports; its presets take the places left, the last one the next preset if needed."""
+    features = int(attributes.get("supported_features") or 0)
+    result = [Button("mdi:power", "power", "fan.toggle", {}, on)]
+    if features & FAN_SPEED and not slider:
+        result += [
+            Button("mdi:fan-minus", "slower", "fan.decrease_speed", {}),
+            Button("mdi:fan-plus", "faster", "fan.increase_speed", {}),
+        ]
+    if features & FAN_OSCILLATE:
+        swings = attributes.get("oscillating") is True
+        result.append(
+            Button("mdi:arrow-oscillating", "oscillate", "fan.oscillate", {"oscillating": not swings}, swings)
+        )
+    if features & FAN_DIRECTION:
+        reverse = attributes.get("direction") == "reverse"
+        turned = {"direction": "forward" if reverse else "reverse"}
+        result.append(Button("mdi:swap-horizontal", "direction", "fan.set_direction", turned, reverse))
+    presets = [str(preset) for preset in attributes.get("preset_modes") or []] if features & FAN_PRESET else []
+    current, service = attributes.get("preset_mode"), "fan.set_preset_mode"
+    choices = _choices(presets, current, service, "preset_mode")
+    if len(choices) > (places := MAX_BUTTONS - len(result)):
+        following = presets[(presets.index(current) + 1) % len(presets) if current in presets else 0]
+        choices = [*choices[: places - 1], Button("mdi:skip-next", "next", service, {"preset_mode": following})]
+    return result + choices
+
+
+def slider_value(domain: str, state: str, attributes: Mapping[str, Any]) -> int | None:
+    """The value of the slider (firmware ADR 0054): 0-100, -1 while unavailable; None: the entity has no slider."""
+    if domain != "fan" or not int(attributes.get("supported_features") or 0) & FAN_SPEED:
+        return None
+    if state in ("unavailable", "unknown"):
+        return -1
+    return max(0, min(100, round(_number(attributes.get("percentage")) or 0)))
+
+
+def slider_call(key: str, state: str, attributes: Mapping[str, Any], language: str) -> list[tuple[str, dict[str, Any]]]:
+    """details_slider for an entity with a percentage to set; details_show takes the slider away."""
+    value = slider_value(key.split(".")[0], state, attributes)
+    return (
+        [] if value is None else [("details_slider", {"key": key, "label": _label("speed", language), "value": value})]
+    )
+
+
+def slider_tap(domain: str, state: str, attributes: Mapping[str, Any], value: Any) -> Button | None:
+    """What the value chosen on the slider does; 0 turns the fan off."""
+    if slider_value(domain, state, attributes) is None:
+        return None
+    try:
+        percentage = max(0, min(100, int(value)))
+    except (TypeError, ValueError):
+        return None
+    return Button("", "speed", "fan.set_percentage", {"percentage": percentage})
+
+
+def buttons(domain: str, state: str, attributes: Mapping[str, Any], slider: bool = False) -> list[Button]:
+    """The control buttons of an entity, at most 6. ``slider``: the panel has one for the speed of a fan."""
     on = state in ON_STATES
     if domain == "light":
         return [
@@ -122,11 +203,7 @@ def buttons(domain: str, state: str, attributes: Mapping[str, Any]) -> list[Butt
             Button("mdi:arrow-down", "close", "cover.close_cover", {}, state == "closed"),
         ]
     if domain == "fan":
-        return [
-            Button("mdi:power", "power", "fan.toggle", {}, on),
-            Button("mdi:fan-minus", "slower", "fan.decrease_speed", {}),
-            Button("mdi:fan-plus", "faster", "fan.increase_speed", {}),
-        ]
+        return _fan_buttons(on, attributes, slider)
     if domain == "climate":
         target = _number(attributes.get("temperature"))
         step = _number(attributes.get("target_temp_step")) or 0.5
@@ -161,16 +238,7 @@ def buttons(domain: str, state: str, attributes: Mapping[str, Any]) -> list[Butt
         ]
     if domain == "select":
         options = [str(option) for option in attributes.get("options") or []]
-        choices = [
-            Button(
-                "mdi:check" if option == state else "mdi:circle-outline",
-                option,
-                "select.select_option",
-                {"option": option},
-                option == state,
-            )
-            for option in options
-        ]
+        choices = _choices(options, state, "select.select_option", "option")
         # shortcut: options past the sixth are only reached with "next", until the firmware has a page with a list.
         return (
             choices if len(choices) <= 6 else [*choices[:5], Button("mdi:skip-next", "next", "select.select_next", {})]
@@ -195,8 +263,10 @@ def info(domain: str, attributes: Mapping[str, Any], language: str, unit: str) -
         return f"{round(brightness / 2.55)} %"
     if domain == "cover" and (position := _number(attributes.get("current_position"))) is not None:
         return f"{_label('position', language)} {round(position)} %"
-    if domain == "fan" and (speed := _number(attributes.get("percentage"))) is not None:
-        return f"{_label('speed', language)} {round(speed)} %"
+    if domain == "fan":
+        speed = _number(attributes.get("percentage"))
+        shown = f"{_label('speed', language)} {round(speed)} %" if speed is not None else ""
+        return " · ".join(part for part in (shown, str(attributes.get("preset_mode") or "")) if part)
     if domain == "climate" and (target := _number(attributes.get("temperature"))) is not None:
         current = _number(attributes.get("current_temperature"))
         now = f"{current:.1f} {unit} -> " if current is not None else ""
@@ -217,8 +287,8 @@ def show_calls(
             {"key": key, "title": title, "icon": icon, "color": color, "state": state_text, "info": info_text},
         )
     ]
-    for index, item in enumerate(items[:6], start=1):
-        label = _label(item.label, language)
+    for index, item in enumerate(items[:MAX_BUTTONS], start=1):
+        label = item.label if item.own_text else _label(item.label, language)
         calls.append(
             (
                 "details_button",

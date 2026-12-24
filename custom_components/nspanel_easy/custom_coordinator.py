@@ -1027,6 +1027,13 @@ class CustomPanelCoordinator(NSPanelCoordinator):
                 await self._save_clock({"clock_id": clock["clock_id"], "enabled": not clock["enabled"]})
                 await self._send_wakeups()
                 return {"kind": "actions"}
+        if page in (custom_preview.DETAILS, custom_preview.COVER):
+            entity = self.details_entity or ""
+            state = self.hass.states.get(entity) if entity else None
+            tap = cc.drawn_tap if page == custom_preview.COVER else cd.drawn_tap
+            if state is not None and (event := tap(name, state.attributes)):
+                await self._detail_tap({"key": entity, **event})
+                return {"kind": "actions"}
         if page not in OWN_PAGE_NAMES or name in ("t_top", "i_close"):  # both go to home
             return await super().async_remote_tap(page, name, hold)
         entity = self.details_entity or ""

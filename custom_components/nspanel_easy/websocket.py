@@ -597,7 +597,10 @@ async def _custom_live(
     opened = str(getattr(entry.runtime_data, "details_entity", None) or "")  # a page opened from a tile
     if page == "climate" and page not in (*result["pages"], result["pull"]) and not opened.startswith("climate."):
         page = result["page"] = "thermostat"  # the thermostat on the panel itself has the same number
-    if (shown := asked or page or "home") in custom_preview.PAGES:
+    shown = asked or page or "home"
+    # A page that opens from a button is only drawn with the entity that the panel shows on it
+    known = shown not in (custom_preview.DETAILS, custom_preview.COVER) or (shown == page and opened)
+    if known and custom_preview.draws(shown, panel):
         if isinstance(entry.runtime_data, CustomPanelCoordinator):
             panel["timer"] = entry.runtime_data.kitchen_timer
             panel["stopwatch"] = entry.runtime_data.stopwatch

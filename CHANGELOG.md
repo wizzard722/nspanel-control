@@ -5,19 +5,22 @@
 **New**
 - Custom firmware: curtains, screens and awnings. Their button shows how far they are closed, a slide over it moves
   them, and a long press opens a page with a window to drag and the buttons open, stop and close (ADR 0044). This needs
-  firmware 0.13.15; older firmware keeps the details page. The preview and *Now on the panel* draw the button.
+  firmware 0.13.15; older firmware keeps the details page. The preview and *Now on the panel* draw the button and the page.
 - Custom firmware: the details page of a fan has a slider for its speed, and buttons to swing, to reverse and for its
   presets (ADR 0042). The slider needs firmware 0.13.17; older firmware keeps *Slower* and *Faster*.
 - Custom firmware: the alarm page says when a code is refused, keeps the arm modes in sight while the alarm is armed and
   picks up a running countdown after a reconnect (ADR 0043). This needs firmware 0.13.16.
 - Custom firmware: a button with the panel's alarm opens the alarm page. It opened a page without controls.
 - The alarm page offers *Bypass* when the alarm supports it and one of the 4 places is free.
+- Custom firmware: the preview and *Now on the panel* also draw the alarm page (firmware 0.13.16), the details page and
+  the screensaver (firmware 0.13.18), with the picture or the weather that is chosen on the panel.
 
 **Changed**
 - Custom firmware: a screensaver time that is not shorter than the time after which the screen goes off is refused when
   saving, because the screensaver would never show.
 - The alarm page shows no keypad while the alarm is off and can be armed without a code, and no modes while the alarm is
   unavailable.
+- Custom firmware panels get the display file of firmware release v0.13.19.
 
 ## v0.34.0b4 – A bar for the brightness of a lamp, test version for firmware 0.13.14
 

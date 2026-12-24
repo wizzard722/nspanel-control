@@ -27,4 +27,5 @@ was refused, and lost a running countdown when the panel or Home Assistant resta
 - After a restart of Home Assistant the alarm's state looks new, so the countdown can then show too many seconds.
 - A slow alarm can show the error for a moment; its next state takes it away.
 - The panel has 4 mode buttons: *Bypass* only shows when the alarm has fewer than 4 other modes.
-- The preview does not draw the alarm page.
+- The preview draws the alarm page from firmware 0.13.16. Its keys and modes do nothing there: a tap opens the alarm in
+  Home Assistant, so no code passes through the page.

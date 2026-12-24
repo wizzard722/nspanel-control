@@ -27,4 +27,5 @@ event `cover` (firmware ADR 0052).
 
 - The slats of a blind (tilt) cannot be set on the panel.
 - Without Home Assistant the panel greys out the button and the page itself.
-- The preview does not draw the page of a cover yet; that needs the layout of the firmware release that has it.
+- The preview draws the page of the first cover with a button; *Now on the panel* that of the cover the panel shows. The
+  buttons work there, dragging in the window does not.

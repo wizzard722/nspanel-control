@@ -147,6 +147,10 @@ async def test_cover_on_the_panel(
     await hass.async_block_till_done()
     assert len(stops) == 1
     assert moves[-1].data["position"] == 75
+    # The same buttons on the drawn page
+    assert await coordinator.async_remote_tap("cover", "t_c1", False) == {"kind": "actions"}
+    assert len(stops) == 2
+    assert (await coordinator.async_remote_tap("cover", "window", False))["kind"] == "none"
     # The panel reconnects: the open page again, without opening it
     count = len(calls["cover"])
     await coordinator._send_config()

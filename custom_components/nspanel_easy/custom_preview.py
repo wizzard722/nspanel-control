@@ -1004,7 +1004,7 @@ async def async_render(
         else:
             slider, domain = not _before(panel, SLIDER_VERSION), entity.split(".")[0]
             paint = screen.color["accent" if value in ON_STATES else "text"]
-            info = cd.info(domain, attributes, language, str(settings.get("temperature_unit") or "°C"))
+            info = cd.info(domain, attributes, language, str(settings.get("temperature_unit") or "°C"), slider)
             buttons = cd.buttons(domain, value, attributes, slider)
             details = cd.show_calls(entity, title, icon, paint, fmt(entity), info, buttons, language)
             screen.details(details + (cd.slider_call(entity, value, attributes, language) if slider else []))

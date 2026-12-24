@@ -275,9 +275,9 @@ def button_at(items: list[Button], index: Any) -> Button | None:
     return items[number - 1] if 1 <= number <= len(items) else None
 
 
-def info(domain: str, attributes: Mapping[str, Any], language: str, unit: str) -> str:
-    """One line with the most useful attribute of the entity."""
-    if domain == "light" and (brightness := _number(attributes.get("brightness"))) is not None:
+def info(domain: str, attributes: Mapping[str, Any], language: str, unit: str, slider: bool = False) -> str:
+    """One line with the most useful attribute of the entity; ``slider``: the panel shows a lamp's brightness there."""
+    if domain == "light" and not slider and (brightness := _number(attributes.get("brightness"))) is not None:
         return f"{round(brightness / 2.55)} %"
     if domain == "cover" and (position := _number(attributes.get("current_position"))) is not None:
         return f"{_label('position', language)} {round(position)} %"

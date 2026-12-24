@@ -77,7 +77,6 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         self._rows: dict[str, list[tuple[int, int, Mapping[str, Any]]]] = {}
         self._details: tuple[str, str] | None = None  # entity and own icon of the details page shown
         self._details_name = ""  # the button's own name for that entity
-        self._details_idle = 0  # seconds without use before that page goes to home; 0 = as every page
         self._holds: set[str] = set()  # hardware buttons whose hold opened a lamp's page
         self._details_unsub: Callable[[], None] | None = None
         self._utilities: dict[str, list[int]] = {}
@@ -484,19 +483,18 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             self._record("button", f"{item.service} {entity} {item.data['position']}%")
 
     async def _dim(self, data: Mapping[str, Any]) -> None:
-        """A slide over a button. One call at a time per lamp, then the newest value, so a slow lamp keeps up."""
+        """A slide over a button."""
         try:
             place, value = (int(data.get("page", -1)), int(data.get("slot", 0))), int(data.get("value", 0))
         except (TypeError, ValueError):
             return
-        button: Mapping[str, Any]
-        if key := str(data.get("key") or ""):  # the hardware buttons on the lamp's details page (ADR 0046)
-            button = {"entity": key}
-        else:
-            button = next((b for page, slot, b in cf.used_slots(self.settings) if (page, slot) == place), {})
+        button = next((b for page, slot, b in cf.used_slots(self.settings) if (page, slot) == place), {})
         if value < 1 or cf.dim_level(button, self._state, self._get_attr) < 0:
             return
-        entity = str(button["entity"])
+        await self._dim_to(str(button["entity"]), value)
+
+    async def _dim_to(self, entity: str, value: int) -> None:
+        """One call at a time per lamp, then the newest value, so a slow lamp keeps up."""
         running = entity in self._dim_wanted
         self._dim_wanted[entity] = min(value, 100)
         if running:
@@ -592,12 +590,13 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         on = value in ON_STATES
         color = rgb565(t["accent"] if on else t["text_color"])
         unit = str(self.settings.get("temperature_unit") or "°C")
+        slider = self._has_action("details_slider")
         return (
             icon_char(self._icon(entity, own_icon)),
             color,
             self._format(entity),
-            cd.info(entity.split(".")[0], attributes, self._language(), unit),
-            cd.buttons(entity.split(".")[0], value, attributes, self._has_action("details_slider")),
+            cd.info(entity.split(".")[0], attributes, self._language(), unit, slider),
+            cd.buttons(entity.split(".")[0], value, attributes, slider),
         )
 
     async def _send_slider(self, entity: str) -> None:
@@ -608,9 +607,6 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         value, attributes = (state.state, state.attributes) if state else ("unavailable", {})
         for action, data in cd.slider_call(entity, value, attributes, self._language()):
             await self._call(action, data, 0)
-        if entity.startswith("light.") and self._has_action("details_dim"):
-            level = cf.dim_level({"entity": entity}, self._state, self._get_attr)
-            await self._call("details_dim", {"key": entity, "value": level, "idle_s": self._details_idle}, 0)
 
     async def _check_slider(self, entity: str) -> None:
         await asyncio.sleep(SLIDER_CHECK_S)
@@ -618,7 +614,6 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             await self._send_slider(entity)
 
     async def _show_details(self, entity_id: str, back: str, name: str, icon: str, idle_s: int = 0) -> None:
-        self._details_idle = idle_s
         if entity_id == ca.alarm_entity(self.settings):
             await self._call("alarm_open", {}, 0)  # the alarm has a page of its own
             self._record("details", f"open {entity_id}")
@@ -634,6 +629,8 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             for action, data in cd.show_calls(entity_id, title, glyph, color, text, line, items, self._language()):
                 await self._call(action, data, 0)
             await self._send_slider(entity_id)
+            if domain == "light" and self._has_action("details_dim"):  # only here: it does nothing without a slider
+                await self._call("details_dim", {"key": entity_id, "idle_s": idle_s}, 0)
         self._follow_details(entity_id, name, icon)
         self._record("details", f"open {entity_id}")
 
@@ -709,6 +706,9 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             item = cs.tap(state.domain, data, state.attributes)
         elif data.get("action") == "set":
             item = cd.slider_tap(state.domain, state.state, state.attributes, data.get("value"))
+            if item is not None and state.domain == "light":  # up to four a second while a button is held (ADR 0046)
+                await self._dim_to(entity, item.data["brightness_pct"])
+                item = None
             self.entry.async_create_background_task(self.hass, self._check_slider(entity), "nspanel_custom_slider")
         else:
             slider = self._has_action("details_slider")

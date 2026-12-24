@@ -334,16 +334,18 @@ async def test_hold_opens_the_lamp(
     # It opens while the button is held; the long press on the release does not open it again
     await _held(hass, custom_device.id, "hold")
     assert [call.data["key"] for call in opened] == ["light.a"]
-    assert dims[-1].data == {"key": "light.a", "value": 50, "idle_s": 10}
+    slider = calls["details_slider"]
+    assert (slider[-1].data["value"], dims[-1].data) == (50, {"key": "light.a", "idle_s": 10})
+    assert opened[-1].data["info"] == ""  # the slider runs ahead of Home Assistant
     await _held(hass, custom_device.id, "long")
     assert len(opened) == 1
-    # The panel dims, and the page follows the lamp with the same time to go back
-    _event(hass, custom_device.id, type="dim", key="light.a", value="45")
+    # The panel dims, and the page follows the lamp
+    _event(hass, custom_device.id, type="detail", key="light.a", index="0", action="set", value="45")
     await hass.async_block_till_done()
     assert turn_on[-1].data == {"entity_id": "light.a", "brightness_pct": 45}
     hass.states.async_set("light.a", "off", lamp)
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert dims[-1].data == {"key": "light.a", "value": 0, "idle_s": 10}
+    assert slider[-1].data["value"] == 0 and len(dims) == 1
     # A long press without a hold, as older firmware sends it, still opens the page
     await _held(hass, custom_device.id, "long")
     assert len(opened) == 2 and dims[-1].data["idle_s"] == 0
@@ -353,5 +355,5 @@ async def test_hold_opens_the_lamp(
     hass.states.async_set("light.a", "on", {"supported_color_modes": ["onoff"]})
     await _held(hass, custom_device.id, "hold")
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert len(opened) == 2 and dims[-1].data["value"] == -1
+    assert len(opened) == len(dims) == 2
     await hass.config_entries.async_unload(config_entry.entry_id)

@@ -26,7 +26,7 @@
   relays and thermostat. Stored settings are kept, and panels on NSPanel Easy keep all their cards.
 - Hold a hardware button to dim its lamp (ADR 0046): the lamp's page opens while you hold the button. There the left
   button dims and the right one brightens, by a short press or by holding it, from 1% to 100%. After 10 seconds without
-  use the panel goes back to home. This needs new custom firmware with the action `details_dim`. A button with own
+  use the panel goes back to home. This needs custom firmware 1.0.1. A button with own
   actions on a hold keeps those.
 - The page of a lamp that can dim has a slider for its brightness (custom firmware 0.13.17 and newer).
 - The panel's own temperature, relays and thermostat are found by their unique ID, so they are also found after you

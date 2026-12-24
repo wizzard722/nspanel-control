@@ -159,6 +159,7 @@ PAGE_VERSIONS = {"alarm": (0, 13, 22), SCREENSAVER: (0, 13, 18)}
 ALARM_BUTTON_VERSION = (0, 13, 22)  # on home; the alarm page then leaves the page ring
 HOME_PLACES_VERSION = SMALL_CHIP_VERSION = (1, 0, 1)  # what is where on home; chips as small as Wi-Fi
 SLIDER_VERSION = (0, 13, 17)  # on the details page (ADR 0042)
+DIM_VERSION = (1, 0, 1)  # the hardware buttons change that slider for a lamp (ADR 0046)
 # The domains with something to show on the details page, the one for the preview of the settings first
 DETAIL_DOMAINS = ("fan", "light", "select", "lock")
 
@@ -719,8 +720,8 @@ class _Screen:
             place = {"name": name, "x": x + 2, "y": 252, "w": width - 4, "h": 24, "align": "center"}
             self.items.append({**place, "color": paint, "text": label, "size": 16 if len(modes) > 3 else 19})
 
-    def details(self, calls: Sequence[cf.Call]) -> None:
-        """The page of details_show, its buttons and its slider."""
+    def details(self, calls: Sequence[cf.Call], dims: bool) -> None:
+        """The page of details_show, its buttons and its slider; ``dims``: the hardware buttons change the slider."""
         color = self.color
         for action, data in calls:
             if action == "details_show":
@@ -738,6 +739,9 @@ class _Screen:
                 self.text("t_dsl", data["label"])
                 self.text("t_dsv", f"{data['value']}%")
                 self.bar("slider", 124, 249, 240, data["value"] * 12 // 5, color["accent"])
+                if dims:
+                    self.text("t_dminus", icon_char("mdi:minus"))
+                    self.text("t_dplus", icon_char("mdi:plus"))
         self.box("b_dback", [self.comps["b_dback"][key] for key in "xywh"], 0, color["nav"])
         self.text("b_dback", self.comps["b_dback"]["txt"])
 
@@ -1007,7 +1011,8 @@ async def async_render(
             info = cd.info(domain, attributes, language, str(settings.get("temperature_unit") or "°C"), slider)
             buttons = cd.buttons(domain, value, attributes, slider)
             details = cd.show_calls(entity, title, icon, paint, fmt(entity), info, buttons, language)
-            screen.details(details + (cd.slider_call(entity, value, attributes, language) if slider else []))
+            details += cd.slider_call(entity, value, attributes, language) if slider else []
+            screen.details(details, domain == "light" and not _before(panel, DIM_VERSION))
         if page != DETAILS:
             screen.top(title, total, shown)
     else:

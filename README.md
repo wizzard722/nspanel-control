@@ -372,7 +372,7 @@ What the integration does for it:
   everywhere on the page. A button that asks for a confirmation does not dim. It needs firmware 0.13.11.
 - **Dimming with the hardware buttons** (ADR 0046): hold the left or right button on its lamp and the lamp's page opens;
   there the left button dims and the right one brightens. After 10 seconds without use the panel goes back to home. It
-  needs firmware with the action `details_dim`.
+  needs firmware 1.0.1.
 - **Curtains, screens and awnings** (ADR 0044): the button shows how far they are closed and a slide over it moves them; a
   long press opens a page to drag them to a position, and to open, stop and close. It needs firmware 0.13.15.
 - **Fans** (ADR 0042): a long press opens the details with a slider for the speed (firmware 0.13.17) and buttons to swing,

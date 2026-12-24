@@ -3467,9 +3467,9 @@
     {
      "name": "b_dback",
      "type": "button",
-     "x": 15,
+     "x": 121,
      "y": 274,
-     "w": 420,
+     "w": 208,
      "h": 44,
      "font": "Icons32",
      "touch": true,
@@ -3477,6 +3477,34 @@
      "bg": "nav",
      "fg": "text",
      "txt": ""
+    },
+    {
+     "name": "t_dminus",
+     "type": "text",
+     "x": 15,
+     "y": 274,
+     "w": 100,
+     "h": 44,
+     "font": "Icons32",
+     "touch": false,
+     "bco": "#080c10",
+     "bg": "bg",
+     "fg": "text",
+     "txt": ""
+    },
+    {
+     "name": "t_dplus",
+     "type": "text",
+     "x": 335,
+     "y": 274,
+     "w": 100,
+     "h": 44,
+     "font": "Icons32",
+     "touch": false,
+     "bco": "#080c10",
+     "bg": "bg",
+     "fg": "text",
+     "txt": ""
     }
    ]
   },

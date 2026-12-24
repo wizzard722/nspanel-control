@@ -724,7 +724,14 @@ async def test_details_page(hass: HomeAssistant, layout: None) -> None:
     hass.states.async_set("light.a", "off", {"friendly_name": "Lamp"})
     items = await _items(hass, settings, "details", entity="light.a")
     assert (items["t_dtitle"]["text"], items["i_dicon"]["color"]) == ("Lamp", TEXT)
+    assert "slider" not in items and "t_dplus" not in items  # it cannot dim
     assert cp.remote_component("details", "b_dback") == "page:home"
+    # A lamp that dims: a minus and a plus above the hardware buttons, from firmware 1.0.1
+    hass.states.async_set("light.a", "on", {"supported_color_modes": ["brightness"], "brightness": 128})
+    items = await _items(hass, settings, "details", entity="light.a")
+    assert (items["t_dsv"]["text"], items["t_dminus"]["icon"]) == ("50%", "mdi:minus")
+    assert items["t_dplus"]["icon"] == "mdi:plus"
+    assert "t_dplus" not in await _items(hass, settings, "details", entity="light.a", firmware=(1, 0, 0))
 
 
 async def test_cover_page(hass: HomeAssistant, layout: None) -> None:

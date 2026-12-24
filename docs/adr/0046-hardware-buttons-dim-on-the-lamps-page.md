@@ -1,6 +1,6 @@
 # 0046. The hardware buttons dim on the page of the lamp
 
-- Status: Accepted; agreed with the firmware (its ADR 0060), which has not built it yet
+- Status: Accepted; agreed with the firmware (its ADR 0060, version 1.0.1)
 - Date: 2026-12-24
 
 ## Context

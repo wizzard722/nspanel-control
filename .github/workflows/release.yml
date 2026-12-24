@@ -16,6 +16,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   release:
@@ -30,6 +31,13 @@ jobs:
           tag="v$(python3 -c "import json; print(json.load(open('custom_components/nspanel_easy/manifest.json'))['version'])")"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           if gh release view "$tag" >/dev/null 2>&1; then echo "exists=true" >> "$GITHUB_OUTPUT"; fi
+      - name: CI is green on this commit
+        if: steps.version.outputs.exists != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          green=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&status=success" --jq .total_count)
+          test "$green" -gt 0 || { echo "No green CI run on $GITHUB_SHA: run CI on its branch, then run this again"; exit 1; }
       - name: Release notes from CHANGELOG.md
         if: steps.version.outputs.exists != 'true'
         env:

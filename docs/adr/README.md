@@ -52,3 +52,4 @@ set the status to *Proposed* until it is accepted.
 | [0045](0045-tap-a-place-settings-screen.md) | Panels on the custom firmware get a settings screen of their own | Accepted |
 | [0046](0046-hardware-buttons-dim-on-the-lamps-page.md) | The hardware buttons dim on the page of the lamp | Accepted |
 | [0047](0047-esphome-tab-follows-the-firmware.md) | The ESPHome tab shows what the firmware in the YAML has | Accepted |
+| [0048](0048-one-green-run-per-commit.md) | One green CI run per commit | Accepted |

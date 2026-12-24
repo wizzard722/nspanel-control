@@ -43,6 +43,8 @@ def no_delay() -> Generator[None]:
     with (
         patch("custom_components.nspanel_easy.coordinator.DELAY_BOOT_MS", 0),
         patch("custom_components.nspanel_easy.coordinator.DELAY_DEFAULT_MS", 0),
+        patch("custom_components.nspanel_easy.custom_coordinator.SLIDER_CHECK_S", 0.01),
+        patch("custom_components.nspanel_easy.custom_coordinator.ALARM_CHECK_S", 0.01),
     ):
         yield
 

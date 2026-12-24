@@ -1,16 +1,21 @@
 name: CI
 
+# Started by hand on the branch. Not again on main: a release has the same commit, and release.yml refuses a commit
+# without a green run.
 on:
-  push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
+
+# A newer commit on the same branch stops the run of the older one
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  lint-type-test:
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -18,23 +23,9 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install
-        run: pip install -r requirements_test.txt
-      - name: Ruff
-        run: ruff check . && ruff format --check .
-      - name: Mypy (strict)
-        run: mypy custom_components/nspanel_easy
-      - name: Tests (coverage >= 95%)
-        run: pytest --cov --cov-report=term-missing
-
-  frontend:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: "22"
-      - name: Syntax check of the bundle
-        run: node --check custom_components/nspanel_easy/frontend/nspanel-easy-panel.js
+        run: pip install uv && uv pip install --system -r requirements_test.txt
+      - name: Ruff, mypy (strict), bundle syntax and tests (coverage >= 95%)
+        run: scripts/check
 
   hassfest:
     runs-on: ubuntu-latest

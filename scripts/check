@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# All checks at the same time: ruff, mypy, the syntax of the page's bundle, and the tests with coverage.
+# With arguments only those tests, without coverage: scripts/check tests/test_details.py  or  scripts/check --lf
+set -u
+cd "$(dirname "$0")/.."
+logs=$(mktemp -d)
+trap 'rm -rf "$logs"' EXIT
+names=() pids=()
+run() {
+  local name=$1
+  shift
+  "$@" >"$logs/$name" 2>&1 &
+  names+=("$name") pids+=("$!")
+}
+run ruff ruff check .
+run format ruff format --check .
+run mypy mypy custom_components/nspanel_easy
+run bundle node --check custom_components/nspanel_easy/frontend/nspanel-easy-panel.js
+if [ $# -gt 0 ]; then run tests pytest -q "$@"; else run tests pytest -q -n auto --cov --cov-report=term-missing:skip-covered; fi
+failed=0
+for i in "${!names[@]}"; do
+  if wait "${pids[$i]}"; then result=ok; else result=FAILED failed=1; fi
+  echo "== ${names[$i]}: $result"
+  if [ "$result" = FAILED ] || [ "${names[$i]}" = tests ]; then cat "$logs/${names[$i]}"; fi
+done
+exit "$failed"

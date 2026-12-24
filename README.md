@@ -545,8 +545,7 @@ Download diagnostics there, or with **⋮ → Download diagnostics** on the pane
 
 ```bash
 pip install -r requirements_test.txt
-ruff check . && mypy custom_components/nspanel_easy && pytest --cov
-node --check custom_components/nspanel_easy/frontend/nspanel-easy-panel.js
+scripts/check
 # after following a new NSPanel Easy release (needs a checkout of NSPanel-Easy):
 python scripts/build_preview_data.py ../NSPanel-Easy v2026.12.0
 ```

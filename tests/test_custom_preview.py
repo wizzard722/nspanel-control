@@ -168,6 +168,11 @@ async def test_dim_bar(hass: HomeAssistant, layout: None) -> None:
     assert items["g1"]["bar_color"] == cp.rgb565_hex(rgb565(cp.DIM_BAR_DARK))
     assert (items["g1"]["box"], items["g1"]["border"]) == (PRESSED, ACCENT)
     assert items["g1s"]["color"] != items["g4s"]["color"]  # lighter, to read it on the bar
+    # The bar reaches the icon from 67%
+    assert [items[f"g{n}i"]["color"] for n in (1, 2, 3)] == [ACCENT, ACCENT, TEXT]
+    for percent, color in ((66, ACCENT), (67, TEXT)):
+        hass.states.async_set("light.half", "on", {**modes, "brightness": percent * 2.55})
+        assert (await _items(hass, settings, "buttonpage01"))["g2i"]["color"] == color
     light = await _items(hass, {**settings, "custom_theme": "dunes"}, "buttonpage01")
     assert light["g1"]["bar_color"] == cp.rgb565_hex(rgb565(cp.DIM_BAR_LIGHT))
     old = await _items(hass, settings, "buttonpage01", firmware=(0, 13, 12))

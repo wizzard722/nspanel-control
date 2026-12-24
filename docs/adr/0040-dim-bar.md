@@ -18,6 +18,9 @@ Paul approved a mockup of it.
   turned greenish on the blue `default-dark`. The theme is light when the luma of its tile colour is over 313, the half.
 - On a button with a bar the second line is 85% on the way from the accent to the text colour (50% without), to stay
   readable on the bar.
+- When the top of the bar is above the bottom of the icon's place, the icon gets the text colour, also an icon with a
+  colour of its own. That is a bar of more than 87 pixels: a brightness of 67 and higher.
+- No bar while Home Assistant is away: the brightness is then unknown. The preview has no such state.
 - The preview draws it for firmware `DIM_BAR_VERSION` and newer.
 
 ## Consequences

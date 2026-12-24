@@ -427,11 +427,14 @@ class _Screen:
             on, gone = slot["state"] > 0, slot["state"] < 0
             dimmed = _mix(color["muted"], color["tile"], 40)  # unavailable
             self.box(f"g{number}", tile, 9, color["pressed" if on else "tile"], color["accent" if on else "nav"])
+            icon_color = slot["color_on"] if on else slot["color_off"]
             if bar := dim_bars and on and slot.get("dim", -1) > 0:
                 height = max(DIM_BAR_MIN, (tile[3] * slot["dim"] + 50) // 100)
                 self.items[-1] |= {"bar": height, "bar_color": bar_color}
+                place = self.comps[f"g{number}i"]
+                if tile[1] + tile[3] - height < place["y"] + place["h"]:  # the accent is hard to read on the bar
+                    icon_color = color["text"]
             icon, label, info = "jmk" if slot.get("centered") else "ins"
-            icon_color = slot["color_on"] if on else slot["color_off"]
             self.text(f"g{number}{icon}", slot["icon"], dimmed if gone else icon_color)
             self.text(f"g{number}{label}", slot["label"], dimmed if gone else color["text"])
             info_color = _mix(color["accent"], color["text"], 85 if bar else 50) if on else color["muted"]

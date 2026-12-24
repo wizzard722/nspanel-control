@@ -12,6 +12,8 @@ const VERSION = "0.34.0b2";
 // What a panel with the custom firmware can show of RoomControl (custom_roompages.py), and the general choice.
 const ROOMCONTROL_PARTS = ["room", "house", "climate", "energy", "upcoming", "departure", "smoke"];
 let roomControlDefault = [];
+// Whether "nothing chosen" means the general choice: not on a panel whose profile has a choice of its own.
+let roomControlFollows = true;
 // NSPanel Easy documentation of each add-on (upstream docs site).
 const UPSTREAM_DOCS = "https://edwardtfn.github.io/NSPanel-Easy/";
 const ADDON_DOCS = {
@@ -2523,6 +2525,13 @@ Object.assign(TEXTS.en, {
   profile_panels_none: "No panel uses this profile yet.",
   panel_profile: "Profile",
   panel_area: "Area",
+  area_choose: "Choose an area",
+  area_saved: "Area changed in Home Assistant.",
+  area_switch_title: "The panel gets the profile {profile}",
+  area_switch: "{area} is a room of the profile {profile}. With this area the panel gets that profile, with its buttons and other settings. The panel keeps its own settings.",
+  area_confirm: "Change area and profile",
+  rc_follows: "RoomControl: follows the choice in the General tab.",
+  rc_needs_area: "{parts}: these need an area, and this panel has none.",
   panel_floor: "Floor",
   panel_state: "Status",
   panel_compat: "Compatibility",
@@ -2855,6 +2864,13 @@ Object.assign(TEXTS.nl, {
   profile_panels_none: "Nog geen paneel gebruikt dit profiel.",
   panel_profile: "Profiel",
   panel_area: "Ruimte",
+  area_choose: "Ruimte kiezen",
+  area_saved: "Ruimte gewijzigd in Home Assistant.",
+  area_switch_title: "Het paneel krijgt het profiel {profile}",
+  area_switch: "{area} is een ruimte van het profiel {profile}. Met deze ruimte krijgt het paneel dat profiel, met de knoppen en andere instellingen ervan. De eigen instellingen van het paneel blijven.",
+  area_confirm: "Ruimte en profiel wijzigen",
+  rc_follows: "RoomControl: volgt de keuze op het tabblad Algemeen.",
+  rc_needs_area: "{parts}: hiervoor is een ruimte nodig, en dit paneel heeft er geen.",
   panel_floor: "Etage",
   panel_state: "Status",
   panel_compat: "Compatibiliteit",
@@ -3370,7 +3386,7 @@ const CARDS = [
           const chosen = Array.isArray(v) ? v : String(v || "").split(",").map((x) => x.trim()).filter(Boolean);
           const parts = ROOMCONTROL_PARTS.filter((part) => chosen.includes(part));
           // The same as the general choice: keep following it
-          s.custom_roomcontrol = same(parts, ROOMCONTROL_PARTS.filter((part) => roomControlDefault.includes(part))) ? null : parts;
+          s.custom_roomcontrol = roomControlFollows && same(parts, ROOMCONTROL_PARTS.filter((part) => roomControlDefault.includes(part))) ? null : parts;
         },
       },
       {
@@ -3386,6 +3402,17 @@ const CARDS = [
       { ...plain("custom_alarm_exit_s", { number: { min: 1, max: 3600, mode: "box", unit_of_measurement: "s" } }), get: (s) => s.custom_alarm_exit_s ?? 30 },
       { ...plain("custom_alarm_entry_s", { number: { min: 1, max: 3600, mode: "box", unit_of_measurement: "s" } }), get: (s) => s.custom_alarm_entry_s ?? 30 },
     ],
+    note: (s, t) => {
+      const panel = t._mode === "panel" && t._main._panelById(t._id);
+      const needs = ["room", "climate", "upcoming"].filter((part) => (s.custom_roomcontrol ?? roomControlDefault).includes(part));
+      return [
+        roomControlFollows && (s.custom_roomcontrol ?? null) === null ? `<p class="note">${esc(t._t("rc_follows"))}</p>` : "",
+        panel && !panel.area_id && needs.length
+          ? `<p class="note warn">${esc(t._t("rc_needs_area", { parts: needs.map((part) => t._t(`o_rc_${part}`).split(":")[0]).join(", ") }))}
+               <button class="link" data-etab="overview">${esc(t._t("area_choose"))}</button></p>`
+          : "",
+      ].join("");
+    },
     summary: (s, t) => [t._t(`o_theme_${String(typeof s.custom_theme === "string" ? s.custom_theme : s.custom_theme?.base || "graphite").replace("-", "_")}`)],
   },
   {
@@ -3535,6 +3562,7 @@ class NSPanelEasyEditor extends HTMLElement {
     this._id = id;
     this._tab = tab || "settings";
     this._deleting = false;
+    this._area = null; // an area that waits for a yes, because the panel's profile changes with it
     this._diag = null;
     this._open = new Set();
     this._search = "";
@@ -3602,12 +3630,14 @@ class NSPanelEasyEditor extends HTMLElement {
         if (!profile) throw new Error(this._t("not_found"));
         this._data = profile;
         this._base = clone(profile.settings);
+        roomControlFollows = true;
         this._name_ = profile.name;
         this._areas_ = [...(profile.areas || [])];
       } else {
         const data = await this._ws({ type: "nspanel_easy/panel/get", entry_id: this._id });
         this._data = data;
         this._base = clone(data.effective);
+        roomControlFollows = (data.profile.custom_roomcontrol ?? null) === null;
         this._baseOwn = new Set(Object.keys(data.overrides));
         this._own = new Set(this._baseOwn);
       }
@@ -3632,6 +3662,8 @@ class NSPanelEasyEditor extends HTMLElement {
   }
 
   panelsChanged() {
+    const profile = this._mode === "panel" && this._main._panelById(this._id)?.profile_id;
+    if (profile && this._data && profile !== this._data.profile_id && !this.dirty) this._load(); // moved to another room
     if (this._tab === "diagnostics") this._loadDiagnostics();
     else if (this._tab !== "settings") this._render();
     this._main._renderHead();
@@ -3740,6 +3772,8 @@ class NSPanelEasyEditor extends HTMLElement {
       if (el) el.textContent = this._summary(card);
       const err = this.querySelector(`[data-err="${card.id}"]`);
       if (err) err.textContent = this._cardError(card) || "";
+      const note = card.note && this.querySelector(`[data-note="${card.id}"]`);
+      if (note) note.innerHTML = card.note(this._draft, this);
     }
     const bar = this.querySelector(".savebar");
     if (bar) {
@@ -3961,6 +3995,7 @@ class NSPanelEasyEditor extends HTMLElement {
                     : ""
                 }
                 ${card.fields.map((f, i) => `<div class="field" data-field="${card.id}:${i}" data-editable="${editable ? 1 : 0}"></div>`).join("")}
+                ${card.note ? `<div data-note="${card.id}">${card.note(this._draft, this)}</div>` : ""}
                 <div class="err" data-err="${card.id}">${esc(this._cardError(card) || "")}</div>
               </div>`
             : ""
@@ -4382,7 +4417,6 @@ class NSPanelEasyEditor extends HTMLElement {
     const rows = [
       ["panel_state", this._t(state)],
       ["panel_compat", this._t(`compat_${p.compatibility}`)],
-      ["panel_area", p.area || this._t("no_area")],
       ["panel_floor", p.floor || this._t("no_floor")],
       ["firmware", p.firmware || "-"],
       ["last_sent", this._main._ago(p.last_settings_sent)],
@@ -4390,6 +4424,7 @@ class NSPanelEasyEditor extends HTMLElement {
     return `
       <div class="grp open"><div class="grp-body pinfo">
         ${rows.map(([k, v]) => `<div class="kv"><span>${esc(this._t(k))}</span><span>${esc(v)}</span></div>`).join("")}
+        ${this._renderArea(p)}
         <div class="kv"><span>${esc(this._t("panel_profile"))}</span><span>
           <select id="eprofile" ${this.admin ? "" : "disabled"}>${options}</select>
           ${p.profile_id ? `<button class="link" data-open-profile="${esc(p.profile_id)}">${esc(this._t("edit_profile"))}</button>` : ""}
@@ -4399,6 +4434,51 @@ class NSPanelEasyEditor extends HTMLElement {
           <button class="link" data-nav="/config/devices/device/${esc(p.device_id)}">${esc(this._t("device"))}</button>
         </div>
       </div></div>`;
+  }
+
+  /** The area of the panel's device in Home Assistant; RoomControl's pages and the room's profile follow it. */
+  _renderArea(p) {
+    const chosen = this._area ?? p.area_id ?? "";
+    const areas = Object.values(this._hass?.areas || {}).sort((x, y) => String(x.name).localeCompare(String(y.name)));
+    const profile = this._area && this._areaProfile(p, this._area);
+    return `
+      <div class="kv"><span>${esc(this._t("panel_area"))}</span><span>
+        <select id="earea" aria-label="${esc(this._t("panel_area"))}" ${this.admin && !this._areaBusy ? "" : "disabled"}>
+          <option value="">${esc(this._t("no_area"))}</option>
+          ${areas.map((a) => `<option value="${esc(a.area_id)}" ${a.area_id === chosen ? "selected" : ""}>${esc(a.name)}</option>`).join("")}
+        </select></span></div>
+      ${
+        profile
+          ? `<div class="confirm"><b>${esc(this._t("area_switch_title", { profile: profile.name }))}</b>
+              <p>${esc(this._t("area_switch", { area: this._hass.areas[this._area]?.name || this._area, profile: profile.name }))}</p>
+              <div class="actions"><button class="link" data-eact="area-cancel">${esc(this._t("cancel"))}</button>
+              <button class="primary" data-eact="area-confirm">${esc(this._t("area_confirm"))}</button></div></div>`
+          : ""
+      }`;
+  }
+
+  /** The profile a panel gets by moving to this area, if it changes (rooms.py decides; ADR 0031). */
+  _areaProfile(p, areaId) {
+    const profiles = this._profiles || [];
+    const next = profiles.find((pr) => (pr.areas || []).includes(areaId));
+    const now = profiles.find((pr) => pr.profile_id === p.profile_id);
+    return next && next !== now && !(now && !(now.areas || []).length) ? next : null;
+  }
+
+  async _saveArea(areaId) {
+    const p = this._main._panelById(this._id);
+    this._areaBusy = true;
+    this._render();
+    try {
+      await this._ws({ type: "config/device_registry/update", device_id: p.device_id, area_id: areaId || null });
+      p.area_id = areaId || null; // the list of panels follows in a moment
+      this._main._toast(this._t("area_saved"));
+    } catch (err) {
+      this._main._toast(this._t("save_failed", { error: err?.message || err?.code || err }));
+    }
+    this._area = null;
+    this._areaBusy = false;
+    this._render();
   }
 
   // ----- events ---------------------------------------------------------
@@ -4452,6 +4532,11 @@ class NSPanelEasyEditor extends HTMLElement {
     } else if (el.dataset.eact === "room-remove") {
       this._areas_ = (this._areas_ || []).filter((a) => a !== el.dataset.area);
       this._render();
+    } else if (el.dataset.eact === "area-cancel") {
+      this._area = null;
+      this._render();
+    } else if (el.dataset.eact === "area-confirm") {
+      this._saveArea(this._area);
     } else if (el.dataset.eact === "cancel") {
       this._draft = clone(this._base);
       if (this._mode === "profile") {
@@ -4543,6 +4628,17 @@ class NSPanelEasyEditor extends HTMLElement {
       this._schedulePreview(0);
       return;
     }
+    if (ev.target.id === "earea") {
+      const p = this._main._panelById(this._id);
+      if (!this._areaProfile(p, ev.target.value)) {
+        await this._saveArea(ev.target.value);
+        return;
+      }
+      if (this.dirty) this._main._toast(this._t("unsaved_first")); // the settings load again with the other profile
+      else this._area = ev.target.value;
+      this._render();
+      return;
+    }
     if (ev.target.id === "eprofile") {
       try {
         await this._ws({ type: "nspanel_easy/panel/set_profile", entry_ids: [this._id], profile_id: ev.target.value });
@@ -4576,7 +4672,11 @@ class NSPanelEasyEditor extends HTMLElement {
         this._main._toast(this._t("saved_profile"));
       } else {
         const set = {};
-        for (const key of this._own) {
+        // A card can be the panel's own without each of its settings stored: a setting changed on it joins them
+        const changed = CARDS.filter((c) => c.keys.some((k) => this._own.has(k)))
+          .flatMap((c) => c.keys)
+          .filter((k) => !same(this._draft[k], this._base[k]));
+        for (const key of new Set([...this._own, ...changed])) {
           let value = this._draft[key];
           if (value === undefined) {
             // Not set in the profile either: store the value the card shows, so the card stays the panel's own

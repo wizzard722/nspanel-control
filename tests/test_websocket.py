@@ -52,6 +52,7 @@ async def test_panels(
         "device_id": panel_device.id,
         "name": "NSPanel Test",
         "area": "Woonkamer",
+        "area_id": "woonkamer",
         "floor": "Begane grond",
         "floor_level": 0,
         "firmware": "2026.12.0 (ESPHome 2026.11.0)",
@@ -96,6 +97,13 @@ async def test_subscribe(
     await hass.async_block_till_done()
     msg = await client.receive_json()
     assert msg["event"]["panels"][0]["available"] is False
+
+    # The device gets another area, here or elsewhere in Home Assistant.
+    area = ar.async_get(hass).async_create("Zolder")
+    dr.async_get(hass).async_update_device(config_entry.data["device_id"], area_id=area.id)
+    await hass.async_block_till_done()
+    msg = await client.receive_json()
+    assert msg["event"]["panels"][0]["area_id"] == area.id
 
     # Unloading the entry: new lists while its state changes.
     assert await hass.config_entries.async_unload(config_entry.entry_id)

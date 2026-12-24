@@ -204,6 +204,8 @@ editor. A room belongs to one profile. Then:
   the room type that fits the room and links it.
 - A panel whose device moves to another room takes that room's profile, if the panel used a room profile. A
   profile you picked for its own sake (without rooms) is never replaced.
+- You can choose a panel's area on its *Overview* tab. It changes the area of the device in Home Assistant; when the
+  panel gets another profile with it, the page asks first.
 
 See ADR 0031.
 

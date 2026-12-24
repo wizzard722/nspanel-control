@@ -9,12 +9,13 @@ from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.typing import ConfigType
 
 from . import rooms, upstream
-from .const import CONF_DEVICE_ID, CUSTOM_MODEL, DEVICE_MODELS, DOMAIN
+from .const import CONF_DEVICE_ID, CUSTOM_MODEL, DEVICE_MODELS, DOMAIN, SIGNAL_PANELS_UPDATED
 from .coordinator import NSPanelCoordinator
 from .custom_coordinator import CustomPanelCoordinator
 from .custom_release import async_setup_release
@@ -44,6 +45,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         if device is not None:
             async_discover_device(hass, device)
         if event.data["action"] == "update" and "area_id" in event.data.get("changes", {}):
+            async_dispatcher_send(hass, SIGNAL_PANELS_UPDATED)  # the page shows the area
             hass.async_create_task(rooms.async_follow_area(hass, event.data["device_id"]))
 
     hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, _device_registry_updated)

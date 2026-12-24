@@ -6,6 +6,11 @@
 - The preview and *Now on the panel* show the Bluetooth icon of firmware 0.13.7 beside the Wi-Fi icon when Home Assistant
   uses the panel as a Bluetooth proxy. The chips then move one place to the left, as on the panel.
 
+- Choose the area of a panel on its *Overview* tab. It is the area of the device in Home Assistant, so RoomControl's
+  pages follow it. When the panel gets another profile with it, the page asks first.
+- The *Custom firmware* card says when the chosen parts of RoomControl need an area and the panel has none, and when it
+  follows the *General* tab.
+
 **Changed**
 - With the QR code button on the home page, the QR code is no longer one of the pages you swipe through. It needs
   firmware 0.13.8.
@@ -14,6 +19,9 @@
 **Fixed**
 - Saving a panel's own *Custom firmware* card, for example after choosing a theme, no longer fails with *value must be
   one of [0, 1, 2]* when the profile has no choice for the thermostat's relay.
+- Changes on a card that was already the panel's own are saved again when the card got that setting later, such as the
+  parts of *RoomControl on the panel*: their ticks were gone after saving. A panel's choice also stays when it equals the
+  one in the *General* tab while its profile has another.
 
 ## v0.34.0b2 – QR button and swiping, test version for firmware 0.13.6
 

@@ -110,6 +110,7 @@ def _panel(hass: HomeAssistant, entry: NSPanelConfigEntry) -> dict[str, Any]:
         "device_id": device_id,
         "name": (device.name_by_user or device.name) if device else entry.title,
         "area": area.name if area else None,
+        "area_id": area.id if area else None,
         "floor": floor.name if floor else None,
         "floor_level": floor.level if floor else None,
         "firmware": device.sw_version if device else None,

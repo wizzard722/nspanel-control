@@ -14,6 +14,8 @@
 - The alarm page offers *Bypass* when the alarm supports it and one of the 4 places is free.
 
 **Changed**
+- Custom firmware: a screensaver time that is not shorter than the time after which the screen goes off is refused when
+  saving, because the screensaver would never show.
 - The alarm page shows no keypad while the alarm is off and can be armed without a code, and no modes while the alarm is
   unavailable.
 

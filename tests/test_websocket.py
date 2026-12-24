@@ -15,6 +15,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
 from custom_components.nspanel_easy.const import DOMAIN
+from custom_components.nspanel_easy.profiles import async_get_profile_store
 
 from .conftest import PREFIX
 
@@ -475,3 +476,36 @@ async def test_panel_live(
     assert result["page"] == "select" and result["render"] is None
     await client.send_json_auto_id({"type": f"{DOMAIN}/panel/live", "entry_id": "nope"})
     assert (await client.receive_json())["error"]["code"] == "not_found"
+
+
+async def test_screensaver_before_the_screen_goes_off(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    config_entry: MockConfigEntry,
+    hass_storage_profiles: Any,
+) -> None:
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
+
+    async def save(**settings: int) -> str | None:
+        await client.send_json_auto_id({"type": f"{DOMAIN}/profiles/save", "profile_id": "p1", "settings": settings})
+        return ((await client.receive_json()).get("error") or {}).get("code")
+
+    async def override(**data: Any) -> str | None:
+        await client.send_json_auto_id({"type": f"{DOMAIN}/panel/overrides", "entry_id": config_entry.entry_id, **data})
+        return ((await client.receive_json()).get("error") or {}).get("code")
+
+    assert await save(custom_idle_s=60) == "screensaver_too_late"  # the screen goes off after 60 s by default
+    assert await save(custom_idle_s=30) is None
+    assert await save(custom_idle_s=300, custom_sleep_s=0) is None  # never off
+    assert await override(set={"custom_sleep_s": 120}) == "screensaver_too_late"
+    assert "overrides" not in config_entry.options or not config_entry.options["overrides"]
+    assert await override(set={"custom_sleep_s": 600}) is None
+    assert await override(reset=["custom_sleep_s"]) is None
+    # Settings from before this check do not stop another change
+    store = await async_get_profile_store(hass)
+    await store.async_update_settings("p1", {"custom_sleep_s": 60})
+    assert await save(custom_idle_s=300, custom_sleep_s=60, custom_brightness=50) is None
+    assert await save(custom_idle_s=301) == "screensaver_too_late"
+    assert await override(set={"custom_brightness": 40}) is None

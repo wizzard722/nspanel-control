@@ -59,7 +59,7 @@ CONF_TIMER = "custom_timer"  # kitchen timer page in the page ring
 CONF_STOPWATCH = "custom_stopwatch"  # stopwatch page in the page ring (firmware 0.13.0)
 CONF_THERMOSTAT_RELAY = "custom_thermostat_relay"  # 0 = no thermostat on the panel, 1 or 2 = its relay
 CONF_TEMP_OFFSET = "custom_temp_offset"
-CONF_IDLE_S = "custom_idle_s"  # clock screensaver after this many seconds without a touch (0 = off)
+CONF_IDLE_S = "custom_idle_s"  # screensaver after this many seconds without a touch (0 = off)
 
 CUSTOM_ENTITY_PAGES = 4
 CUSTOM_ENTITY_ROWS = 8
@@ -983,6 +983,11 @@ def feature_calls(settings: Mapping[str, Any]) -> list[Call]:
 def stopwatch_call(settings: Mapping[str, Any]) -> Call:
     """The stopwatch page (firmware ADR 0044); firmware before 0.13.0 does not have this action."""
     return ("stopwatch_page", {"enabled": bool(settings.get(CONF_STOPWATCH))})
+
+
+def rest_times(settings: Mapping[str, Any]) -> tuple[int, int]:
+    """Seconds without a touch until the screensaver, and until the screen goes off; 0 = never."""
+    return int(settings.get(CONF_IDLE_S, 0) or 0), int(settings.get(CONF_SLEEP_S, 60) or 0)
 
 
 def screensaver_call(settings: Mapping[str, Any]) -> Call:

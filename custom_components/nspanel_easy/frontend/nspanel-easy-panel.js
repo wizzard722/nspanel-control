@@ -2900,7 +2900,7 @@ const entity = (key, domain) => ({
 const entityList = (key, max) => ({
   key,
   max,
-  selector: { entity: { multiple: true } },
+  selector: { entity: { multiple: true, reorder: true } },
   get: (s) => ids(s[key]),
   set: (s, v) => (s[key] = items(s[key], v)),
 });

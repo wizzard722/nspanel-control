@@ -8,6 +8,7 @@
 - *Upload display* refuses a panel whose firmware is not the version of the display file, also when several panels are
   selected, and says why: firmware before v0.11.0 cannot talk to the new display file, so its screen would stay dark.
   Each panel shows its own result.
+- Chips and the values on the home page can be dragged into another order with a handle.
 
 **Changed**
 - The integration is now called **NSPanel Control**. *NSPanel Easy* only means Edward Firmo's firmware and blueprint.

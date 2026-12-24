@@ -198,10 +198,13 @@ async def test_alarm_follows_its_entity_and_takes_modes(
 
     # The stopwatch page needs firmware 0.13.0: the action is only called when the panel has it
     assert not any("stopwatch" in item["detail"] for item in coordinator.log)
+    assert not any("qrcode_button" in item["detail"] for item in coordinator.log)
+    qrcode_button = async_mock_service(hass, "esphome", f"{PREFIX}_qrcode_button")
     stopwatch = async_mock_service(hass, "esphome", f"{PREFIX}_stopwatch_page")
     await store.async_update_settings("p1", {"custom_stopwatch": True})
     await hass.async_block_till_done(wait_background_tasks=True)
     assert stopwatch[-1].data == {"enabled": True}
+    assert qrcode_button[-1].data["enabled"] is False
     _event(hass, device.id, type="stopwatch", state="stopped", seconds="12")
     await hass.async_block_till_done()
     assert (coordinator.log[0]["kind"], coordinator.log[0]["detail"]) == ("stopwatch", "stopped 12")

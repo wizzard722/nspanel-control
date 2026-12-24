@@ -383,6 +383,7 @@ SETTINGS_SCHEMA = vol.Schema(
                 vol.Optional("title"): vol.All(str, vol.Length(max=64)),
                 vol.Optional("value"): vol.All(str, vol.Length(max=300)),
                 vol.Optional("entity"): _OPTIONAL_ENTITY,
+                vol.Optional("home_button"): bool,
             },
             extra=vol.ALLOW_EXTRA,
         ),

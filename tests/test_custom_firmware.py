@@ -401,6 +401,10 @@ def test_qrcode() -> None:
     assert cf.qrcode_call(settings, "x" * 201)[1] == {"title": "Guests", "value": "", "message": ""}
     assert cf.qrcode_call({}, "")[1]["value"] == ""
     assert cf.qrcode_entity(settings) == "input_text.qr"
+    assert cf.qrcode_button_call(settings)[1] == {"enabled": False, "icon": "", "color": -1, "label": "Guests"}
+    own = {"qrcode": {"home_button": True, "icon": "mdi:wifi"}, "custom_language": "nl"}
+    button = {"enabled": True, "icon": icon_char("mdi:wifi"), "color": -1, "label": "QR-code"}
+    assert cf.qrcode_button_call(own) == ("qrcode_button", button)
     assert cf.qrcode_entity({}) == ""
 
 

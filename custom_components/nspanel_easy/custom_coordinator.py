@@ -351,6 +351,9 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             await self._call(action, data, 0)
         await self._send_weather(cfg, weather)
         await self._call(*cf.qrcode_call(cfg, self._qr_value(cfg)), 0)
+        qrcode_button = cf.qrcode_button_call(cfg)
+        if self._has_action(qrcode_button[0]):
+            await self._call(*qrcode_button, 0)
         for action, data in utilities:
             await self._call(action, data, 0)
         if alarm := ca.alarm_entity(cfg):

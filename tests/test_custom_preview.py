@@ -153,6 +153,18 @@ async def test_grid(hass: HomeAssistant, layout: None) -> None:
     assert not [name for name in empty if name.startswith("g")]
 
 
+async def test_qr_button(hass: HomeAssistant, layout: None) -> None:
+    qrcode = {"title": "Guests", "value": "WIFI:S:guest;;", "home_button": True}
+    result = await cp.async_render(hass, {"qrcode": qrcode}, "home", NOW)
+    box, icon, label = (item for item in result["items"] if item["name"] == "qr")
+    assert (box["x"], box["y"], box["box"], box["border"], box["card"]) == (298, 179, TILE, NAV, "qrcode")
+    assert (icon["icon"], label["text"]) == ("mdi:qrcode", "Guests")
+    assert cp.remote_component("home", "qr") == "page:qrcode"
+    # Without a code, or switched off: no button
+    assert "qr" not in await _items(hass, {"qrcode": {**qrcode, "value": ""}})
+    assert "qr" not in await _items(hass, {"qrcode": {**qrcode, "home_button": False}})
+
+
 async def test_climate_and_media(hass: HomeAssistant, layout: None) -> None:
     climate = {"friendly_name": "Living", "temperature": 20.5, "min_temp": 10, "max_temp": 31, "hvac_modes": ["heat"]}
     hass.states.async_set("climate.a", "heat", climate)

@@ -112,6 +112,9 @@ _WAKEUP_TEXTS = {
     "nl": {"title": "Wekkers", "new": "Nieuwe wekker", "on": "Aan", "off": "Uit"},
     "en": {"title": "Alarm clocks", "new": "New alarm clock", "on": "On", "off": "Off"},
 }
+# The QR code button on home, on the tile place that the values never use.
+# shortcut: placed by hand, take it from layout.json once the pinned firmware has the button (0.13.5).
+QR_BUTTON = (298, 179, 134, 59)
 ART_COLOR = 0x7D7C  # the note on the media page
 
 DAYS = {
@@ -224,7 +227,7 @@ def remote_component(page: str, name: str) -> str | None:
     if name == "t_top":
         return None if page == "home" else "page:home"
     if page == "home":
-        return {"t_hwl": "hw_bt_left", "t_hwr": "hw_bt_right"}.get(name)
+        return {"t_hwl": "hw_bt_left", "t_hwr": "hw_bt_right", "qr": "page:qrcode"}.get(name)
     if page.removesuffix(SECOND) in GRIDS and (match := re.fullmatch(r"g(\d)[a-z]?", name)):
         return f"button0{int(match[1]) + _part(page) * TILES}"
     return None
@@ -353,6 +356,13 @@ class _Screen:
             if on or not self.picture:
                 self.box(name, [comp[key] for key in "xywh"], 0, color["accent" if on else "bg"])
         return [tile[0] for tile in tiles]
+
+    def qr_button(self, icon: str, label: str) -> None:
+        x, y, w, h = QR_BUTTON
+        self.box("qr", QR_BUTTON, 8, self.color["tile"], self.color["nav"])
+        text = {"name": "qr", "y": y, "h": h, "color": rgb565_hex(self.color["text"]), "align": "left"}
+        self.items.append({**text, "x": x + 8, "w": 32, "size": 32, "icon": glyph_icon(icon) or "mdi:qrcode"})
+        self.items.append({**text, "x": x + 45, "w": w - 51, "size": 20, "text": label, "bold": True})
 
     def grid(self, slots: Mapping[int, dict[str, Any]], part: int) -> None:
         color = self.color
@@ -522,6 +532,7 @@ def _links(
         return links
     links = {name: {"card": "datetime"} for name in ("t_time", "t_date")}
     links["i_weather"] = {"card": "home", "entity": entity["weather"]}
+    links["qr"] = {"card": "qrcode"}
     links["t_temp_out"] = {"card": "home", "entity": entity["outdoor"]}
     links["t_status"] = {"card": "home", "entity": entity["weather"]}
     for number, value in enumerate(tiles, start=1):
@@ -659,6 +670,9 @@ async def async_render(
                 for side, relay in zip(("left", "right"), relays, strict=True)
             )
             tiles = screen.home(panel_state, own, "Binnen" if language == "nl" else "Indoor", (left, right))
+            button = cf.qrcode_button_call(settings)[1]
+            if button["enabled"] and "qrcode" in ring:
+                screen.qr_button(button["icon"], button["label"])
             screen.top(panel_state["texts"].get("room", ""), total, shown, len(panel_state["chips"]))
         else:
             number = GRIDS[page.removesuffix(SECOND)]

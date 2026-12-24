@@ -3245,6 +3245,8 @@ const BUTTON_FIELDS = [
 ];
 // Of a hardware button, for the labels and bars of NSPanel Easy
 const EASY_LABEL = ["label_type", "color", "bar_always_visible"];
+// Of a hardware button, only shown on the custom firmware while it has a value: that firmware has no double press
+const EASY_BUTTON = ["state_entity", "double_click_action"];
 const HARDWARE_FIELDS = [
   ["entity", { entity: {} }],
   ["state_entity", { entity: {} }],
@@ -5198,7 +5200,7 @@ class NSPanelEasyEditor extends HTMLElement {
     const el = document.createElement("ha-selector");
     el.hass = this._hass;
     el.selector = field.object
-      ? this._objectSelector(field.object)
+      ? this._objectSelector(field.object, value)
       : field.labels
         ? {
             select: {
@@ -5221,10 +5223,11 @@ class NSPanelEasyEditor extends HTMLElement {
 
   /** Plain inputs when Home Assistant's selectors are not available. */
   /** HA's object selector with a form per item; the field labels are translated here. */
-  _objectSelector(spec) {
+  _objectSelector(spec, value) {
     const fields = {};
     for (const [name, selector, required] of spec.fields) {
       if (this._custom && EASY_LABEL.includes(name)) continue;
+      if (this._custom && !spec.multiple && EASY_BUTTON.includes(name) && !value?.[name]) continue;
       fields[name] = { label: this._t(`o_f_${name}`), selector, required: Boolean(required) };
     }
     return { object: { multiple: Boolean(spec.multiple), label_field: spec.fields[0][0], fields } };

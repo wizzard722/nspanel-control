@@ -99,6 +99,17 @@ bars.set(e._draft, true);
 assert.deepEqual(plain(e._draft.hardware.bars_pages), ["home", "qrcode"]);
 assert.ok(!e._renderCustom("").includes('data-xf="hw:bars"'));
 
+// The dialog of a hardware button: what the custom firmware has no use for shows only while it has a value
+const dialog = (custom, value) => {
+  e._main._panels[0].custom = custom;
+  const spec = vm.runInContext(`CARDS.find((c) => c.id === "hardware").fields.find((f) => f.key === "hw_left").object`, context);
+  return Object.keys(e._objectSelector(spec, value).object.fields).filter((k) => ["state_entity", "double_click_action"].includes(k));
+};
+assert.deepEqual(dialog(true, { entity: "light.a" }), []);
+assert.deepEqual(dialog(true, { state_entity: "light.b" }), ["state_entity"]);
+assert.deepEqual(dialog(false, {}), ["state_entity", "double_click_action"]);
+e._main._panels[0].custom = true;
+
 // Home: what is put on a place stays there, gaps too; the indoor temperature has a place like the values
 const shown = (e) => plain(e._items()).map((i) => (i?.indoor ? "in" : (i?.entity ?? null)));
 e = open({ home_values: [{ entity: "sensor.a", graph: true }, { entity: "sensor.b" }] });

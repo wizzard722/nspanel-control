@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The dialog of a hardware button no longer shows *State from another entity* and *Own actions on a double click* for a
+  panel on the custom firmware, unless you had filled them in. That firmware has no double press.
+
 ## v1.0.1 – Fixed places on home and dimming with the hardware buttons
 
 For panels with the [custom firmware](https://github.com/wizzard722/nspanel-custom-firmware). **Update the panel to

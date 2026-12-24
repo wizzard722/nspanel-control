@@ -34,6 +34,7 @@ from .const import (
     CONF_DECIMAL_SEPARATOR,
     CONF_DETAILS_DEBOUNCE,
     CONF_DETAILS_INTERVAL,
+    CONF_HOME_PLACES,
     CONF_HOME_VALUES,
     CONF_HOUSING_COLOR,
     CONF_ICON_COLOR_OFF,
@@ -55,7 +56,7 @@ from .const import (
     CONF_TIME_COLOR,
     CONF_TIME_FORMAT,
     CONF_WEATHER,
-    HOME_VALUE_COUNT,
+    CUSTOM_HOME_PLACES,
     HOUSING_COLORS,
 )
 from .custom_firmware import THEME_COLORS, THEMES
@@ -129,6 +130,7 @@ GROUPS: dict[str, list[str]] = {
         CONF_SHOW_OUTDOOR,
         CONF_SHOW_INDOOR,
         CONF_HOME_VALUES,
+        CONF_HOME_PLACES,
         CONF_WEATHER_MAX_FIRST,
         CONF_OUTDOOR_COLOR,
         CONF_INDOOR_COLOR,
@@ -279,7 +281,10 @@ SETTINGS_SCHEMA = vol.Schema(
         vol.Optional(CONF_WEATHER_MAX_FIRST): bool,
         vol.Optional(CONF_OUTDOOR_COLOR): _COLOR,
         vol.Optional(CONF_INDOOR_COLOR): _COLOR,
-        vol.Optional(CONF_HOME_VALUES): vol.All([_HOME_VALUE], vol.Length(max=HOME_VALUE_COUNT)),
+        vol.Optional(CONF_HOME_VALUES): vol.All([_HOME_VALUE], vol.Length(max=CUSTOM_HOME_PLACES)),
+        vol.Optional(CONF_HOME_PLACES): vol.All(
+            [vol.All(int, vol.Range(min=-1, max=CUSTOM_HOME_PLACES))], vol.Length(max=CUSTOM_HOME_PLACES)
+        ),
         vol.Optional(CONF_CHIPS): vol.All([_ENTITY_ITEM], vol.Length(max=CHIP_COUNT)),
         vol.Optional(CONF_BUTTON_PAGES): vol.All(
             [

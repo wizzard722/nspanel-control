@@ -51,7 +51,7 @@ firmware and changes nothing there.
 | `climate_page.py`, `page_values.py` | Climate chip and climate page; values of the climate and water heater pages |
 | `weather_pages.py`, `home_values.py`, `screen.py`, `utilities.py` | Weather pages; home values and graph page; screensaver and notifications; utilities page |
 | `actions.py` | Own actions of buttons, run as a script sequence |
-| `esphome_config.py`, `firmware.py` | The panel's ESPHome YAML and add-ons, a new YAML when there is none; build and install with progress (ADR 0016, 0022) |
+| `esphome_config.py`, `firmware.py` | The panel's ESPHome YAML and add-ons, a new YAML when there is none; build and install with progress; the add-ons follow the firmware the YAML builds (ADR 0016, 0022, 0047) |
 | `upstream.py` | The newest NSPanel Easy release on GitHub (ADR 0018) |
 | `backup.py`, `blueprint_export.py` | Integration backup and restore (JSON); export to blueprint automations, the reverse of the import (ADR 0021) |
 | `templates.py` | Ready-made profiles: a room type filled with an area's entities (ADR 0020) |

@@ -99,19 +99,32 @@ bars.set(e._draft, true);
 assert.deepEqual(plain(e._draft.hardware.bars_pages), ["home", "qrcode"]);
 assert.ok(!e._renderCustom("").includes('data-xf="hw:bars"'));
 
-// Home has no gaps
+// Home: what is put on a place stays there, gaps too; the indoor temperature has a place like the values
+const shown = (e) => plain(e._items()).map((i) => (i?.indoor ? "in" : (i?.entity ?? null)));
 e = open({ home_values: [{ entity: "sensor.a", graph: true }, { entity: "sensor.b" }] });
-e._moveItem(0, 1);
+assert.deepEqual(shown(e), ["in", "sensor.a", "sensor.b", null, null]);
+e._moveItem(1, 4);
+assert.deepEqual(shown(e), ["in", null, "sensor.b", null, "sensor.a"]);
 assert.deepEqual(plain(e._draft.home_values), [{ entity: "sensor.b" }, { entity: "sensor.a", graph: true }]);
-e._removeItem(0);
-assert.equal(e._slot, 1);
-
-// Every free place on home can be tapped, up to four values; a new value goes after the others
-e = open({ home_values: [{ entity: "sensor.a" }] });
-assert.deepEqual([...e._xStage().matchAll(/class="x-place empty[^>]*data-v="(\d)"/g)].map((m) => m[1]), ["1", "2", "3"]);
+assert.deepEqual(plain(e._draft.custom_home_places), [0, -1, 1, -1, 2]);
+assert.deepEqual([...e._xStage().matchAll(/class="x-place empty[^>]*data-v="(\d)"/g)].map((m) => m[1]), ["1", "3"]);
 e._slot = 3;
-e._putItem("sensor.b");
-assert.deepEqual(plain(e._draft.home_values).map((v) => v.entity), ["sensor.a", "sensor.b"]);
+e._putItem("sensor.c");
+assert.deepEqual(shown(e), ["in", null, "sensor.b", "sensor.c", "sensor.a"]);
+e._removeItem(2);
+assert.deepEqual([shown(e), e._slot], [["in", null, null, "sensor.c", "sensor.a"], 2]);
+e._removeItem(0);
+assert.equal(e._draft.show_indoor_temp, false);
+for (const entity of ["sensor.d", "sensor.e", "sensor.f"]) {
+  e._slot = e._items().indexOf(null);
+  e._putItem(entity);
+}
+assert.deepEqual(shown(e), ["sensor.d", "sensor.e", "sensor.f", "sensor.c", "sensor.a"]);
+assert.equal(e._slot, null); // full
+// A value that went away elsewhere leaves its place empty, a new one takes the first free place
+e._draft.home_values = [{ entity: "sensor.x" }];
+e._draft.custom_home_places = [-1, 3, 7];
+assert.deepEqual(shown(e), ["sensor.x", null, null, null, null]);
 
 // RoomControl's page: moving and hiding is stored by key, with the keys that are away
 e = open({}, {}, PARTS);
@@ -150,6 +163,15 @@ e._hass.states = { "lock.door": { state: "locked", attributes: {} }, "light.a": 
 e._hass.entities = { "lock.door": { area_id: "a" }, "light.a": { area_id: "a" } };
 e._addPage("b");
 assert.deepEqual(plain(e._choices(e._pageNow())), [{ title: "x_g_lights", items: [{ entity: "light.a", place: 0 }] }]);
+// Everything of the room is in the list, on every page; what belongs to a device itself comes last
+for (const [entity, more] of [["sensor.t", {}], ["camera.c", {}], ["sensor.rssi", { entity_category: "diagnostic" }], ["sensor.hidden", { hidden: true }]]) {
+  e._hass.states[entity] = { state: "1", attributes: {} };
+  e._hass.entities[entity] = { area_id: "a", ...more };
+}
+const titles = () => plain(e._choices(e._pageNow())).map((g) => g.title);
+assert.deepEqual(titles(), ["x_g_lights", "x_g_values", "x_g_other", "x_g_device"]);
+e._page = "home";
+assert.deepEqual(titles(), ["x_g_values", "x_g_lights", "x_g_other", "x_g_device"]);
 e._query = "door";
 assert.deepEqual(plain(e._choices(e._pageNow())), []);
 

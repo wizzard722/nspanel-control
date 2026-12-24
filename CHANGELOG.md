@@ -5,7 +5,17 @@
 - Choose per panel or profile not to show the weather page: open it in the settings screen and choose *Remove page*. The
   weather stays on home. The kitchen timer, stopwatch and alarm clocks pages already worked this way. Needs the custom
   firmware.
-- All free places for a value on home show a plus in the settings screen, not only the next one.
+- **A value on home stays where you put it**, with empty places in between if you like, and home can show five values:
+  the indoor temperature and four values, or five values without it. Needs custom firmware 1.0.1; older firmware keeps
+  filling the places in order. All free places show a plus in the settings screen, not only the next one.
+- **Relays without Home Assistant**: with *switch locally when Home Assistant is away* a button under the screen that
+  controls an entity switches its relay itself while Home Assistant is away. Needs custom firmware 1.0.1.
+- The list to choose from in the settings screen has everything of the room: also sensors for a button, other kinds of
+  entities, and last the settings and status of the devices. Locks are still not offered.
+- The **ESPHome** tab of a panel on the custom firmware shows only what that firmware has: the Bluetooth proxy. The
+  add-ons of NSPanel Easy, which would break its build, are gone there, and so is the offer to write a YAML of NSPanel
+  Easy for such a panel (ADR 0047).
+- The chips are drawn as small as the Wi-Fi icon, as custom firmware 1.0.1 shows them.
 - The chips are now set on the home page of the settings screen: tap their place at the top right of the screen, or
   *Chips* in the list beside it. The separate card is gone.
 - The settings screen for the custom firmware no longer shows the cards *Climate and water heater page values*,

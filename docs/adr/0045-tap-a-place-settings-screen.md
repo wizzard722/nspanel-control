@@ -14,11 +14,18 @@ chose the one that starts from an empty screen: tap a place, choose what goes th
 
 - The device model decides: a panel on the custom firmware gets the new screen, any other panel keeps the cards. A
   profile gets the new screen when all its panels are on the custom firmware, and a switch when it has both.
-- It is another view of the **same settings**. No key is added or moved for it, so existing profiles, the backup and the
-  drivers do not change. Only an empty place (below) is new: older versions do not accept it.
+- It is another view of the **same settings**. No key is moved for it, so existing profiles, the backup and the drivers
+  do not change. New are an empty place (below) and, in 1.0.1, `custom_home_places` and a fifth value on home: older
+  versions do not accept those.
 - The preview tells where the places are: `nspanel_easy/preview/render` answers `places` from the firmware's `layout.json`, so
   the page has no positions of its own. The alarm and the QR code share one place on home, a half each.
-- An empty place between two buttons is `{}` in `button_pages[].buttons`. The values on home close up, as on the panel.
+- An empty place between two buttons is `{}` in `button_pages[].buttons`.
+- Home has five places. `custom_home_places` says what is where: -1 nothing, 0 the indoor temperature, 1-5 a value of
+  `home_values`. A value without a place takes the first free one, so settings from before 1.0.1, from NSPanel Easy or
+  from another profile keep working. The rule is in `custom_firmware.home_places()` and once more in the page. Firmware
+  before 1.0.1 does not have the action `home_places` and fills the places in order; the editor draws them as they are
+  set and says so.
+- The list to choose from has everything of the room, by kind, with the settings and status of devices last.
 - The person adds and removes pages. Alarm clocks, kitchen timer, stopwatch and media player are pages of their own. The
   weather page is there by itself, as before; `custom_weather: false` leaves it out (1.0.1) by sending empty days. The
   thermostat opens from the top; the QR code and the alarm have a fixed place on home.

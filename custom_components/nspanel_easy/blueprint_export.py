@@ -55,6 +55,7 @@ from .const import (
     CONF_TIME_COLOR,
     CONF_TIME_FORMAT,
     CONF_WEATHER,
+    HOME_VALUE_COUNT,
 )
 from .details import CONF_TAP_BEHAVIOR
 from .entity_pages import (
@@ -133,7 +134,7 @@ def inputs(settings: Mapping[str, Any]) -> dict[str, Any]:
 
     fields = {"icon": "icon", "icon_color": "icon_color", "label_color": "label_color"}
     graph = {**fields, "graph": "graph", "graph_min": "graph_min", "graph_max": "graph_max"}
-    for n, value in enumerate(settings.get(CONF_HOME_VALUES) or [], start=1):
+    for n, value in enumerate((settings.get(CONF_HOME_VALUES) or [])[:HOME_VALUE_COUNT], start=1):
         _item(result, f"home_value{n:02d}", value, graph)
     for n, chip in enumerate(settings.get(CONF_CHIPS) or [], start=1):
         _item(result, f"chip{n:02d}", chip, {"icon": "icon", "icon_color": "icon_color", "inverted": "inverted"})

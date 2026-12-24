@@ -20,6 +20,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .custom_firmware import is_custom_model
 from .preview import async_get_preview_data
 from .preview import language as panel_language
 
@@ -60,6 +61,18 @@ SHOWN_SUBSTITUTIONS = (
     "min_idle_time",
     "cover_device_class",
     "interlock_wait_time",
+)
+# The only add-on of the own firmware that is a choice: the TFT upload and the thermostat are built in.
+CUSTOM_ADDONS = ("bluetooth_proxy",)
+# A line that is one package or file by itself, "name: <file>" or "- <file>": nothing else is ever commented out.
+_CUSTOM_LINE = (
+    r"(?P<item>-|(?!files?:|path:)\w+:)\s+(?P<prefix>(?:!include\s+)?[\"']?[^\s#\"'\[{{,]*?){}\.yaml"
+    r"(?P<suffix>(?:@[^\s\"'#]+)?[\"']?)(?=\s|$)"
+)
+_CUSTOM_MAIN = re.compile(r"^(?P<indent>\s+)" + _CUSTOM_LINE.format("nspanel_custom"))
+_CUSTOM_PACKAGE = re.compile(r"^[^#\n]*(?:nspanel_custom\.yaml|nspanel-custom-firmware)", re.M)
+_CUSTOM_ADDON = re.compile(
+    r"^(?P<indent>\s+)(?P<comment>#\s*)?(?P<rest>" + _CUSTOM_LINE.format("addon_bluetooth_proxy") + r".*)$"
 )
 _FILE = re.compile(r"^(?P<indent>\s*)(?P<comment>#\s*)?-\s*(?P<path>\S*?" + ADDON_PREFIX + r"(?P<addon>[a-z_]+)\.yaml)")
 _REF = re.compile(r"^\s*ref:\s*[\"']?(?P<ref>[^\s\"'#]+)", re.M)
@@ -143,6 +156,58 @@ def package(yaml_text: str) -> dict[str, str | None]:
     return {"source": "remote" if url else "local", "ref": ref["ref"] if url and ref else None}
 
 
+def is_custom(yaml_text: str | None, model: str | None) -> bool:
+    """Whether the configuration builds the own firmware; one that names neither firmware goes by the panel."""
+    if yaml_text and (_CUSTOM_PACKAGE.search(yaml_text) or _URL.search(yaml_text)):
+        return _CUSTOM_PACKAGE.search(yaml_text) is not None
+    return is_custom_model(model)
+
+
+def custom_addons(yaml_text: str) -> dict[str, bool]:
+    """The add-ons of the own firmware that the YAML includes, in whatever form."""
+    code = (line.split("#")[0] for line in yaml_text.splitlines())
+    return {CUSTOM_ADDONS[0]: any("addon_bluetooth_proxy.yaml" in line for line in code)}
+
+
+def custom_package(yaml_text: str) -> dict[str, str | None]:
+    """Where the own firmware's package comes from, with the branch or tag."""
+    main = next((m for line in yaml_text.splitlines() if (m := _CUSTOM_MAIN.match(line))), None)
+    ref = _REF.search(yaml_text)
+    remote = re.search(r"^[^#\n]*nspanel-custom-firmware", yaml_text, re.M)
+    if not remote:
+        return {"source": "local", "ref": None}
+    return {
+        "source": "remote",
+        "ref": main["suffix"].strip("@\"'") if main and "@" in main["suffix"] else ref["ref"] if ref else None,
+    }
+
+
+def set_custom_addons(yaml_text: str, wanted: Mapping[str, bool]) -> str:
+    """The YAML of the own firmware with its Bluetooth proxy on or off; only that line changes."""
+    on = bool(wanted.get(CUSTOM_ADDONS[0]))
+    if CUSTOM_ADDONS[0] not in wanted or custom_addons(yaml_text)[CUSTOM_ADDONS[0]] == on:
+        return yaml_text
+    lines = yaml_text.split("\n")
+    # From the same place, and of the same release, as the firmware itself
+    match = next((m for line in lines if (m := _CUSTOM_MAIN.match(line))), None)
+    if match is None:
+        raise AddonError("no_custom_line")
+    found = [_CUSTOM_ADDON.match(line) for line in lines]
+    if on:
+        item = "-" if match["item"] == "-" else "bluetooth_proxy:"
+        lines = [line for line, old in zip(lines, found, strict=True) if not old]  # a line switched off before
+        index = next(i for i, line in enumerate(lines) if _CUSTOM_MAIN.match(line))
+        lines.insert(index + 1, f"{match['indent']}{item} {match['prefix']}addon_bluetooth_proxy.yaml{match['suffix']}")
+        return "\n".join(lines)
+    for index, old in enumerate(found):
+        if old and not old["comment"] and (old["item"] == "-") == (match["item"] == "-"):
+            lines[index] = f"{old['indent']}# {old['rest']}"
+    new = "\n".join(lines)
+    if custom_addons(new)[CUSTOM_ADDONS[0]]:  # written in a form that has no line of its own
+        raise AddonError("no_custom_line")
+    return new
+
+
 def framework(config: Mapping[str, Any] | None) -> str | None:
     """The framework of the build (esp-idf or arduino), from the validated configuration."""
     esp32 = (config or {}).get("esp32")
@@ -201,12 +266,16 @@ async def async_panel_config(hass: HomeAssistant, device_id: str, prefix: str | 
     """Everything the NSPanels page shows of the panel's ESPHome configuration."""
     if (api := dashboard_api(hass)) is None:
         return {"status": "no_dashboard"}
+    panel = dr.async_get(hass).async_get(device_id)
+    model = panel.model if panel else None
     try:
         devices = await api.get_devices()
     except Exception:  # the dashboard is another process; any failure means unreachable
         return {"status": "unreachable"}
     if (device := find_device(devices, node_names(hass, device_id, prefix))) is None:
-        return {"status": "not_found", "new": await async_new_config_proposal(hass, api, device_id)}
+        # The configuration it can write is one of NSPanel Easy.
+        new = None if is_custom_model(model) else await async_new_config_proposal(hass, api, device_id)
+        return {"status": "not_found", "new": new}
     configuration = str(device.get("configuration") or "")
     result: dict[str, Any] = {
         "status": "ok",
@@ -221,7 +290,8 @@ async def async_panel_config(hass: HomeAssistant, device_id: str, prefix: str | 
             and device["current_version"] != device["deployed_version"]
         ),
         "platform": device.get("target_platform"),
-        "addons": dict.fromkeys(ADDONS, False),
+        "custom": is_custom(None, model),
+        "addons": dict.fromkeys(CUSTOM_ADDONS if is_custom(None, model) else ADDONS, False),
         "substitutions": {},
         "package": {"source": None, "ref": None},
         "framework": None,
@@ -234,9 +304,10 @@ async def async_panel_config(hass: HomeAssistant, device_id: str, prefix: str | 
         text = None
     result["backup"] = await async_last_backup(hass, configuration)
     if text is not None:
-        result["addons"] = addons(text)
+        result["custom"] = is_custom(text, model)
+        result["addons"] = custom_addons(text) if result["custom"] else addons(text)
         result["substitutions"] = substitutions(text)
-        result["package"] = package(text)
+        result["package"] = custom_package(text) if result["custom"] else package(text)
     try:
         result["framework"] = framework(await api.get_config(configuration))
     except Exception:  # validation can fail on a broken YAML; the rest is still useful
@@ -390,7 +461,13 @@ async def async_update_addons(
     old = await async_command(api, "devices/get_config", {"configuration": configuration})
     if not isinstance(old, str):
         raise AddonError("unreadable")
-    new = set_substitutions(set_addons(old, wanted), subs)
+    device = dr.async_get(hass).async_get(device_id)
+    if is_custom(old, device.model if device else None):
+        if (unknown := set(wanted) - set(CUSTOM_ADDONS)) or subs:  # a line of NSPanel Easy would break the build
+            raise AddonError(f"unknown_addon:{','.join(sorted(unknown | set(subs)))}")
+        new = set_custom_addons(old, wanted)
+    else:
+        new = set_substitutions(set_addons(old, wanted), subs)
     if new == old:
         return False
     store, data = await _backups(hass)
@@ -517,6 +594,9 @@ async def async_create_config(
     one (Home Assistant's ESPHome integration then picks it up from the dashboard). An existing secret is kept.
     """
     validate_addons(wanted, subs)
+    device = dr.async_get(hass).async_get(device_id)
+    if device is not None and is_custom_model(device.model):  # this writes a configuration of NSPanel Easy
+        raise AddonError("cannot_create")
     if (api := dashboard_api(hass)) is None:
         raise AddonError("no_dashboard")
     if find_device(await api.get_devices(), node_names(hass, device_id, prefix)) is not None:

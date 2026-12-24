@@ -584,6 +584,8 @@ async def ws_preview_render(hass: HomeAssistant, connection: ActiveConnection, m
         )
         if isinstance(coordinator := getattr(source, "runtime_data", None), CustomPanelCoordinator):
             own["wakeups"] = coordinator.wakeups or []
+        packs = custom_preview.packs(own)  # older firmware fills the places of home in order
+        own["editor"] = True
         page = msg["page"] if custom_preview.drawable(settings, msg["page"]) else "home"
         try:
             render = await custom_preview.async_render(hass, settings, page, panel=own)
@@ -591,7 +593,7 @@ async def ws_preview_render(hass: HomeAssistant, connection: ActiveConnection, m
             connection.send_error(msg["id"], "unavailable", str(err))
             return
         pages = custom_preview.editor_pages(settings)
-        shown = {"firmware": firmware, "firmwares": firmwares, "pages": pages}
+        shown = {"firmware": firmware, "firmwares": firmwares, "pages": pages, "packs": packs}
         connection.send_result(msg["id"], {**render, **shown, "pull": custom_preview.pull_page(settings, own)})
         return
     data = await async_get_preview_data(hass)

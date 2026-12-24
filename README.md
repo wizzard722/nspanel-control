@@ -237,7 +237,7 @@ Open a panel by its name or the cog.
   configuration, and the harmless substitutions (no passwords, keys or Wi-Fi names). See ADR 0016.
   With the ESPHome Device Builder, admins can also switch the NSPanel Easy add-ons here (one climate add-on,
   its relays, the climate backup, cover, display light, Bluetooth proxy, ESPectre, upload TFT). Only those
-  lines of the YAML change; the integration keeps the last five versions and can put the previous one back,
+  lines of the YAML change; for a panel on the custom firmware that is only its Bluetooth proxy (ADR 0047). The integration keeps the last five versions and can put the previous one back,
   and the Device Builder refuses the write if the file changed in the meantime. Build and install the
   firmware afterwards.
   **No configuration yet?** When the dashboard has no YAML for the panel, the tab offers to write one like the
@@ -262,14 +262,14 @@ Only administrators can change settings; other users see everything read-only.
 These panels, and the profiles that only they use, have a settings screen that starts from the panel's own screen
 (ADR 0045):
 
-- **Tap an empty place** and choose what goes there. The list has the entities of the panel's room; the search looks in
+- **Tap an empty place** and choose what goes there. The list has everything of the panel's room; the search looks in
   all of Home Assistant. Locks are not offered. Tap a button to rename, move or remove it, or drag it to another place;
   dragging it off the screen removes it. *Places 7 and 8* are the second part of a page.
 - **+ Page** adds a page of buttons, a list, the alarm clocks, the kitchen timer, the stopwatch or the media player. A
   page of buttons shows on the panel once it has a button.
 - **Remove page** takes a page off the panel. The weather page is there by itself when Home Assistant has a weather
   entity; without it the weather stays on home. Without the alarm clocks page an alarm clock still rings.
-- **Home** has up to 4 values, and fixed places for the chips (top right), the QR code and, from firmware 0.13.22, the alarm. The thermostat
+- **Home** has five places for values, of which the indoor temperature takes one, and fixed places for the chips (top right), the QR code and, from firmware 0.13.22, the alarm. The thermostat
   opens with a swipe down from the top, so it is above the screen and not among the pages.
 - **Pages that fill themselves** are RoomControl's. Hide or move their buttons, or choose *Make this page my own* to turn
   such a page into a page of your own that no longer follows RoomControl.

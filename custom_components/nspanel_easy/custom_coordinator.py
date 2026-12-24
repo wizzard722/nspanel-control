@@ -38,10 +38,11 @@ from . import home_values as hv
 from . import settings as s
 from . import utilities as ut
 from . import weather_pages as wp
+from .actions import HOLD_CUSTOM
 from .const import DOMAIN
 from .coordinator import NSPanelCoordinator
 from .entity_pages import UNAVAILABLE, format_value
-from .panel_hardware import ON_STATES, icon_char
+from .panel_hardware import ON_STATES, hardware_button, icon_char
 from .preview import panel_entities
 from .services import EVENT_MESSAGE_CLOSED
 from .utilities import rgb565
@@ -52,6 +53,7 @@ DETAILS_PAGE = "30"  # page number of the details page in the page event
 OWN_PAGE_NAMES = {"climate": "climate", "media": "media_player"}
 OWN_PAGES = {"climate": cs.CLIMATE_PAGE, "media_player": cs.MEDIA_PAGE}
 TIMER_PAGE = "34"
+HOLD_IDLE_S = 10  # back to home this long after the hardware buttons were last used on a lamp's page (ADR 0046)
 DETAIL_SENSOR, PAGE_SENSOR = OPEN_PAGE_SENSORS = ("_detailed_entity", "_current_page")  # what the panel has open
 SLIDER_CHECK_S = 2  # after a touch of the slider: the value the fan really took, also when its state did not change
 ALARM_CHECK_S = 4  # an alarm that did not react by then has refused the mode or the code
@@ -75,6 +77,8 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         self._rows: dict[str, list[tuple[int, int, Mapping[str, Any]]]] = {}
         self._details: tuple[str, str] | None = None  # entity and own icon of the details page shown
         self._details_name = ""  # the button's own name for that entity
+        self._details_idle = 0  # seconds without use before that page goes to home; 0 = as every page
+        self._holds: set[str] = set()  # hardware buttons whose hold opened a lamp's page
         self._details_unsub: Callable[[], None] | None = None
         self._utilities: dict[str, list[int]] = {}
         self._wake: set[str] = set()
@@ -253,6 +257,8 @@ class CustomPanelCoordinator(NSPanelCoordinator):
                 await self._show_details(
                     str(row["entity"]), "home", str(row.get("name") or ""), str(row.get("icon") or "")
                 )
+        elif event_type == "hw_button" and await self._hold(data):
+            pass
         elif event_type in ("tap", "hw_button"):
             if (click := cf.click_data(data)) is not None:
                 await self._handle_button_click(click)
@@ -480,7 +486,11 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             place, value = (int(data.get("page", -1)), int(data.get("slot", 0))), int(data.get("value", 0))
         except (TypeError, ValueError):
             return
-        button = next((b for page, slot, b in cf.used_slots(self.settings) if (page, slot) == place), {})
+        button: Mapping[str, Any]
+        if key := str(data.get("key") or ""):  # the hardware buttons on the lamp's details page (ADR 0046)
+            button = {"entity": key}
+        else:
+            button = next((b for page, slot, b in cf.used_slots(self.settings) if (page, slot) == place), {})
         if value < 1 or cf.dim_level(button, self._state, self._get_attr) < 0:
             return
         entity = str(button["entity"])
@@ -501,6 +511,28 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         finally:
             del self._dim_wanted[entity]
         self._record("button", f"dim {entity} {sent}%")
+
+    async def _hold(self, data: Mapping[str, Any]) -> bool:
+        """A hardware button held on a lamp opens the lamp's page at once; there the two buttons dim it (ADR 0046).
+
+        True when nothing else is to be done: also for the long press that follows on the release.
+        """
+        component = f"hw_bt_{data.get('button')}"
+        if data.get("action") != "hold":
+            opened = component in self._holds
+            self._holds.discard(component)
+            return opened and data.get("action") == "long"
+        self._holds.discard(component)
+        button = hardware_button(self.settings, component) or {}
+        if (
+            self._has_action("details_dim")
+            and button.get("hold_select") != HOLD_CUSTOM
+            and cf.dim_level(button, self._state, self._get_attr) >= 0
+        ):
+            self._holds.add(component)
+            name, icon = str(button.get("name") or ""), str(button.get("icon") or "")
+            await self._show_details(str(button["entity"]), "home", name, icon, HOLD_IDLE_S)
+        return True
 
     def _own_page(self, entity: str, default: str) -> str:
         """The number of the page that shows the details of an entity."""
@@ -567,13 +599,17 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         value, attributes = (state.state, state.attributes) if state else ("unavailable", {})
         for action, data in cd.slider_call(entity, value, attributes, self._language()):
             await self._call(action, data, 0)
+        if entity.startswith("light.") and self._has_action("details_dim"):
+            level = cf.dim_level({"entity": entity}, self._state, self._get_attr)
+            await self._call("details_dim", {"key": entity, "value": level, "idle_s": self._details_idle}, 0)
 
     async def _check_slider(self, entity: str) -> None:
         await asyncio.sleep(SLIDER_CHECK_S)
         if self._details and self._details[0] == entity:
             await self._send_slider(entity)
 
-    async def _show_details(self, entity_id: str, back: str, name: str, icon: str) -> None:
+    async def _show_details(self, entity_id: str, back: str, name: str, icon: str, idle_s: int = 0) -> None:
+        self._details_idle = idle_s
         if entity_id == ca.alarm_entity(self.settings):
             await self._call("alarm_open", {}, 0)  # the alarm has a page of its own
             self._record("details", f"open {entity_id}")

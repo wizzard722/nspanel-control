@@ -140,6 +140,19 @@ def test_slider() -> None:
     assert cd.slider_tap("light", "on", {}, "50") is None
 
 
+def test_brightness_slider() -> None:
+    """A lamp stays on: the slider of its page stops at 1%."""
+    lamp = {"supported_color_modes": ["brightness"]}
+    assert cd.slider_value("light", "on", {**lamp, "brightness": 128}) == 50
+    assert cd.slider_value("light", "on", {**lamp, "brightness": 1}) == 1
+    assert cd.slider_value("light", "off", lamp) == 0
+    assert cd.slider_value("light", "unavailable", lamp) == -1
+    assert cd.slider_value("light", "on", {"supported_color_modes": ["onoff"]}) is None
+    tap = cd.slider_tap("light", "on", lamp, "0")
+    assert tap is not None and (tap.service, tap.data) == ("light.turn_on", {"brightness_pct": 1})
+    assert cd.slider_call("light.a", "off", lamp, "nl")[0][1]["label"] == "Helderheid"
+
+
 def test_info() -> None:
     assert cd.info("light", {"brightness": 128}, "en", "°C") == "50 %"
     assert cd.info("cover", {"current_position": 40}, "nl", "°C") == "Positie 40 %"
@@ -291,4 +304,54 @@ async def test_fan_slider_on_the_panel(
     sent = len(slider)
     await coordinator._check_slider("fan.bad")
     assert len(slider) == sent
+    await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+async def _held(hass: HomeAssistant, device_id: str, action: str, button: str = "left") -> None:
+    _event(hass, device_id, type="hw_button", button=button, action=action)
+    await hass.async_block_till_done()
+
+
+async def test_hold_opens_the_lamp(
+    hass: HomeAssistant, config_entry: MockConfigEntry, custom_device: dr.DeviceEntry, hass_storage_profiles: Any
+) -> None:
+    """Holding a hardware button opens its lamp's page, where the two buttons dim it (ADR 0046)."""
+    profile = hass_storage_profiles["nspanel_easy.profiles"]["data"]["profiles"]["p1"]
+    profile["settings"]["hardware"] = {
+        "left": {"entity": "light.a"},
+        "right": {"entity": "light.a", "hold_select": "custom", "hold_action": []},
+    }
+    calls = {
+        a: async_mock_service(hass, "esphome", f"{PREFIX}_{a}") for a in (*ACTIONS, "details_slider", "details_dim")
+    }
+    turn_on = async_mock_service(hass, "light", "turn_on")
+    lamp = {"supported_color_modes": ["brightness"]}
+    hass.states.async_set("light.a", "on", {**lamp, "brightness": 128})
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    opened, dims = calls["details_show"], calls["details_dim"]
+
+    # It opens while the button is held; the long press on the release does not open it again
+    await _held(hass, custom_device.id, "hold")
+    assert [call.data["key"] for call in opened] == ["light.a"]
+    assert dims[-1].data == {"key": "light.a", "value": 50, "idle_s": 10}
+    await _held(hass, custom_device.id, "long")
+    assert len(opened) == 1
+    # The panel dims, and the page follows the lamp with the same time to go back
+    _event(hass, custom_device.id, type="dim", key="light.a", value="45")
+    await hass.async_block_till_done()
+    assert turn_on[-1].data == {"entity_id": "light.a", "brightness_pct": 45}
+    hass.states.async_set("light.a", "off", lamp)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert dims[-1].data == {"key": "light.a", "value": 0, "idle_s": 10}
+    # A long press without a hold, as older firmware sends it, still opens the page
+    await _held(hass, custom_device.id, "long")
+    assert len(opened) == 2 and dims[-1].data["idle_s"] == 0
+
+    # Not with own actions, or when the lamp cannot dim
+    await _held(hass, custom_device.id, "hold", "right")
+    hass.states.async_set("light.a", "on", {"supported_color_modes": ["onoff"]})
+    await _held(hass, custom_device.id, "hold")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert len(opened) == 2 and dims[-1].data["value"] == -1
     await hass.config_entries.async_unload(config_entry.entry_id)

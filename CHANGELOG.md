@@ -14,6 +14,11 @@
   as a page you can remove. Gone too: the zone for the sun and the calibration reference, which that firmware does not
   use, and, unless you had filled them in, the relay of the panel's own thermostat and the entities of the panel's own
   relays and thermostat. Stored settings are kept, and panels on NSPanel Easy keep all their cards.
+- Hold a hardware button to dim its lamp (ADR 0046): the lamp's page opens while you hold the button. There the left
+  button dims and the right one brightens, by a short press or by holding it, from 1% to 100%. After 10 seconds without
+  use the panel goes back to home. This needs new custom firmware with the action `details_dim`. A button with own
+  actions on a hold keeps those.
+- The page of a lamp that can dim has a slider for its brightness (custom firmware 0.13.17 and newer).
 - The panel's own temperature, relays and thermostat are found by their unique ID, so they are also found after you
   renamed them.
 

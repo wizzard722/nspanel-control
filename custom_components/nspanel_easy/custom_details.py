@@ -11,6 +11,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from homeassistant.components.light import brightness_supported
+
 from .panel_hardware import ON_STATES, icon_char
 
 LABELS: dict[str, dict[str, str]] = {
@@ -38,6 +40,7 @@ LABELS: dict[str, dict[str, str]] = {
         "target": "Target",
         "position": "Position",
         "speed": "Speed",
+        "brightness": "Brightness",
         "volume": "Volume",
     },
     "nl": {
@@ -64,6 +67,7 @@ LABELS: dict[str, dict[str, str]] = {
         "target": "Doel",
         "position": "Positie",
         "speed": "Snelheid",
+        "brightness": "Helderheid",
         "volume": "Volume",
     },
 }
@@ -162,6 +166,11 @@ def _fan_buttons(on: bool, attributes: Mapping[str, Any], slider: bool) -> list[
 
 def slider_value(domain: str, state: str, attributes: Mapping[str, Any]) -> int | None:
     """The value of the slider (firmware ADR 0054): 0-100, -1 while unavailable; None: the entity has no slider."""
+    if domain == "light" and brightness_supported(attributes.get("supported_color_modes")):
+        if state in ("unavailable", "unknown"):
+            return -1
+        brightness = _number(attributes.get("brightness")) if state == "on" else None
+        return 0 if brightness is None else max(1, min(100, round(brightness / 2.55)))
     if domain != "fan" or not int(attributes.get("supported_features") or 0) & FAN_SPEED:
         return None
     if state in ("unavailable", "unknown"):
@@ -171,20 +180,22 @@ def slider_value(domain: str, state: str, attributes: Mapping[str, Any]) -> int 
 
 def slider_call(key: str, state: str, attributes: Mapping[str, Any], language: str) -> list[tuple[str, dict[str, Any]]]:
     """details_slider for an entity with a percentage to set; details_show takes the slider away."""
-    value = slider_value(key.split(".")[0], state, attributes)
-    return (
-        [] if value is None else [("details_slider", {"key": key, "label": _label("speed", language), "value": value})]
-    )
+    domain = key.split(".")[0]
+    value = slider_value(domain, state, attributes)
+    label = _label("brightness" if domain == "light" else "speed", language)
+    return [] if value is None else [("details_slider", {"key": key, "label": label, "value": value})]
 
 
 def slider_tap(domain: str, state: str, attributes: Mapping[str, Any], value: Any) -> Button | None:
-    """What the value chosen on the slider does; 0 turns the fan off."""
+    """What the value chosen on the slider does; 0 turns a fan off, a lamp stays on."""
     if slider_value(domain, state, attributes) is None:
         return None
     try:
         percentage = max(0, min(100, int(value)))
     except (TypeError, ValueError):
         return None
+    if domain == "light":
+        return Button("", "brightness", "light.turn_on", {"brightness_pct": max(1, percentage)})
     return Button("", "speed", "fan.set_percentage", {"percentage": percentage})
 
 

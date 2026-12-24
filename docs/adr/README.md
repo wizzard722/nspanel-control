@@ -50,3 +50,4 @@ set the status to *Proposed* until it is accepted.
 | [0043](0043-alarm-page-with-answers.md) | The alarm page says why a code is refused | Accepted |
 | [0044](0044-curtains-and-screens.md) | Curtains and screens in their button and on a page of their own | Accepted |
 | [0045](0045-tap-a-place-settings-screen.md) | Panels on the custom firmware get a settings screen of their own | Accepted |
+| [0046](0046-hardware-buttons-dim-on-the-lamps-page.md) | The hardware buttons dim on the page of the lamp | Accepted |

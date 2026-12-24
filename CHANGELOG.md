@@ -60,6 +60,9 @@ restoring it.
 - Custom firmware: a screensaver time that is not shorter than the time after which the screen goes off is refused when
   saving, because the screensaver would never show.
 - Custom firmware: the alarm page shows no keypad while the alarm is off and can be armed without a code.
+- Custom firmware 1.0.0 subtracts the heat of the panel itself from its temperature (the entity *Self-heating*). Did you
+  set *Temperature sensor offset* to correct that heat? Then set it back to 0 once *Self-heating* has a value, or it
+  counts twice. Your offset is not changed for you.
 - *Upload display* says so when the display file cannot be downloaded. Custom firmware panels get the display file of
   firmware release v1.0.0, and the HMI editor follows its layout.
 

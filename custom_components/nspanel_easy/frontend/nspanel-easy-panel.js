@@ -2257,6 +2257,7 @@ Object.assign(TEXTS.en, {
   x_home_buttons: "Home buttons",
   x_home: "Home page",
   x_list: "List {n}",
+  x_offset_note: "From firmware 1.0.0 the panel subtracts its own heat (Self-heating). Was the temperature offset meant for that? Set it back to 0 once Self-heating has a value.",
   x_theme: "Theme, pages and times",
   x_climate: "Thermostat",
   x_pull: "Thermostat: swipe down",
@@ -2703,6 +2704,7 @@ Object.assign(TEXTS.nl, {
   x_home_buttons: "Startknoppen",
   x_home: "Startpagina",
   x_list: "Lijst {n}",
+  x_offset_note: "Vanaf firmware 1.0.0 trekt het paneel zijn eigen warmte er zelf af (Self-heating). Was de correctie van de temperatuursensor daarvoor? Zet die dan weer op 0 zodra Self-heating een waarde heeft.",
   x_theme: "Thema, pagina's en tijden",
   x_climate: "Thermostaat",
   x_pull: "Thermostaat: van boven omlaag vegen",
@@ -4509,7 +4511,7 @@ class NSPanelEasyEditor extends HTMLElement {
         <span class="grp-sum">${esc(this._t("x_other_sum"))}</span></span><ha-icon class="chev" icon="mdi:chevron-down"></ha-icon></button>
         ${
           this._open.has("x_other")
-            ? `<div class="grp-body fields">${this._fields("custom", ["custom_language", "custom_thermostat_relay", "custom_temp_offset"])}
+            ? `<div class="grp-body fields">${this._fields("custom", ["custom_language", "custom_thermostat_relay", "custom_temp_offset"])}<p class="note">${esc(this._t("x_offset_note"))}</p>
               ${this._fields("display", ["temperature_unit", "decimal_separator", "housing_color"])}
               ${this._fields("tap", ["button_tap_behavior"])}${this._fields("system", ["automation_button_action", "sun_zone"])}
               ${this._fields("panel_parts", ["temp_calibration_entity", "relay1_entity", "relay2_entity", "thermostat_entity"])}${this._fields("screensaver", ["wake_up_sensors"])}</div>`

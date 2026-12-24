@@ -2308,6 +2308,7 @@ Object.assign(TEXTS.en, {
   x_g_roomcontrol: "RoomControl",
   x_values: "Values under the clock",
   x_add_value: "Add a value",
+  x_home_order: "The panel fills the bottom row first, from left to right, then the row above it.",
   x_fixed: "Fixed places",
   x_weather: "Weather",
   x_on: "On",
@@ -2765,6 +2766,7 @@ Object.assign(TEXTS.nl, {
   x_g_roomcontrol: "RoomControl",
   x_values: "Waarden onder de klok",
   x_add_value: "Waarde toevoegen",
+  x_home_order: "Het paneel vult eerst de onderste rij, van links naar rechts, en daarna de rij erboven.",
   x_fixed: "Vaste plekken",
   x_weather: "Weer",
   x_on: "Aan",
@@ -4630,7 +4632,7 @@ class NSPanelEasyEditor extends HTMLElement {
       if (text) items.push({ name, x, y, w, h, box: "#181c28", radius: 9 }, { name, x: x + 8, y: y + h / 2 - 12, w: w - 16, h: 24, size: 20, align: "left", color: "#e8ecf2", text });
     };
     if (pg.places) this._items(pg).slice(this._part * 6, this._part * 6 + 6).forEach((b, i) => box(grid[i], `g${i + 1}`, b && (b.name || this._name(b.entity))));
-    else if (pg.id === "home") [...this._items(pg), null].slice(0, 4).forEach((b, i) => box([14 + 142 * (i % 3), i < 3 ? 246 : 179, 134, 59], `v${i + 1}`, b && (b.name || this._name(b.entity))));
+    else if (pg.id === "home") Array.from({ length: 4 }, (_, i) => this._items(pg)[i]).forEach((b, i) => box([14 + 142 * (i % 3), i < 3 ? 246 : 179, 134, 59], `v${i + 1}`, b && (b.name || this._name(b.entity))));
     else if (pg.kind === "e") {
       ids(this._draft.entity_pages?.[pg.n - 1]?.entities).slice(0, 8).forEach((e, i) => box([12 + 220 * (i % 2), 33 + 70 * Math.floor(i / 2), 212, 62], `r${i}`, this._name(e)));
     }
@@ -4657,7 +4659,11 @@ class NSPanelEasyEditor extends HTMLElement {
           const value = drawn?.card?.startsWith("home_value_") ? Number(drawn.card.slice(-1)) - 1 : r.sketch && drawn ? Number(name.slice(1)) - 1 : null;
           if (value !== null) id = value;
           else if (drawn) id = "in";
-          else if (list.length < 4 && Object.keys(r.places).filter((n) => n[0] === "v" && !r.items.some((i) => i.name === n))[0] === name) [id, empty] = [list.length, true];
+          else {
+            const free = Object.keys(r.places).filter((n) => n[0] === "v" && !r.items.some((i) => i.name === n));
+            const at = list.length + free.indexOf(name);
+            if (at < 4) [id, empty] = [at, true];
+          }
         }
       } else if (pg.places) {
         id = this._part * 6 + Number(name.slice(1)) - 1;
@@ -4720,6 +4726,7 @@ class NSPanelEasyEditor extends HTMLElement {
   _xPicker(pg, at, item) {
     return `<h2>${esc(this._t("x_what", { n: at + 1 }))}</h2>
       <input class="search" type="search" data-xc="query" placeholder="${esc(this._t("x_search"))}" aria-label="${esc(this._t("x_search"))}" value="${esc(this._query)}" />
+      ${pg.id === "home" && !item ? `<p class="note">${esc(this._t("x_home_order"))}</p>` : ""}
       ${item ? `<button class="link" data-x="keep"><ha-icon icon="mdi:arrow-left"></ha-icon>${esc(item.name || this._name(item.entity))}</button>` : ""}
       <div class="x-list" data-xlist>${this._choiceList(pg)}</div>`;
   }

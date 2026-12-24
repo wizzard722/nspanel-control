@@ -106,6 +106,13 @@ assert.deepEqual(plain(e._draft.home_values), [{ entity: "sensor.b" }, { entity:
 e._removeItem(0);
 assert.equal(e._slot, 1);
 
+// Every free place on home can be tapped, up to four values; a new value goes after the others
+e = open({ home_values: [{ entity: "sensor.a" }] });
+assert.deepEqual([...e._xStage().matchAll(/class="x-place empty[^>]*data-v="(\d)"/g)].map((m) => m[1]), ["1", "2", "3"]);
+e._slot = 3;
+e._putItem("sensor.b");
+assert.deepEqual(plain(e._draft.home_values).map((v) => v.entity), ["sensor.a", "sensor.b"]);
+
 // RoomControl's page: moving and hiding is stored by key, with the keys that are away
 e = open({}, {}, PARTS);
 e._openPage("room0");

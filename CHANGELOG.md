@@ -15,6 +15,8 @@
 - *Upload display* refuses a panel whose firmware is not the version of the display file, also when several panels are
   selected, and says why: firmware before v0.11.0 cannot talk to the new display file, so its screen would stay dark.
   Each panel shows its own result.
+- Chips and the values on the home page can be dragged into another order with a handle.
+- Custom firmware: the live preview and *Now on the panel* also draw the kitchen timer page, with the time that is left.
 
 **Changed**
 - Custom firmware: the default theme is `graphite`, the dark colours of the mockups, instead of dark blue. A panel
@@ -22,6 +24,11 @@
 - The integration is now called **NSPanel Control**. *NSPanel Easy* only means Edward Firmo's firmware and blueprint.
   The domain stays `nspanel_easy`: panels, profiles, entities, actions and automations are unchanged (ADR 0034).
 - The GitHub repository is now `wizzard722/nspanel-control`.
+
+**Fixed**
+- Custom firmware: a chip, button or home value without an icon of its own showed "!", "?" or "i", on the panel and in
+  the preview. Items without an icon of their own, also on the entity pages, now get the icon Home
+  Assistant itself shows for the entity.
 
 ## v0.31.0 – Preview of the custom firmware
 

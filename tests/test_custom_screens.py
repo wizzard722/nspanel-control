@@ -109,7 +109,7 @@ def test_texts_in_tile_form() -> None:
     }
 
     def config(fmt: Any) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
-        calls = cf.config_calls(settings, "", states, lambda _e, _n: None, str, "1", fmt=fmt)
+        calls = cf.config_calls(settings, "", states, lambda _e, _n: None, lambda _e, own: own, str, "1", fmt=fmt)
         texts = {data["field"]: data["value"] for action, data in calls if action == "home_text"}
         values = [data for action, data in calls if action == "home_value"]
         return texts, values, [data for action, data in calls if action == "slot"]

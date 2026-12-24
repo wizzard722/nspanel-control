@@ -2,7 +2,8 @@
 
 The places, fonts, theme roles and tiles come from the firmware's own ``layout/layout.json``; what is on the screen
 comes from the actions the integration sends to such a panel (``custom_firmware`` and ``custom_screens``), replayed
-here the way the firmware draws them (its ``draw_home``, ``draw_grid``, ``draw_climate`` and ``draw_media``).
+here the way the firmware draws them (its ``draw_home``, ``draw_grid``, ``draw_timer``, ``draw_climate`` and
+``draw_media``).
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ from .const import BUTTON_PAGES
 from .custom_layout import LayoutError, async_layout
 from .custom_release import CUSTOM_REF
 from .entity_pages import UNAVAILABLE, format_value
+from .ha_icons import async_load, ha_icon
 from .hardware import icon_char
 from .preview import async_get_preview_data, housing_color
 from .preview_pages import glyph_icon, rgb565_hex
@@ -42,7 +44,8 @@ FIRMWARES = (EASY, CUSTOM)
 GRIDS = {"homebuttons": 0, **{page: number for number, page in enumerate(BUTTON_PAGES, start=1)}}
 SECOND = "-2"
 TILES = 6
-PAGES = ("home", *(page + part for page in GRIDS for part in ("", SECOND)), "climate", "media")  # those drawn
+TIMER = "timer"  # the kitchen timer page (firmware ADR 0032)
+PAGES = ("home", *(page + part for page in GRIDS for part in ("", SECOND)), TIMER, "climate", "media")  # those drawn
 
 # Page numbers in the firmware's page event (its docs/api.md) -> the integration's page names.
 PAGE_NAMES = {
@@ -58,7 +61,7 @@ PAGE_NAMES = {
     "31": "qrcode",
     "32": "utilities",
     "33": "graph",
-    "34": "timer",
+    "34": TIMER,
     "35": "alarm",
     "36": "countdown",
     "37": "climate",
@@ -69,7 +72,7 @@ PAGE_NAMES = {
 # layout.json has no text alignment (the generator's "xcen").
 # shortcut: these follow tools/gen_pages.py by hand, drop them once layout.json has it.
 _RIGHT = re.compile(r"t_temp_out|t_status|t_hr\dv|t_mlen|t_mvol")
-_CENTER = re.compile(r"g\d[jmk]|t_h(label|set|now)")
+_CENTER = re.compile(r"g\d[jmk]|t_h(label|set|now)|t_tleft|t_tstate|b_t\d")
 _LEFT_ICON = re.compile(r"g\di")
 _BOLD = ("Inter20", "Inter26", "Inter44", "Inter60", "Inter110")  # drawn semi-bold (the firmware's make_fonts.py)
 _ROLE_KEYS = {
@@ -80,6 +83,10 @@ _ROLE_KEYS = {
     "text": "text_color",
     "muted": "muted",
     "pressed": "tile_pressed",
+}
+_TIMER_TEXTS = {
+    "nl": {"title": "Kookwekker", "finished": "Tijd is om", "started": "Loopt", "paused": "Gepauzeerd"},
+    "en": {"title": "Timer", "finished": "Time is up", "started": "Running", "paused": "Paused"},
 }
 UNAVAILABLE_COLOR = 0x4208
 ART_COLOR = 0x7D7C  # the note on the media page
@@ -145,6 +152,8 @@ def live_pages(settings: Mapping[str, Any], panel: Mapping[str, str] | None = No
             pages.append(page)
         if (number, 1) in used:
             pages.append(page + SECOND)
+    if settings.get(cf.CONF_TIMER):
+        pages.append(TIMER)
     if cs.ring_climate(settings, panel or {}):
         pages.append("climate")
     if cs.media_entity(settings):
@@ -165,7 +174,6 @@ def _other_pages(settings: Mapping[str, Any], qrcode_value: str) -> int:
             bool,
             (
                 utilities_enabled(settings),
-                settings.get(cf.CONF_TIMER),
                 settings.get(cf.CONF_THERMOSTAT_RELAY),
                 ca.alarm_entity(settings),
                 cf.qrcode_call(settings, qrcode_value)[1]["value"],
@@ -174,8 +182,21 @@ def _other_pages(settings: Mapping[str, Any], qrcode_value: str) -> int:
     )
 
 
-def remote_component(page: str, name: str) -> str | None:
-    """The component a tap on a drawn part clicks, as preview.remote_component does for NSPanel Easy."""
+def clock_text(seconds: int) -> str:
+    """The time left as the firmware's mmss() writes it."""
+    minutes, rest = divmod(seconds, 60)
+    return f"{minutes // 60}:{minutes % 60:02}:{rest:02}" if seconds >= 3600 else f"{minutes:02}:{rest:02}"
+
+
+def remote_component(page: str, name: str, ring: Sequence[str] = ()) -> str | None:
+    """The component a tap on a drawn part clicks, as preview.remote_component does for NSPanel Easy.
+
+    "ring": the panel's live_pages(), for the timer page's own previous and next buttons.
+    """
+    if name == "b_thome":
+        return "page:home"
+    if name in ("b_tprev", "b_tnext") and page in ring:
+        return f"page:{ring[(ring.index(page) + (1 if name == 'b_tnext' else -1)) % len(ring)]}"
     if name == "t_top":
         return None if page == "home" else "page:home"
     if page == "home":
@@ -310,6 +331,20 @@ class _Screen:
             info_color = _mix(color["accent"], color["text"], 50) if on else color["muted"]
             self.text(f"g{number}{info}", slot.get("info", ""), info_color)
 
+    def timer(self, state: str, left: int, texts: Mapping[str, str]) -> None:
+        """The timer page still has its own buttons and title, and no top bar."""
+        shown = {
+            "t_ttitle": texts["title"],
+            "t_tleft": clock_text(left),
+            "t_tstate": texts.get(state, ""),
+            "b_tstart": icon_char("mdi:pause" if state == "started" else "mdi:play"),
+        }
+        for name, comp in self.comps.items():
+            if (role := comp.get("bg") or "bg") != "bg":
+                self.box(name, [comp[key] for key in "xywh"], 0, self.color[role])
+            accent = name == "t_tleft" and state == "finished"
+            self.text(name, shown.get(name, comp.get("txt") or ""), self.color["accent"] if accent else None)
+
     def climate(self, data: Mapping[str, Any], dutch: bool, separator: str) -> None:
         color, has_target = self.color, data["high"] > data["low"]
         level = (data["target"] - data["low"]) / (data["high"] - data["low"]) if has_target else -1
@@ -406,6 +441,8 @@ def _links(
 
     "tiles": the values on home; "entity": the weather, outdoor, indoor, climate and media entity.
     """
+    if page == TIMER:
+        return {name: {"card": "custom"} for name in ("t_ttitle", "t_tleft", "t_tstate")}
     if page in ("climate", "media"):
         return {"": {"card": "page_values" if page == "climate" else "custom", "entity": entity[page]}}
     if page != "home":
@@ -437,11 +474,12 @@ async def async_render(
 ) -> dict[str, Any]:
     """What a panel with the custom firmware shows on one of PAGES, in the form preview.render() answers.
 
-    "panel" holds the panel's own entities (preview.panel_entities), its "room", and the "entity" of an opened
-    climate or media page. Raises LayoutError.
+    "panel" holds the panel's own entities (preview.panel_entities), its "room", its "timer" (state and
+    seconds left), and the "entity" of an opened climate or media page. Raises LayoutError.
     """
     layout = await _async_layout(hass)
     size = await async_get_preview_data(hass)
+    icon_sets = await async_load(hass)
     panel = panel or {}
     now = now or dt_util.now()
     entities: set[str] = set()
@@ -455,6 +493,10 @@ async def async_render(
         entities.add(entity)
         state = hass.states.get(entity)
         return state.attributes.get(attribute) if state else None
+
+    def get_icon(entity: str, own: str) -> str:
+        entities.add(entity)
+        return ha_icon(hass, entity, own, icon_sets)
 
     def friendly_name(entity: str) -> str:
         state = hass.states.get(entity)
@@ -483,7 +525,11 @@ async def async_render(
     indoor = str(settings.get("indoor_temp_entity") or "") or str(panel.get("temperature") or "")
     links_to = {"weather": weather, "outdoor": outdoor, "indoor": indoor, "climate": "", "media": ""}
 
-    if page in ("climate", "media"):
+    if page == TIMER:
+        screen = _Screen(layout, "timer", theme)
+        timer_state, seconds = panel.get("timer") or ("", 0)
+        screen.timer(timer_state, seconds, _TIMER_TEXTS.get(language, _TIMER_TEXTS["en"]))
+    elif page in ("climate", "media"):
         domain = "media_player" if page == "media" else "climate"
         entity = str(panel.get("entity") or "")
         if entity.split(".")[0] != domain:
@@ -509,6 +555,7 @@ async def async_render(
             weather,
             get_state,
             get_attr,
+            get_icon,
             friendly_name,
             "",
             panel,

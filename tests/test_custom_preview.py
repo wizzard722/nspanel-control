@@ -153,8 +153,8 @@ async def test_climate_and_media(hass: HomeAssistant, layout: None) -> None:
     media = {"media_title": "Song", "media_duration": 3900, "media_position": 65, "volume_level": 0.5}
     hass.states.async_set("media_player.a", "playing", media)
     settings = {"climate_entity": "climate.a", "custom_media_entity": "media_player.a", "custom_timer": True}
-    assert cp.live_pages(settings) == ["home", "climate", "media"]
-    assert cp.live_pages(settings, {"thermostat": "climate.a"}) == ["home", "media"]
+    assert cp.live_pages(settings) == ["home", "timer", "climate", "media"]
+    assert cp.live_pages(settings, {"thermostat": "climate.a"}) == ["home", "timer", "media"]
     items = await _items(hass, settings, "climate")
     assert items["arc"]["arc"] == 0.5
     assert (items["t_hset"]["text"], items["t_hset"]["align"]) == ("20.5°", "center")
@@ -191,10 +191,51 @@ def test_localize() -> None:
         ("buttonpage02-2", "g2n", "button08"),
         ("buttonpage02", "t_top", "page:home"),
         ("buttonpage01", "dots", None),
+        ("timer", "b_tnext", "page:home"),
+        ("timer", "b_tprev", "page:buttonpage01"),
+        ("timer", "b_thome", "page:home"),
+        ("timer", "b_tstart", None),
     ],
 )
 def test_remote_component(page: str, name: str, expected: str | None) -> None:
-    assert cp.remote_component(page, name) == expected
+    assert cp.remote_component(page, name, ["home", "buttonpage01", "timer"]) == expected
+
+
+async def test_icons_without_an_own_icon(hass: HomeAssistant, layout: None) -> None:
+    """Entities without an icon attribute get the one Home Assistant shows, not "!" or "?"."""
+    for domain in ("light", "switch"):
+        hass.config.components.add(domain)
+    hass.states.async_set("switch.airco", "on")
+    hass.states.async_set("light.bureau", "on")
+    hass.states.async_set("light.odd", "on", {"icon": "mdi:not-in-the-font"})
+    settings = {
+        "chips": [{"entity": "switch.airco"}],
+        "button_pages": [{"buttons": [{"entity": "light.bureau"}, {"entity": "light.odd"}]}],
+    }
+    home = await _items(hass, settings)
+    assert home["c1"]["icon"] == "mdi:toggle-switch-variant"
+    grid = await _items(hass, settings, "buttonpage01")
+    assert (grid["g1i"]["icon"], grid["g2i"]["icon"]) == ("mdi:lightbulb", "mdi:lightbulb")
+
+
+async def test_timer(hass: HomeAssistant, layout: None) -> None:
+    settings = {"custom_timer": True, "custom_language": "nl"}
+    assert cp.live_pages(settings) == ["home", "timer"]
+    idle = await _items(hass, settings, "timer")
+    assert (idle["t_ttitle"]["text"], idle["t_tleft"]["text"], idle["t_ttitle"]["card"]) == (
+        "Kookwekker",
+        "00:00",
+        "custom",
+    )
+    assert (idle["b_t1"]["text"], idle["b_t1"]["align"], idle["b_t1"]["box"]) == ("-1 min", "center", TILE)
+    assert (idle["b_tstart"]["icon"], "t_tstate" in idle) == ("mdi:play", False)
+    running = await _items(hass, settings, "timer", timer=("started", 3725))
+    assert (running["t_tleft"]["text"], running["t_tstate"]["text"]) == ("1:02:05", "Loopt")
+    assert running["b_tstart"]["icon"] == "mdi:pause"
+    paused = await _items(hass, {}, "timer", timer=("paused", 65))
+    assert (paused["t_tleft"]["text"], paused["t_tstate"]["text"]) == ("01:05", "Paused")
+    done = await _items(hass, {}, "timer", timer=("finished", 0))
+    assert (done["t_tleft"]["color"], done["t_tstate"]["text"]) == (ACCENT, "Time is up")
 
 
 async def test_live_and_tap(
@@ -204,6 +245,7 @@ async def test_live_and_tap(
     custom_device: dr.DeviceEntry,
     hass_storage_profiles: Any,
     layout: None,
+    freezer: FrozenDateTimeFactory,
 ) -> None:
     area = ar.async_get(hass).async_create("Zolder")
     dr.async_get(hass).async_update_device(custom_device.id, area_id=area.id)
@@ -215,10 +257,17 @@ async def test_live_and_tap(
         await client.send_json_auto_id({"type": f"{DOMAIN}/panel/{kind}", "entry_id": config_entry.entry_id, **data})
         return (await client.receive_json())["result"]
 
-    async def page(number: str) -> None:
-        event = {"device_id": custom_device.id, "device_name": PREFIX, "api_version": "1", "type": "page"}
-        hass.bus.async_fire(cf.CUSTOM_EVENT, {**event, "page": number})
+    async def event(**data: str) -> None:
+        base = {"device_id": custom_device.id, "device_name": PREFIX, "api_version": "1"}
+        hass.bus.async_fire(cf.CUSTOM_EVENT, {**base, **data})
         await hass.async_block_till_done()
+
+    async def page(number: str) -> None:
+        await event(type="page", page=number)
+
+    async def timer() -> tuple[str, str | None]:
+        items = {i["name"]: i for i in (await ask("live"))["render"]["items"]}
+        return items["t_tleft"]["text"], items.get("t_tstate", {}).get("text")
 
     # The panel reports numbers; the page gets names, and a picture also after a page change.
     for number, name in (("0", "home"), ("1", "buttonpage01")):
@@ -229,8 +278,31 @@ async def test_live_and_tap(
     home = (await ask("live", page="home"))["render"]
     assert {i["name"]: i for i in home["items"]}["t_top"]["text"] == "Zolder"
     await page("34")
+    assert (await ask("live"))["page"] == "timer"
+    assert await timer() == ("00:00", None)
+    # The panel counts by itself: the drawing counts along from the last event
+    await event(type="timer", state="started", seconds="300")
+    freezer.tick(10)
+    assert await timer() == ("04:50", "Running")
+    freezer.tick(400)
+    assert await timer() == ("00:00", "Running")
+    await event(type="timer", state="paused", seconds="120")
+    await event(type="timer", state="paused", seconds="?")
+    freezer.tick(10)
+    assert await timer() == ("02:00", "Paused")
+    # Leaving the page silences a finished timer, a restart forgets a running one
+    await event(type="timer", state="finished", seconds="0")
+    assert await timer() == ("00:00", "Time is up")
+    await page("0")
+    await page("34")
+    assert await timer() == ("00:00", None)
+    await event(type="timer", state="started", seconds="300")
+    await event(type="boot")
+    assert await timer() == ("00:00", None)
+    # Other pages are named, not drawn
+    await page("30")
     result = await ask("live")
-    assert (result["page"], result["render"]) == ("timer", None)
+    assert (result["page"], result["render"]) == ("details", None)
     assert await ask("tap", page="buttonpage01", name="t_top") == {"kind": "page", "page": "home"}
 
 

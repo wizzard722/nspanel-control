@@ -21,7 +21,7 @@ from homeassistant.util import dt as dt_util
 from . import custom_alarm as ca
 from . import custom_details as cd
 from . import custom_firmware as cf
-from . import custom_preview, custom_release, screen
+from . import custom_preview, custom_release, ha_icons, screen
 from . import custom_roomcontrol as rc
 from . import custom_screens as cs
 from . import home_values as hv
@@ -32,7 +32,7 @@ from .const import DOMAIN
 from .coordinator import NSPanelCoordinator
 from .entity_pages import UNAVAILABLE, format_value
 from .hardware import ON_STATES, icon_char
-from .preview import async_get_preview_data, entity_icon, panel_entities
+from .preview import panel_entities
 from .services import EVENT_MESSAGE_CLOSED
 from .utilities import rgb565
 
@@ -41,6 +41,7 @@ DETAILS_PAGE = "30"  # page number of the details page in the page event
 # The page on which the details of an entity are shown: climate and media have their own (ADR 0035)
 OWN_PAGE_NAMES = {"climate": "climate", "media": "media_player"}
 OWN_PAGES = {"climate": cs.CLIMATE_PAGE, "media_player": cs.MEDIA_PAGE}
+TIMER_PAGE = "34"
 
 
 class CustomPanelCoordinator(NSPanelCoordinator):
@@ -52,8 +53,9 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         super().__init__(*args, **kwargs)
         self._state_unsub: Callable[[], None] | None = None
         self._slots: dict[str, list[tuple[int, int]]] = {}
+        self._slot_icons: dict[tuple[int, int], str] = {}  # as last sent
         self._config_version = 0
-        self._icon_rules: Any = {}
+        self._icons: ha_icons.Icons | None = None
         self._rows: dict[str, list[tuple[int, int, Mapping[str, Any]]]] = {}
         self._details: tuple[str, str] | None = None  # entity and own icon of the details page shown
         self._details_name = ""  # the button's own name for that entity
@@ -63,6 +65,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         self._clocks: set[str] = set()
         self._ringing: set[str] = set()
         self._graph_unsub: Callable[[], None] | None = None
+        self._timer: tuple[str, int, datetime] | None = None  # state, seconds left, and when the panel said so
 
     async def async_start(self) -> None:
         self._unsubs.append(self.hass.bus.async_listen(cf.CUSTOM_EVENT, self._handle_event, self._event_filter))
@@ -126,6 +129,8 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         self._record("event", " ".join(str(v) for v in (event_type, data.get("page"), data.get("slot")) if v))
         if not self._compatible(data):
             return
+        if event_type == "boot":
+            self._timer = None
         if event_type in ("boot", "config_request"):
             async with self._lock:
                 await self._send_config()
@@ -140,12 +145,15 @@ class CustomPanelCoordinator(NSPanelCoordinator):
                 self._stop_details()
             if self.current_page != cf.GRAPH_PAGE:
                 self._stop_graph()
+            if self._timer and self._timer[0] == "finished" and self.current_page != TIMER_PAGE:
+                self._timer = None  # leaving the page is a touch, which silences the timer
         elif event_type == "detail":
             await self._detail_tap(data)
         elif event_type == "alarm":
             await self._alarm_mode(data)
         elif event_type == "timer":
             self._record("timer", f"{data.get('state') or ''} {data.get('seconds') or ''}".strip())
+            self._timer_changed(data)
         elif event_type == "notify_closed":
             await self._message_closed(data)
             self._record("notification", f"{data.get('notify_id') or ''} {data.get('reason') or ''}".strip())
@@ -159,17 +167,37 @@ class CustomPanelCoordinator(NSPanelCoordinator):
                 },
             )
 
+    @callback
+    def _timer_changed(self, data: Mapping[str, Any]) -> None:
+        try:
+            seconds = max(0, int(data.get("seconds") or 0))
+        except (TypeError, ValueError):
+            return
+        self._timer = (str(data.get("state") or ""), seconds, dt_util.utcnow())
+
+    @property
+    def kitchen_timer(self) -> tuple[str, int]:
+        """The state and the seconds left. The panel counts by itself and only reports changes (firmware ADR 0032)."""
+        if self._timer is None:
+            return ("", 0)
+        state, seconds, since = self._timer
+        if state == "started":
+            seconds = max(0, seconds - int((dt_util.utcnow() - since).total_seconds()))
+        return (state, seconds)
+
     async def _send_config(self) -> None:
         cfg = self.settings
         weather = s.resolve_weather(cfg, sorted(self.hass.states.async_entity_ids("weather")))
         self._config_version += 1
         relays = panel_entities(self.hass, self.device_id, cfg)
         tiles = self._has_tiles()
+        self._icons = await ha_icons.async_load(self.hass)
         calls = cf.config_calls(
             cfg,
             weather,
             self._state,
             self._get_attr,
+            self._icon,
             self._friendly_name,
             str(self._config_version),
             relays,
@@ -179,11 +207,11 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         )
         for action, data in calls[:-1]:  # config_done last, after the pages
             await self._call(action, data, 0)
+        self._slot_icons = {(d["page"], d["slot"]): d["icon"] for action, d in calls if action == "slot"}
         if tiles:
             await self._send_tile_texts(cfg)
             for entity, domain in ((cs.ring_climate(cfg, relays), "climate"), (cs.media_entity(cfg), "media_player")):
                 await self._call(*self._own_page_call(entity, domain), 0)
-        self._icon_rules = (await async_get_preview_data(self.hass))["icon_rules"]
         for action, data in cf.entity_page_calls(cfg, self._icon, self._format, self._friendly_name):
             await self._call(action, data, 0)
         await self._send_weather(cfg, weather)
@@ -259,8 +287,8 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         )
 
     async def _show_details(self, entity_id: str, back: str, name: str, icon: str) -> None:
-        if not self._icon_rules:
-            self._icon_rules = (await async_get_preview_data(self.hass))["icon_rules"]
+        if self._icons is None:
+            self._icons = await ha_icons.async_load(self.hass)
         domain = entity_id.split(".")[0]
         follow = [entity_id]
         if self._own_page(entity_id, ""):
@@ -392,8 +420,8 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         return cf.value_text(number, unit, 1 if decimals is None else decimals, self.settings)
 
     async def _open_custom_graph(self, entity: str, value: Mapping[str, Any]) -> None:
-        if not self._icon_rules:
-            self._icon_rules = (await async_get_preview_data(self.hass))["icon_rules"]
+        if self._icons is None:
+            self._icons = await ha_icons.async_load(self.hass)
         start, end = hv.period(dt_util.now())
         history = await hv.async_history(self.hass, entity, start, end) or []
         t = cf.theme(self.settings)
@@ -425,7 +453,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             self._graph_unsub = None
 
     def _icon(self, entity: str, own: str) -> str:
-        return entity_icon(self.hass.states.get(entity), self._icon_rules, own)
+        return ha_icons.ha_icon(self.hass, entity, own, self._icons) if self._icons else own
 
     def _format(self, entity: str) -> str:
         text = format_value(self.hass, self.hass.states.get(entity), bool(self.settings.get("compact_unit_display")))
@@ -499,7 +527,8 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         return self._details[0] if self._details else None
 
     def _remote_component(self, page: str, name: str) -> str | None:
-        return custom_preview.remote_component(page, name)
+        relays = panel_entities(self.hass, self.device_id, self.settings)
+        return custom_preview.remote_component(page, name, custom_preview.live_pages(self.settings, relays))
 
     def _remote_page(self, page: str) -> str:
         return custom_preview.button_page(page)
@@ -580,10 +609,18 @@ class CustomPanelCoordinator(NSPanelCoordinator):
                 self._ringing.add(entity)
         if entity in self._wake and self._state(entity) in ON_STATES:
             await self._call("wake", {}, 0)  # wake on motion (firmware ADR 0031)
-        state = cf.slot_state(entity, self._state)
         tiles = self._has_tiles()
-        for page, slot in self._slots.get(entity, []):
-            await self._call("slot_state", {"page": page, "slot": slot, "state": state}, 0)
+        if slots := self._slots.get(entity):
+            calls = cf.slot_calls(self.settings, self._state, self._icon, self._friendly_name, tiles)
+            sent = {(data["page"], data["slot"]): data for action, data in calls if action == "slot"}
+            for page, slot in slots:
+                if (data := sent.get((page, slot))) is None:
+                    continue  # a profile change that is still being sent
+                if data["icon"] != self._slot_icons.get((page, slot)):  # such as a cover that opened
+                    self._slot_icons[page, slot] = data["icon"]
+                    await self._call("slot", data, 0)
+                else:
+                    await self._call("slot_state", {"page": page, "slot": slot, "state": data["state"]}, 0)
         if tiles:
             await self._send_tile_texts(self.settings, entity)
             for ring_entity in self._ring_entities(self.settings).get(entity, []):
@@ -613,8 +650,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
                 await self._call(*cf.utility_call(index, group, cfg, self._state, self._get_attr, self._decimals), 0)
         if home:
             relays = panel_entities(self.hass, self.device_id, self.settings)
-            calls = cf.home_calls(
-                self.settings, self._state, self._get_attr, self._decimals, relays, self._format if tiles else None
-            )
+            fmt = self._format if tiles else None
+            calls = cf.home_calls(self.settings, self._state, self._get_attr, self._icon, self._decimals, relays, fmt)
             for action, data in calls:
                 await self._call(action, data, 0)

@@ -457,9 +457,9 @@ don't ask at the same moment.
   in the automation traces.
 - NSPanel Easy panels: the alarm page (code, arm and disarm) is handled by the panel firmware itself; the
   integration only sends the page's snapshot.
-- Custom firmware panels: the live preview and *Now on the panel* draw the home and button pages only, from the
-  layout of the firmware release the integration follows; the HMI editor exports a file for the firmware repository
-  instead of building the display file itself.
+- Custom firmware panels: the live preview and *Now on the panel* draw the home, button and kitchen timer pages
+  only, from the layout of the firmware release the integration follows; the HMI editor exports a file for the
+  firmware repository instead of building the display file itself.
 - Taking over from the blueprint reads `automations.yaml`; blueprint automations kept in YAML packages are not
   found.
 - The live preview does not draw the select lists, the notification page and the settings page.

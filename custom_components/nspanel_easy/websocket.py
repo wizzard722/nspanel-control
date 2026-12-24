@@ -32,6 +32,7 @@ from .const import (
     SIGNAL_PANELS_UPDATED,
 )
 from .coordinator import NSPanelCoordinator
+from .custom_coordinator import CustomPanelCoordinator
 from .custom_firmware import is_custom_model
 from .custom_layout import LayoutError
 from .custom_release import CUSTOM_REF
@@ -543,12 +544,15 @@ async def _custom_live(
     settings = merge_settings(
         store.get_settings(entry.data.get(CONF_PROFILE_ID)), entry.options.get(CONF_OVERRIDES, {})
     )
-    panel = {**panel_entities(hass, entry.data[CONF_DEVICE_ID], settings), "room": _room(hass, entry)}
+    panel: dict[str, Any] = {**panel_entities(hass, entry.data[CONF_DEVICE_ID], settings)}
+    panel["room"] = _room(hass, entry)
     result["pages"] = custom_preview.live_pages(settings, panel)
     opened = str(getattr(entry.runtime_data, "details_entity", None) or "")  # a page opened from a tile
     if page == "climate" and page not in result["pages"] and not opened.startswith("climate."):
         page = result["page"] = "thermostat"  # the thermostat on the panel itself has the same number
     if (shown := asked or page or "home") in custom_preview.PAGES:
+        if isinstance(entry.runtime_data, CustomPanelCoordinator):
+            panel["timer"] = entry.runtime_data.kitchen_timer
         if shown == page:
             panel["entity"] = opened
         try:

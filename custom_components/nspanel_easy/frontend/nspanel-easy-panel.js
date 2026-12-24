@@ -8,7 +8,7 @@
  * and the profile, panel, preview and diagnostics commands listed in the README.
  */
 
-const VERSION = "1.0.0";
+const VERSION = "1.0.1";
 // What a panel with the custom firmware can show of RoomControl (custom_roompages.py), and the general choice.
 const ROOMCONTROL_PARTS = ["room", "house", "climate", "energy", "upcoming", "departure", "smoke"];
 let roomControlDefault = [];

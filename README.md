@@ -99,7 +99,7 @@ integration entry only points there. Settings belong to a profile; a panel can h
 | Colours, units and fonts | Date/time colour, temperature unit, decimal separator, sizes, housing colour (black or white, for the drawings) | The panel-wide display options. |
 | Entity page 1–4 | Page title, Entities | Up to 8 entities with their value (rounded as in Home Assistant, states translated). |
 | Entity pages: display | Value alignment, Show icons | As the blueprint's entity page options. |
-| Climate | Main climate entity, Climate chip | Chip on the home page and the climate page. The panel's own thermostat is left to the panel. |
+| Climate | Main climate entity, Climate chip | Chip on the home page and the climate page. The panel's own thermostat is left to the panel. On custom firmware the chip takes a place that none of your own 7 chips uses at that moment. |
 | | Climate page buttons | Two own buttons on the climate page (entity, icon, colour). |
 | Panel sensor, relays and thermostat | Calibration reference | A room sensor or climate the panel calibrates its own temperature sensor against (the panel does the calibration itself). |
 | | Own thermostat regulates on the reference | The panel's thermostat (Climate add-on) uses the reference directly. |

@@ -20,13 +20,13 @@ from custom_components.nspanel_easy import custom_firmware as cf
 from custom_components.nspanel_easy import custom_preview as cp
 from custom_components.nspanel_easy import custom_screens as cs
 from custom_components.nspanel_easy.const import BUTTON_PAGES, CONF_DEVICE_ID, CONF_PROFILE_ID, CUSTOM_MODEL, DOMAIN
-from custom_components.nspanel_easy.custom_layout import LAYOUT_URL
+from custom_components.nspanel_easy.custom_layout import LAYOUT_REF, LAYOUT_URL
 from custom_components.nspanel_easy.custom_release import CUSTOM_REF
 from custom_components.nspanel_easy.utilities import rgb565
 
 from .conftest import PREFIX
 
-URL = LAYOUT_URL.format(ref=CUSTOM_REF)
+URL = LAYOUT_URL.format(ref=LAYOUT_REF)
 # The firmware's layout.json (0.13.0), the pages that are drawn.
 LAYOUT: dict[str, Any] = json.loads((Path(__file__).parent / "fixtures" / "custom_layout.json").read_text())
 NOW = datetime(2026, 12, 23, 23, 26)
@@ -92,6 +92,9 @@ async def test_home(hass: HomeAssistant, layout: None) -> None:
     # Chips from the right without gaps
     assert (items["c1"]["icon"], items["c1"]["card"]) == ("mdi:lamp", "chips")
     assert "c2" not in items
+    hass.states.async_set("climate.a", "cool", {"hvac_action": "cooling"})
+    chip = (await _items(hass, {**settings, "climate_entity": "climate.a"}))["c2"]
+    assert (chip["icon"], chip["card"], chip["entity"]) == ("mdi:snowflake", "climate", "climate.a")
     assert "i_close" not in items and items["i_wifi"]["x"] == 420
     # Home and the weather page
     assert "dots" in items

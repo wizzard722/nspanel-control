@@ -241,6 +241,13 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             await self._value_tap(data)
         elif event_type == "tap" and (key := cf.row_action(self.settings, data)):
             await self._ask(key)
+        elif event_type == "tap" and str((row := cf.tapped_row(self.settings, data)).get("entity")).startswith(
+            "climate."
+        ):
+            if self._state(str(row["entity"])) not in (None, "unavailable"):
+                await self._show_details(
+                    str(row["entity"]), "home", str(row.get("name") or ""), str(row.get("icon") or "")
+                )
         elif event_type in ("tap", "hw_button"):
             if (click := cf.click_data(data)) is not None:
                 await self._handle_button_click(click)

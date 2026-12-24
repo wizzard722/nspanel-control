@@ -11,7 +11,10 @@ import math
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from homeassistant.core import State
+
 from . import utilities as ut
+from .climate_page import chip_style, climate_entity
 from .const import (
     BUTTON_PAGES,
     BUTTONS_PER_PAGE,
@@ -526,19 +529,40 @@ def home_value_calls(
     return calls
 
 
-def chip_calls(settings: Mapping[str, Any], get_state: StateGetter, get_icon: IconGetter) -> list[Call]:
-    """The 7 chips: shown while their entity is on (off when inverted), else hidden."""
+def chips(
+    settings: Mapping[str, Any], get_state: StateGetter, get_attr: AttrGetter, get_icon: IconGetter
+) -> list[tuple[str, str, int]]:
+    """Entity, icon and colour of the 7 chips: shown while their entity is on (off when inverted), else no icon.
+
+    The chip of the main climate entity takes a place that is not in use, else one whose chip is hidden now.
+    """
     t = theme(settings)
     chips = settings.get(CONF_CHIPS) or []
-    calls: list[Call] = []
+    result: list[tuple[str, str, int]] = []
     for index in range(1, CHIP_COUNT + 1):
         chip = chips[index - 1] if index - 1 < len(chips) and isinstance(chips[index - 1], Mapping) else {}
         entity = str(chip.get("entity") or "")
         shown = is_entity(entity) and (get_state(entity) in ON_STATES) != bool(chip.get("inverted"))
         icon = _glyph(entity, chip, get_icon) if shown else ""
         color = rgb565(chip.get("icon_color") or t.get("accent")) if icon else 0
-        calls.append(("chip", {"index": index, "icon": icon, "color": color}))
-    return calls
+        result.append((entity if is_entity(entity) else "", icon, color))
+    climate = climate_entity(settings)
+    if climate and (state := get_state(climate)):
+        attributes = {"hvac_action": get_attr(climate, "hvac_action")}
+        icon, rgb, visible = chip_style(settings, State(climate, state, attributes))
+        free = sorted((bool(entity), index) for index, (entity, shown_icon, _c) in enumerate(result) if not shown_icon)
+        if visible and free:
+            result[free[0][1]] = (climate, icon, rgb565(rgb))
+    return result
+
+
+def chip_calls(
+    settings: Mapping[str, Any], get_state: StateGetter, get_attr: AttrGetter, get_icon: IconGetter
+) -> list[Call]:
+    return [
+        ("chip", {"index": index, "icon": icon, "color": color})
+        for index, (_entity, icon, color) in enumerate(chips(settings, get_state, get_attr, get_icon), start=1)
+    ]
 
 
 def hw_bar_calls(settings: Mapping[str, Any], get_state: StateGetter, relays: Mapping[str, str]) -> list[Call]:
@@ -564,6 +588,8 @@ def home_entities(settings: Mapping[str, Any]) -> list[str]:
             if isinstance(item, Mapping) and is_entity(item.get("entity")):
                 found.append(str(item["entity"]))
     hw = hardware_settings(settings)
+    if climate := climate_entity(settings):
+        found.append(climate)
     found += [e for e in (button_entity(hw.get(side) or {}) for side in ("left", "right")) if e]
     return sorted(set(found))
 
@@ -579,7 +605,7 @@ def home_calls(
 ) -> list[Call]:
     return [
         *home_value_calls(settings, get_state, get_attr, get_icon, get_decimals, fmt),
-        *chip_calls(settings, get_state, get_icon),
+        *chip_calls(settings, get_state, get_attr, get_icon),
         *hw_bar_calls(settings, get_state, relays or {}),
     ]
 
@@ -659,16 +685,22 @@ def entity_rows(settings: Mapping[str, Any]) -> dict[str, list[tuple[int, int, M
     return found
 
 
-def row_action(settings: Mapping[str, Any], data: Mapping[str, Any]) -> str:
-    """What a tap on a row of an entity page does ("" = nothing)."""
+def tapped_row(settings: Mapping[str, Any], data: Mapping[str, Any]) -> Mapping[str, Any]:
+    """The row of an entity page that is tapped; empty when it is none."""
     try:
         page, row = int(data.get("page", 0)) - ENTITY_TAP_PAGE, int(data.get("slot", 0))
     except (TypeError, ValueError):
-        return ""
+        return {}
     pages = _entity_page_list(settings)
     if not (0 <= page < len(pages) and 1 <= row <= len(pages[page]["entities"])):
-        return ""
-    return str(pages[page]["entities"][row - 1].get("action") or "")
+        return {}
+    row_item: Mapping[str, Any] = pages[page]["entities"][row - 1]
+    return row_item
+
+
+def row_action(settings: Mapping[str, Any], data: Mapping[str, Any]) -> str:
+    """What a tap on a row of an entity page does ("" = nothing)."""
+    return str(tapped_row(settings, data).get("action") or "")
 
 
 def _temp(number: float, unit: str, settings: Mapping[str, Any]) -> str:

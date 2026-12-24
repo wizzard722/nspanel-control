@@ -18,12 +18,13 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
 
-from .custom_release import CUSTOM_REF
 from .hardware import icon_char
 
 _LOGGER = logging.getLogger(__name__)
 
 LAYOUT_URL = "https://raw.githubusercontent.com/wizzard722/nspanel-custom-firmware/{ref}/layout/layout.json"
+# shortcut: the commit of firmware 0.13.2, which has no tag yet; back to CUSTOM_REF once v0.13.2 is released.
+LAYOUT_REF = "3da609c60ad59a85b3fb5a93f9bcb9f148aca3ce"
 STORE_KEY = "nspanel_easy.custom_layout"
 LAYOUT_CACHE: HassKey[dict[str, Any]] = HassKey("nspanel_easy_custom_layout")
 EDITABLE = ("x", "y", "w", "h", "font", "bg", "fg", "icon")
@@ -42,7 +43,7 @@ async def async_layout(hass: HomeAssistant) -> dict[str, Any]:
         return cached
     try:
         async with async_get_clientsession(hass).get(
-            LAYOUT_URL.format(ref=CUSTOM_REF), timeout=ClientTimeout(total=30)
+            LAYOUT_URL.format(ref=LAYOUT_REF), timeout=ClientTimeout(total=30)
         ) as response:
             response.raise_for_status()
             layout: dict[str, Any] = await response.json(content_type=None)

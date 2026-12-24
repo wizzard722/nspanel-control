@@ -20,7 +20,8 @@ CONF_HOME_BUTTONS_FONT = "home_buttons_font"
 CONF_HOME_ICONS = "home_icons"
 HOME_BUTTON_COUNT = 7
 SIDES = ("left", "right")
-ON_STATES = {"on", "open", "opening", "closing", "playing", "home", "unlocked", "active", "heat", "cool", "auto"}
+ON_STATES = {"on", "open", "opening", "closing", "playing", "home", "unlocked", "active"}
+ON_STATES |= {"heat", "cool", "heat_cool", "auto", "dry", "fan_only"}  # a climate entity in any mode but "off"
 
 # Defaults of the blueprint inputs.
 DEFAULT_HARDWARE: dict[str, Any] = {

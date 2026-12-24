@@ -26,6 +26,7 @@ from . import custom_firmware as cf
 from . import custom_screens as cs
 from . import custom_wakeups as cw
 from . import home_values as hv
+from .climate_page import climate_entity
 from .const import BUTTON_PAGES, FRONTEND_URL
 from .custom_layout import LayoutError, async_layout
 from .custom_release import CUSTOM_REF
@@ -669,6 +670,11 @@ async def async_render(
             screen.top(title, total, shown)
 
     links = _links(settings, page, tiles, links_to)
+    if page == "home":  # the chip of the main climate entity has its own card
+        chips = [entity for entity, icon, _color in cf.chips(settings, get_state, get_attr, get_icon) if icon]
+        for number, entity in enumerate(chips, start=1):
+            if entity == climate_entity(settings):
+                links[f"c{number}"] = {"card": "climate", "entity": entity}
     items = []
     for item in screen.items:
         # The texts on a tile belong to it: g1i, g1n ... -> g1

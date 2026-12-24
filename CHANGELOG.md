@@ -4,6 +4,7 @@
 
 This is a pre-release to try with custom firmware 0.13.2. The Marketplace offers it only with the *Pre-release* switch
 of this repository on. Make a backup of Home Assistant first: going back to v0.33.0 is restoring it.
+*Upload display* works once firmware 0.13.2 is released; until then the panel updates its display by itself.
 
 **New**
 - **The screens of the mockups** on panels with custom firmware 0.12.0 (ADR 0035): tiles with a second line
@@ -45,6 +46,10 @@ of this repository on. Make a backup of Home Assistant first: going back to v0.3
   released yet.
 
 **Fixed**
+- Custom firmware: the climate chip works, with the setting *Climate chip* of the *Climate* card, in the preview too. It
+  takes a place in the top bar that no chip of your own uses at that moment.
+- An air conditioner that dries, only blows or heats and cools by itself now counts as on, on tiles and chips.
+- Custom firmware: a tap on a climate entity on an entity page opens its climate page.
 - A custom firmware panel that was offline, or that connects after Home Assistant started, gets its current states again,
   and while Home Assistant starts it is no longer sent half-filled pages. The NSPanels page now also notices that such
   a panel goes offline.

@@ -13,6 +13,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 from custom_components.nspanel_easy import custom_firmware as cf
 from custom_components.nspanel_easy import custom_screens as cs
 from custom_components.nspanel_easy.const import CUSTOM_MODEL
+from custom_components.nspanel_easy.hardware import icon_char
 from custom_components.nspanel_easy.page_values import DEFAULT_COLOR
 from custom_components.nspanel_easy.profiles import async_get_profile_store
 from custom_components.nspanel_easy.utilities import rgb565
@@ -223,6 +224,9 @@ async def _start(hass: HomeAssistant, entry: MockConfigEntry, actions: tuple[str
         "p1",
         {
             "button_pages": [{"label": "x", "buttons": buttons}],
+            "entity_pages": [
+                {"entities": [{"entity": "climate.b"}, {"entity": "light.a"}, {"entity": "climate.gone"}]}
+            ],
             "climate_entity": "climate.a",
             "custom_media_entity": "media_player.a",
             "climate_values": [{"entity": "sensor.x"}],
@@ -284,6 +288,18 @@ async def test_panel_with_the_screens(
     assert (await coordinator.async_remote_tap("media", "t_mtitle", False))["kind"] == "more_info"
     await event(type="page", page="1")
     assert coordinator.details_entity is None
+    # The chip of the main climate entity follows what it does
+    await change("climate.a", "heat", {**CLIMATE, "hvac_action": "idle"})
+    assert not any(c.data["icon"] for c in calls["chip"][-7:])
+    await change("climate.a", "heat", {**CLIMATE, "hvac_action": "heating"})
+    assert calls["chip"][-6].data["icon"] == icon_char("mdi:thermometer-lines")
+    # A row of an entity page with a climate entity opens its page; other rows and an absent entity do nothing
+    count = len(calls["climate"])
+    await event(type="tap", page="11", slot="2", action="short")
+    await event(type="tap", page="11", slot="3", action="short")
+    assert len(calls["climate"]) == count
+    await event(type="tap", page="11", slot="1", action="short")
+    assert (calls["climate"][-1].data["key"], calls["climate"][-1].data["show"]) == ("climate.b", True)
 
 
 async def test_older_panel_gets_what_it_knows(

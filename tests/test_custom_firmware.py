@@ -75,6 +75,8 @@ def test_slot_state() -> None:
     get = _states({"light.a": "on", "light.b": "off", "light.c": "unavailable"})
     assert cf.slot_state("light.a", get) == 1
     assert cf.slot_state("light.b", get) == 0
+    modes = ("heat", "cool", "heat_cool", "auto", "dry", "fan_only", "off")
+    assert [cf.slot_state(m, _states({m: m})) for m in modes] == [1, 1, 1, 1, 1, 1, 0]
     assert cf.slot_state("light.c", get) == -1
     assert cf.slot_state("light.missing", get) == -1
     assert cf.slot_state("", get) == 0
@@ -269,7 +271,7 @@ def test_home_values_chips_and_bars() -> None:
     assert values[1]["icon"] == icon_char("mdi:water-percent")
     assert values[1]["value"] == "54"
     assert values[2]["icon"] == values[3]["icon"] == ""
-    chips = [data for _, data in cf.chip_calls(settings, get, icon)]
+    chips = [data for _, data in cf.chip_calls(settings, get, attrs, icon)]
     assert len(chips) == 7
     assert chips[0]["icon"] == icon_char("mdi:door-open")
     assert chips[1]["icon"] == icon_char("mdi:window-closed")  # inverted: shown while off
@@ -292,6 +294,40 @@ def test_home_values_chips_and_bars() -> None:
             "light.hal",
         }
     )
+
+
+@pytest.mark.parametrize(
+    ("state", "action", "visibility", "icon"),
+    [
+        ("heat", "heating", None, "mdi:thermometer-lines"),
+        ("heat", "idle", None, ""),
+        ("heat", "idle", "always", "mdi:thermometer"),
+        ("cool", None, None, "mdi:snowflake"),
+        ("fan_only", None, None, "mdi:fan"),
+        ("cool", "cooling", "never", ""),
+        ("off", None, None, ""),
+        ("unavailable", None, "always", ""),
+    ],
+)
+def test_climate_chip(state: str, action: str | None, visibility: str | None, icon: str) -> None:
+    settings = {"climate_entity": "climate.a", "climate_chip_visibility": visibility, "chips": [{"entity": "light.a"}]}
+    get = _states({"climate.a": state, "light.a": "off"})
+    chips = cf.chip_calls(settings, get, _attrs({("climate.a", "hvac_action"): action}), lambda e, o: "mdi:lamp")
+    # The first place without a chip of the profile
+    assert [data["icon"] for _, data in chips] == ["", icon_char(icon), "", "", "", "", ""]
+    assert "climate.a" in cf.home_entities(settings)
+
+
+def test_climate_chip_leaves_the_profiles_chips() -> None:
+    lamps = {f"light.l{n}": "on" for n in range(7)}
+    settings = {"climate_entity": "climate.a", "chips": [{"entity": entity} for entity in lamps]}
+
+    def shown(states: dict[str, str]) -> list[str]:
+        get = _states({"climate.a": "heat", **states})
+        return [entity for entity, icon, _ in cf.chips(settings, get, _attrs({}), lambda e, o: "mdi:lamp") if icon]
+
+    assert shown(lamps) == list(lamps)  # all 7 are on: no room
+    assert shown({**lamps, "light.l3": "off"})[3] == "climate.a"
 
 
 def test_entity_pages() -> None:

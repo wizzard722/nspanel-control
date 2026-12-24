@@ -11,7 +11,7 @@ from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
 from custom_components.nspanel_easy import custom_layout as cl
 
-URL = cl.LAYOUT_URL.format(ref=cl.CUSTOM_REF)
+URL = cl.LAYOUT_URL.format(ref=cl.LAYOUT_REF)
 
 
 def _comp(name: str, x: int, y: int, w: int, h: int, *, touch: bool = False, font: str = "Sarasa16") -> dict[str, Any]:

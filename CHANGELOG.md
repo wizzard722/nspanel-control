@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+**New**
+- Buttons RoomControl fills in can be hidden and moved, per profile or panel, and stay so when RoomControl adds, removes
+  or renames something (ADR 0041). This is the part under the surface: the settings screen for it still has to come.
+
 ## v0.34.0b4 – A bar for the brightness of a lamp, test version for firmware 0.13.14
 
 This is a pre-release to try with custom firmware 0.13.14. The Marketplace offers it only with the *Pre-release* switch

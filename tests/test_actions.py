@@ -105,7 +105,15 @@ async def test_clicks(
         config_entry,
         options={
             "overrides": {
-                "button_pages": [{"label": "A", "buttons": [{"entity": "light.a", "action": NOTIFY}]}],
+                "button_pages": [
+                    {
+                        "label": "A",
+                        "buttons": [
+                            {"entity": "light.a", "action": NOTIFY},
+                            {"entity": "light.a", "hold_action": NOTIFY},
+                        ],
+                    }
+                ],
                 "hardware": {
                     "left": {"hold_select": "custom", "hold_action": NOTIFY, "double_click_action": NOTIFY},
                     "right": {"entity": "light.a", "click_action": NOTIFY, "hold_action": NOTIFY},
@@ -140,6 +148,10 @@ async def test_clicks(
     click("home", "nothing", "short_click")
     await hass.async_block_till_done()
     assert len(notes) == 5 and len(toggles) == 2
+
+    click("buttonpage01", "button02", "long_click")  # its own action instead of the details page
+    await hass.async_block_till_done()
+    assert [c.data["message"] for c in notes][5:] == ["button02"] and len(toggles) == 2
 
     # A failing action is recorded, not raised.
     hass.services.async_remove("notify", "test")

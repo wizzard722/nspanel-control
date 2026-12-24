@@ -283,7 +283,10 @@ SETTINGS_SCHEMA = vol.Schema(
                 vol.Schema(
                     {
                         vol.Optional("label", default=""): vol.All(str, vol.Length(max=32)),
-                        vol.Optional("buttons", default=list): vol.All([_BUTTON], vol.Length(max=BUTTONS_PER_PAGE)),
+                        vol.Optional("buttons", default=list): vol.All(
+                            [vol.Any(_BUTTON, {})],  # {}: a place left empty (ADR 0045)
+                            vol.Length(max=BUTTONS_PER_PAGE),
+                        ),
                     }
                 )
             ],

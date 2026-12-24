@@ -688,6 +688,9 @@ async def test_overview(
         ("switch:_dim", True, False),
         ("switch:gone", False, True),
     ]
+    # The button itself, to copy to a page of one's own: also a hidden one, not one that is away
+    assert ["tile" in i for i in found["room"]["items"]] == [True, True, False]
+    assert found["room"]["items"][1]["tile"]["name"] == "Dim"
     assert (found["room"]["left_out"], found["house"]["left_out"]) == (0, 1)
     assert [i["name"] for i in found["climate"]["items"]] == ["climate.t"]
     assert [i["key"] for i in found["energy"]["items"]] == list(rp.ENERGY_ICONS)

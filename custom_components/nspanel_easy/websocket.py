@@ -115,6 +115,7 @@ def _panel(hass: HomeAssistant, entry: NSPanelConfigEntry) -> dict[str, Any]:
         "floor": floor.name if floor else None,
         "floor_level": floor.level if floor else None,
         "firmware": device.sw_version if device else None,
+        "custom": device is not None and is_custom_model(device.model),
         "profile_id": profile_id,
         "profile_name": profile_name,
         "overrides": sorted(entry.options.get(CONF_OVERRIDES, {})),
@@ -561,7 +562,7 @@ async def ws_preview_render(hass: HomeAssistant, connection: ActiveConnection, m
         )
         if isinstance(coordinator := getattr(source, "runtime_data", None), CustomPanelCoordinator):
             own["wakeups"] = coordinator.wakeups or []
-        page = msg["page"] if msg["page"] in custom_preview.editor_pages(settings) else "home"
+        page = msg["page"] if custom_preview.drawable(settings, msg["page"]) else "home"
         try:
             render = await custom_preview.async_render(hass, settings, page, panel=own)
         except LayoutError as err:

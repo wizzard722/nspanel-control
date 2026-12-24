@@ -612,7 +612,10 @@ def overview(
     result: list[dict[str, Any]] = []
     for part in (ROOM, HOUSE, CLIMATE, ENERGY, UPCOMING, DEPARTURE):
         items = [
-            {"key": key, "hidden": key in hide, **names.get(key, {"away": True}), "rooms": rooms(key)}
+            {
+                **{"key": key, "hidden": key in hide, **names.get(key, {"away": True}), "rooms": rooms(key)},
+                **({"tile": first[key]} if key in first else {}),  # the button on the drawn pages
+            }
             for key in dict.fromkeys(order.get(part, []))
         ]
         lines = rows(part)

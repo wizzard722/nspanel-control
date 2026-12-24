@@ -247,6 +247,24 @@ def editor_pages(settings: Mapping[str, Any]) -> list[str]:
     return [page for page in PAGES if page in live or page in BUTTON_PAGES or page == pull_page(settings, {})]
 
 
+def drawable(settings: Mapping[str, Any], page: str) -> bool:
+    """Whether the editor can ask for this page: also the second part of a page of buttons, to fill its places."""
+    return page in editor_pages(settings) or page.removesuffix(SECOND) in GRIDS
+
+
+def places(layout: Mapping[str, Any], page: str) -> dict[str, list[int]]:
+    """Where the person can put something on a page, empty or not: name of the part -> x, y, w, h (ADR 0045)."""
+    tiles = layout.get("tiles") or {}
+    if page == "home":
+        found = {f"v{number}": tile for number, tile in enumerate(tiles.get("home", []), start=1)}
+        return found | {name: tiles[name] for name in ("qr", "alarm") if name in tiles}
+    if page.removesuffix(SECOND) not in GRIDS:
+        return {}
+    slots = cf.CUSTOM_GRID_SLOTS if GRIDS[page.removesuffix(SECOND)] else cf.CUSTOM_HOME_SLOTS
+    shown = slots - TILES if _part(page) else TILES
+    return {f"g{number}": tile for number, tile in enumerate(tiles.get("grid", [])[:shown], start=1)}
+
+
 def _ring(
     settings: Mapping[str, Any], drawn: list[str], weather: str, code: str, panel: Mapping[str, Any]
 ) -> list[str]:
@@ -804,5 +822,6 @@ async def async_render(
         "housing": housing_color(settings),
         "font": "Inter",
         "items": items,
+        "places": places(layout, page),
         "entities": sorted(e for e in entities if is_entity(e)),
     }

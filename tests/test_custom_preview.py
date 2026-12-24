@@ -599,3 +599,17 @@ async def test_background_picture(hass: HomeAssistant, aioclient_mock: AiohttpCl
     assert await picture("linen") is None
     assert await picture("dunes", "buttonpage01") == await picture("dunes")
     assert await picture("dunes", "climate") is None
+
+
+async def test_places(hass: HomeAssistant, layout: None) -> None:
+    """Where the settings page lets a person put something, empty places included (ADR 0045)."""
+
+    async def names(page: str) -> list[str]:
+        return list((await cp.async_render(hass, {}, page, NOW))["places"])
+
+    assert await names("home") == ["v1", "v2", "v3", "v4", "v5", "qr"]  # an alarm button once the layout has it
+    assert await names("buttonpage01") == ["g1", "g2", "g3", "g4", "g5", "g6"]
+    assert await names("buttonpage01-2") == ["g1", "g2"]
+    assert await names("homebuttons-2") == ["g1"]
+    assert await names("timer") == []
+    assert cp.drawable({}, "buttonpage01-2") and not cp.drawable({}, "timer")

@@ -37,5 +37,7 @@ set the status to *Proposed* until it is accepted.
 | [0030](0030-preview-replays-firmware-actions.md) | The preview draws action pages by replaying the firmware actions | Accepted |
 | [0031](0031-room-aware-panels.md) | Room-aware panels: a profile can belong to rooms | Accepted |
 | [0032](0032-preview-of-the-custom-firmware.md) | The preview draws the custom firmware from its own layout file | Accepted |
+| [0033](0033-mockups-as-design-reference.md) | The mockups are the design reference | Accepted |
 | [0034](0034-the-name-nspanel-control.md) | The integration is called NSPanel Control, the domain stays | Accepted |
+| [0035](0035-screens-of-the-mockups.md) | The screens of the mockups on the custom firmware | Accepted |
 | [0036](0036-alarm-clocks-page.md) | RoomControl's alarm clocks can be set on the panel | Accepted |

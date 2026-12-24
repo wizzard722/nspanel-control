@@ -1,8 +1,9 @@
 """The screen of a panel with the custom firmware, for the live preview and "Now on the panel" (ADR 0032).
 
-The places, fonts and theme roles come from the firmware's own ``layout/layout.json``; what is on the screen comes
-from the actions the integration sends to such a panel (``custom_firmware.config_calls``), replayed here the way the
-firmware draws them (its ``draw_home``, ``draw_grid`` and ``draw_timer``).
+The places, fonts, theme roles and tiles come from the firmware's own ``layout/layout.json``; what is on the screen
+comes from the actions the integration sends to such a panel (``custom_firmware`` and ``custom_screens``), replayed
+here the way the firmware draws them (its ``draw_home``, ``draw_grid``, ``draw_timer``, ``draw_stopwatch``,
+``draw_wakeups``, ``draw_climate`` and ``draw_media``).
 """
 
 from __future__ import annotations
@@ -10,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import re
 import time
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -22,27 +23,45 @@ from homeassistant.util.hass_dict import HassKey
 
 from . import custom_alarm as ca
 from . import custom_firmware as cf
+from . import custom_screens as cs
+from . import custom_wakeups as cw
 from . import home_values as hv
-from .const import BUTTON_PAGES, CONF_CHIPS, CONF_HOME_VALUES
+from .const import BUTTON_PAGES
 from .custom_layout import LayoutError, async_layout
 from .custom_release import CUSTOM_REF
+from .entity_pages import UNAVAILABLE, format_value
 from .ha_icons import async_load, ha_icon
-from .hardware import CONF_HOME_BUTTONS, icon_char
+from .hardware import icon_char
 from .preview import async_get_preview_data, housing_color
 from .preview_pages import glyph_icon, rgb565_hex
 from .settings import is_entity, resolve_weather
 from .utilities import enabled as utilities_enabled
 from .utilities import rgb565
+from .weather_pages import async_forecast, day_slots
 
 EASY, CUSTOM = "easy", "custom"
 FIRMWARES = (EASY, CUSTOM)
+# Settings page of the buttons -> the firmware's grid page. A page shows 6 slots; the rest is on its second part.
+GRIDS = {"homebuttons": 0, **{page: number for number, page in enumerate(BUTTON_PAGES, start=1)}}
+SECOND = "-2"
+TILES = 6
 TIMER = "timer"  # the kitchen timer page (firmware ADR 0032)
-PAGES = ("home", *BUTTON_PAGES, TIMER)  # the pages drawn so far
+STOPWATCH = "stopwatch"  # firmware ADR 0044
+WAKEUPS = "wakeups"  # the alarm clocks (firmware ADR 0045), 3 a page
+WAKEUP_PAGES = (WAKEUPS, "wakeups2", "wakeups3")
+WAKEUP_ROWS = 3
+# The pages that are drawn, in the order of the page ring
+PAGES = (
+    "home",
+    *(page + part for page in GRIDS for part in ("", SECOND)),
+    *(TIMER, STOPWATCH, *WAKEUP_PAGES, "climate", "media"),
+)
 
 # Page numbers in the firmware's page event (its docs/api.md) -> the integration's page names.
 PAGE_NAMES = {
     "0": "home",
     **{str(number): page for number, page in enumerate(BUTTON_PAGES, start=1)},
+    "7": "homebuttons",
     "8": "boot",
     "9": "notification",
     **{str(10 + number): f"entitypage0{number}" for number in range(1, 5)},
@@ -55,21 +74,21 @@ PAGE_NAMES = {
     "34": TIMER,
     "35": "alarm",
     "36": "countdown",
-    "37": "thermostat",
+    "37": "climate",
     "38": "diagnostics",
-    "41": "stopwatch",
-    "42": "wakeups",
+    "39": "media",
+    "41": STOPWATCH,
+    "42": WAKEUPS,
     "43": "wakeup",
     "44": "wakeup_opt",
 }
 
-# layout.json has no text alignment (the generator's "xcen"), and before 0.10.0 no text colour role ("fg").
-# shortcut: these follow tools/gen_pages.py by hand, drop them once layout.json has both.
-_RIGHT = re.compile(r"t_temp_out|t_temp_in|t_status|t_index")
-_CENTER = re.compile(r"[hg]s\dl|t_tleft|t_tstate|b_t\d")
-_MUTED = re.compile(r"t_room|t_date|t_temp_in|t_status|t_index|c\d|[hg]s\dl")
-# Before 0.10.0 the background role is only known by the colour of the default theme.
-_BG_ROLE_BY_COLOR = {"#0b1a2e": "bg", "#1c3a5e": "tile", "#13263f": "nav"}
+# layout.json has no text alignment (the generator's "xcen").
+# shortcut: these follow tools/gen_pages.py by hand, drop them once layout.json has it.
+_RIGHT = re.compile(r"t_temp_out|t_status|t_hr\dv|t_mlen|t_mvol")
+_CENTER = re.compile(r"g\d[jmk]|t_h(label|set|now)|t_t[hms][02]?|t_tc\d|t_s(time|state)|b_w\w+")
+_LEFT_ICON = re.compile(r"g\di")
+_BOLD = ("Inter20", "Inter26", "Inter44", "Inter60", "Inter110")  # drawn semi-bold (the firmware's make_fonts.py)
 _ROLE_KEYS = {
     "bg": "background",
     "tile": "tile",
@@ -77,13 +96,21 @@ _ROLE_KEYS = {
     "accent": "accent",
     "text": "text_color",
     "muted": "muted",
+    "pressed": "tile_pressed",
 }
-_HOME_TEXTS = {"room": "t_room", "temp_out": "t_temp_out", "temp_in": "t_temp_in", "weather_icon": "i_weather"}
 _TIMER_TEXTS = {
-    "nl": {"title": "Kookwekker", "finished": "Tijd is om", "started": "Loopt", "paused": "Gepauzeerd"},
-    "en": {"title": "Timer", "finished": "Time is up", "started": "Running", "paused": "Paused"},
+    "nl": {"title": "Kookwekker", "finished": "Tijd is om", "started": "Kookwekker loopt"},
+    "en": {"title": "Timer", "finished": "Time is up", "started": "Timer running"},
 }
-UNAVAILABLE_COLOR = rgb565_hex(0x4208)
+_STOPWATCH_TEXTS = {
+    "nl": {"started": "Loopt", "stopped": "Gestopt"},
+    "en": {"started": "Running", "stopped": "Stopped"},
+}
+_WAKEUP_TEXTS = {
+    "nl": {"title": "Wekkers", "new": "Nieuwe wekker", "on": "Aan", "off": "Uit"},
+    "en": {"title": "Alarm clocks", "new": "New alarm clock", "on": "On", "off": "Off"},
+}
+ART_COLOR = 0x7D7C  # the note on the media page
 
 DAYS = {
     "nl": ("maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"),
@@ -127,9 +154,59 @@ async def _async_layout(hass: HomeAssistant) -> dict[str, Any]:
         return layout
 
 
-def live_pages(settings: Mapping[str, Any]) -> list[str]:
-    """The drawn pages that the panel has with these settings."""
-    return ["home", *BUTTON_PAGES[: cf.grid_page_count(settings)], *([TIMER] if settings.get(cf.CONF_TIMER) else [])]
+def button_page(page: str) -> str:
+    """The page of the settings behind a drawn page of buttons ("home" for the home buttons)."""
+    base = page.removesuffix(SECOND)
+    return "home" if base == "homebuttons" else base
+
+
+def _part(page: str) -> int:
+    return 1 if page.endswith(SECOND) else 0
+
+
+def live_pages(settings: Mapping[str, Any], panel: Mapping[str, Any] | None = None) -> list[str]:
+    """The drawn pages in the page ring that the panel has with these settings."""
+    used = {(page, (slot - 1) // TILES) for page, slot, _button in cf.used_slots(settings)}
+    pages = ["home"]
+    for page, number in GRIDS.items():
+        if (number, 0) in used or 0 < number <= cf.grid_page_count(settings):
+            pages.append(page)
+        if (number, 1) in used:
+            pages.append(page + SECOND)
+    if settings.get(cf.CONF_TIMER):
+        pages.append(TIMER)
+    if settings.get(cf.CONF_STOPWATCH):
+        pages.append(STOPWATCH)
+    clocks = (panel or {}).get(WAKEUPS, [])  # None: RoomControl does not know the panel's room
+    if settings.get(cw.CONF_WAKEUPS) and clocks is not None:
+        pages += WAKEUP_PAGES[: max(1, -(-len(clocks) // WAKEUP_ROWS))]
+    if cs.ring_climate(settings, panel or {}):
+        pages.append("climate")
+    if cs.media_entity(settings):
+        pages.append("media")
+    return pages
+
+
+def editor_pages(settings: Mapping[str, Any]) -> list[str]:
+    """The pages to choose from in the editor: also the button pages that are still empty."""
+    live = live_pages(settings)
+    return [page for page in PAGES if page in live or page in BUTTON_PAGES]
+
+
+def _ring(settings: Mapping[str, Any], drawn: list[str], weather: str, qrcode_value: str) -> list[str]:
+    """Every page in the page ring, in the panel's order, also those that are not drawn: they count for the dots."""
+    buttons = [page for page in drawn if page == "home" or page.removesuffix(SECOND) in GRIDS]
+    return [
+        *buttons,
+        *["entities"] * cf.entity_page_count(settings),
+        *["weather"] * bool(weather),
+        *["utilities"] * bool(utilities_enabled(settings)),
+        *[page for page in drawn if page in (TIMER, STOPWATCH, *WAKEUP_PAGES)],
+        *["thermostat"] * bool(settings.get(cf.CONF_THERMOSTAT_RELAY)),
+        *[page for page in drawn if page in ("climate", "media")],
+        *["alarm"] * bool(ca.alarm_entity(settings)),
+        *["qrcode"] * bool(cf.qrcode_call(settings, qrcode_value)[1]["value"]),
+    ]
 
 
 def clock_text(seconds: int) -> str:
@@ -138,24 +215,16 @@ def clock_text(seconds: int) -> str:
     return f"{minutes // 60}:{minutes % 60:02}:{rest:02}" if seconds >= 3600 else f"{minutes:02}:{rest:02}"
 
 
-def remote_component(page: str, name: str, pages: list[str]) -> str | None:
-    """The component a tap on a drawn part clicks, as preview.remote_component does for NSPanel Easy.
-
-    "pages" are the panel's live_pages(): after home they form the page ring.
-    """
-    ring = pages[1:]
-    prefix = "hs" if page == "home" else "gs"
-    if match := re.fullmatch(rf"{prefix}(\d)[il]", name):
-        return f"button0{match[1]}"
-    if page == "home":
-        if name in ("t_hwl", "t_hwr"):
-            return "hw_bt_left" if name == "t_hwl" else "hw_bt_right"
-        return f"page:{ring[0]}" if name == "b_more" and ring else None
-    if name in ("b_home", "b_thome"):
+def remote_component(page: str, name: str) -> str | None:
+    """The component a tap on a drawn part clicks, as preview.remote_component does for NSPanel Easy."""
+    if name == "i_close":
         return "page:home"
-    if name in ("b_prev", "b_next", "b_tprev", "b_tnext") and page in ring:
-        step = 1 if name.endswith("next") else -1
-        return f"page:{ring[(ring.index(page) + step) % len(ring)]}"
+    if name == "t_top":
+        return None if page == "home" else "page:home"
+    if page == "home":
+        return {"t_hwl": "hw_bt_left", "t_hwr": "hw_bt_right"}.get(name)
+    if page.removesuffix(SECOND) in GRIDS and (match := re.fullmatch(r"g(\d)[a-z]?", name)):
+        return f"button0{int(match[1]) + _part(page) * TILES}"
     return None
 
 
@@ -167,46 +236,286 @@ def localize(fmt: str, now: datetime, language: str) -> str:
     return now.strftime(re.sub(r"%[AaBb]", lambda match: names[match[0]], fmt))
 
 
-def _ring_in_use(settings: Mapping[str, Any], qrcode_value: str) -> bool:
-    """Whether the panel has a page behind home: only then home has its grid button."""
-    return bool(
-        cf.grid_page_count(settings)
-        or cf.entity_page_count(settings)
-        or utilities_enabled(settings)
-        or settings.get(cf.CONF_TIMER)
-        or settings.get(cf.CONF_THERMOSTAT_RELAY)
-        or ca.alarm_entity(settings)
-        or cf.qrcode_call(settings, qrcode_value)[1]["value"]
-    )
+def _mix(one: int, two: int, percent: int) -> int:
+    """The firmware's mix(): part of the way from one RGB565 colour to another."""
+    parts = []
+    for shift, mask in ((11, 31), (5, 63), (0, 31)):
+        a, b = one >> shift & mask, two >> shift & mask
+        parts.append((a * (100 - percent) + b * percent + 50) // 100 << shift)
+    return sum(parts)
 
 
-def _links(settings: Mapping[str, Any], page: str, weather: str, indoor: str) -> dict[str, dict[str, str]]:
-    """Per component: the settings card a tap in the editor opens, and the entity it shows."""
-    links: dict[str, dict[str, str]] = {}
+def _luma(color: int) -> int:
+    return (color >> 11) * 6 + (color >> 5 & 63) * 6 + (color & 31) * 2
 
-    def link(items: Any, names: tuple[str, ...], card: str) -> None:
-        for index, item in enumerate(items or [], start=1):
-            entity = str(item.get("entity") or "") if isinstance(item, Mapping) else ""
-            for name in names:
-                links[name.format(index)] = {"card": card, "entity": entity}
 
-    if page == TIMER:
-        return {name: {"card": "custom"} for name in ("t_ttitle", "t_tleft", "t_tstate")}
+class _Screen:
+    """The parts of a drawn page, in the order the firmware draws them; colours are RGB565 as on the panel."""
+
+    def __init__(self, layout: Mapping[str, Any], page: str, theme: Mapping[str, Any]) -> None:
+        self.comps = {c["name"]: c for p in layout.get("pages", []) if p["name"] == page for c in p["components"]}
+        self.tiles: Mapping[str, list[list[int]]] = layout.get("tiles") or {}
+        self.color = {role: rgb565(theme[key]) for role, key in _ROLE_KEYS.items()}
+        self.color["secondary"] = _mix(self.color["text"], self.color["muted"], 65)
+        bg, text, accent = (_luma(self.color[role]) for role in ("bg", "text", "accent"))
+        self.color["on_accent"] = self.color["bg" if abs(bg - accent) >= abs(text - accent) else "text"]
+        self.items: list[dict[str, Any]] = []
+
+    def box(self, name: str, place: Sequence[float], radius: float, fill: int, border: int = -1) -> None:
+        x, y, w, h = place
+        item = {"name": name, "x": x, "y": y, "w": w, "h": h, "box": rgb565_hex(fill), "radius": radius}
+        if border not in (-1, fill):
+            item["border"] = rgb565_hex(border)
+        self.items.append(item)
+
+    def text(self, name: str, text: str, color: int | None = None) -> None:
+        comp = self.comps.get(name)
+        if comp is None or not text.strip():
+            return
+        font = str(comp.get("font") or "")
+        icons = font.startswith("Icons")
+        item = {key: comp[key] for key in ("name", "x", "y", "w", "h")}
+        item["size"] = int(re.sub(r"\D", "", font) or 16)
+        item["color"] = rgb565_hex(self.color[comp.get("fg") or "text"] if color is None else color)
+        if _RIGHT.fullmatch(name):
+            item["align"] = "right"
+        else:
+            centered = _CENTER.fullmatch(name) or (icons and not _LEFT_ICON.fullmatch(name))
+            item["align"] = "center" if centered else "left"
+        if icons:
+            if (icon := glyph_icon(text)) is None:
+                return
+            item["icon"] = icon
+        else:
+            item["text"] = text
+            if font in _BOLD:
+                item["bold"] = True
+        self.items.append(item)
+
+    def bar(self, name: str, x: int, y: int, w: int, part: int, color: int) -> None:
+        self.box(name, (x - 3, y, w + 6, 7), 3.5, self.color["nav"])
+        if part > 0:
+            self.box(name, (x - 3, y, min(part, w) + 6, 7), 3.5, color)
+
+    def top(self, title: str, total: int, shown: int, chips: int = 0) -> None:
+        """The top bar: title, Wi-Fi and a dot for each page in the ring (many: "3/12"), if the chips leave room."""
+        self.text("t_top", title)
+        self.text("i_wifi", icon_char("mdi:wifi"))
+        if "i_close" in self.comps:  # the cross to home, on every page but home
+            self.text("i_close", icon_char("mdi:close"))
+        width = 48 if total > 9 else (total - 1) * 12 + 8
+        if total < 2 or shown < 0 or 225 + width / 2 > 416 - 32 * chips:
+            return
+        if total > 9:
+            place = {"name": "dots", "x": 201, "y": 6, "w": 48, "h": 18, "size": 16, "align": "center"}
+            self.items.append({**place, "color": rgb565_hex(self.color["muted"]), "text": f"{shown + 1}/{total}"})
+            return
+        off = _mix(self.color["bg"], self.color["muted"], 40)
+        for index in range(total):
+            x = 225 - (total - 1) * 6 + index * 12
+            self.box("dots", (x - 3.5, 11.5, 7, 7), 3.5, self.color["accent"] if index == shown else off)
+
+    # ----- the pages -----
+
+    def home(self, state: Mapping[str, Any], own_temperature: str, indoor: str, bars: tuple[bool, bool]) -> list[int]:
+        """Home; answers which value each tile shows (0 = the indoor temperature)."""
+        color, texts = self.color, state["texts"]
+        self.text("t_time", state["time"])
+        self.text("t_date", state["date"], color["secondary"])
+        self.text("i_weather", texts.get("weather_icon", ""), color["accent"])
+        self.text("t_temp_out", texts.get("temp_out", ""))
+        self.text("t_status", texts.get("status", ""), color["secondary"])
+        temperature = texts.get("temp_in") or own_temperature
+        tiles = [(0, indoor, temperature, -1)] if temperature.strip() else []  # a space hides the panel's own sensor
+        tiles += [(n, *state["values"][n]) for n in sorted(state["values"])]
+        for number, (tile, (_n, label, value, own)) in enumerate(
+            zip(self.tiles.get("home", []), tiles, strict=False), 1
+        ):
+            self.box(f"v{number}", tile, 8, color["tile"])
+            self.text(f"v{number}l", label)
+            self.text(f"v{number}t", value, own if own >= 0 else None)
+        for number, (icon, chip_color) in enumerate(state["chips"], start=1):
+            self.text(f"c{number}", icon, chip_color)
+        for name, on in zip(("t_hwl", "t_hwr"), bars, strict=True):
+            comp = self.comps[name]
+            self.box(name, [comp[key] for key in "xywh"], 0, color["accent" if on else "bg"])
+        return [tile[0] for tile in tiles]
+
+    def grid(self, slots: Mapping[int, dict[str, Any]], part: int) -> None:
+        color = self.color
+        for number, tile in enumerate(self.tiles.get("grid", []), start=1):
+            if (slot := slots.get(part * TILES + number)) is None:
+                continue
+            on, gone = slot["state"] > 0, slot["state"] < 0
+            dimmed = _mix(color["muted"], color["tile"], 40)  # unavailable
+            self.box(f"g{number}", tile, 9, color["pressed" if on else "tile"], color["accent" if on else "nav"])
+            icon, label, info = "jmk" if slot.get("centered") else "ins"
+            icon_color = slot["color_on"] if on else slot["color_off"]
+            self.text(f"g{number}{icon}", slot["icon"], dimmed if gone else icon_color)
+            self.text(f"g{number}{label}", slot["label"], dimmed if gone else color["text"])
+            info_color = _mix(color["accent"], color["text"], 50) if on else color["muted"]
+            self.text(f"g{number}{info}", slot.get("info", ""), info_color)
+
+    def keys(self, shown: Mapping[str, str], accent: Sequence[str] = ()) -> None:
+        """A page with keys of the display itself: their boxes, and the texts of the layout or those in "shown"."""
+        for name, comp in self.comps.items():
+            if name == "i_close":  # drawn with the top bar
+                continue
+            if (role := comp.get("bg") or "bg") != "bg":
+                self.box(name, [comp[key] for key in "xywh"], 0, self.color[role])
+            self.text(name, shown.get(name, comp.get("txt") or ""), self.color["accent"] if name in accent else None)
+
+    def timer(self, state: str, left: int) -> None:
+        """Hours, minutes and seconds as wheels; the numbers above and below only show while it stands still."""
+        shown = {"b_tstart": icon_char("mdi:pause" if state == "started" else "mdi:play")}
+        for name, value, size in (("t_th", left // 3600, 24), ("t_tm", left // 60 % 60, 60), ("t_ts", left % 60, 60)):
+            shown[name] = f"{value:02}"
+            if state not in ("started", "finished"):
+                shown[f"{name}0"] = f"{(value - 1) % size:02}"
+                shown[f"{name}2"] = f"{(value + 1) % size:02}"
+        self.keys(shown, ("t_th", "t_tm", "t_ts") if state == "finished" else ())
+
+    def stopwatch(self, state: str, seconds: int, texts: Mapping[str, str]) -> None:
+        """The panel also shows tenths while it stands still; its event has whole seconds."""
+        play = icon_char("mdi:pause" if state == "started" else "mdi:play")
+        self.keys({"t_stime": clock_text(seconds), "t_sstate": texts.get(state, ""), "b_sstart": play})
+
+    def wakeups(self, clocks: Sequence[Mapping[str, Any]], first: int, texts: Mapping[str, str]) -> None:
+        """Three alarm clocks, each with its switch, and the button for a new one."""
+        color = self.color
+
+        def button(name: str, text: str, on: bool = False) -> None:
+            place = [self.comps[name][key] for key in "xywh"]
+            self.box(name, place, 0, color["pressed" if on else "tile"])
+            self.text(name, text, color["accent" if on else "text"])
+
+        for number, clock in enumerate(clocks[first : first + WAKEUP_ROWS], start=1):
+            on = clock["enabled"]
+            self.box(f"w{number}b", [self.comps[f"w{number}b"][key] for key in "xywh"], 0, color["tile"])
+            self.text(f"w{number}t", clock["clock_time"], None if on else color["muted"])
+            self.text(f"w{number}n", clock["name"], None if on else color["muted"])
+            self.text(f"w{number}d", clock["info"])
+            button(f"b_w{number}", texts["on" if on else "off"], on)
+        if len(clocks) < cw.MAX_CLOCKS:
+            button("b_wnew", texts["new"])
+
+    def climate(self, data: Mapping[str, Any], dutch: bool, separator: str) -> None:
+        color, has_target = self.color, data["high"] > data["low"]
+        level = (data["target"] - data["low"]) / (data["high"] - data["low"]) if has_target else -1
+        self.items.append(
+            {
+                "name": "arc",
+                **{"x": 21, "y": 72, "w": 194, "h": 194},
+                "arc": round(max(0.0, min(level, 1.0)), 3) if has_target else -1,
+                "color": rgb565_hex(color["accent"]),
+                "track": rgb565_hex(color["nav"]),
+            }
+        )
+        self.text("t_hlabel", "Ingesteld" if dutch else "Target")
+        target = f"{data['target']:.{1 if data['step'] < 1 else 0}f}".replace(".", separator)
+        self.text("t_hset", f"{target}°" if has_target else "-")
+        self.text(
+            "t_hnow", f"{'Nu' if dutch else 'Now'} {data['current']}" if data["current"] else "", color["secondary"]
+        )
+        for name, icon, x in (("t_hminus", "mdi:minus", 236), ("t_hplus", "mdi:plus", 345)):
+            self.box(name, (x, 75, 99, 56), 9, color["tile"], color["nav"])
+            self.text(name, icon_char(icon))
+        modes = [mode for n in range(1, 5) if (mode := data[f"mode{n}"])]
+        if modes:
+            self.box("modes", (236, 143, 208, 48), 9, color["tile"])
+        width = 200 // max(1, len(modes))
+        for number, mode in enumerate(modes, start=1):
+            x, active = 240 + (number - 1) * width, data["active"] == number
+            if active:
+                self.box(f"mode{number}", (x, 147, width, 40), 7, color["accent"])
+            place = {"name": f"mode{number}", "x": x, "y": 155, "w": width, "h": 24, "align": "center"}
+            text_color = rgb565_hex(color["on_accent" if active else "secondary"])
+            self.items.append(
+                {**place, "text": mode, "size": 20 if active else 19, "bold": active, "color": text_color}
+            )
+        for number in range(1, 4):
+            self.text(f"t_hr{number}l", data[f"label{number}"], color["secondary"])
+            self.text(f"t_hr{number}v", data[f"value{number}"])
+
+    def media(self, data: Mapping[str, Any]) -> None:
+        color = self.color
+        self.box("i_mart", (18, 35, 112, 112), 8, color["nav"])
+        self.text("i_mart", icon_char("mdi:music"), ART_COLOR)
+        self.text("t_msource", data["source"])
+        self.text("t_mtitle", data["track"])
+        self.text("t_martist", data["artist"], color["secondary"])
+        if duration := data["duration"]:
+            self.bar("progress", 20, 183, 420, data["position"] * 420 // duration, color["accent"])
+            for name, seconds in (("t_mpos", data["position"]), ("t_mlen", duration)):
+                hours, rest = divmod(seconds, 3600)
+                clock = f"{hours}:{rest // 60:02d}" if hours else f"{rest // 60}"
+                self.text(name, f"{clock}:{rest % 60:02d}")
+        play = "mdi:pause" if data["playing"] else "mdi:play"
+        for name, icon, x, radius in (
+            ("i_mprev", "mdi:skip-previous", 42, 26),
+            ("i_mplay", play, 110, 30),
+            ("i_mnext", "mdi:skip-next", 178, 26),
+        ):
+            fill, border = (color["accent"], -1) if name == "i_mplay" else (color["tile"], color["nav"])
+            self.box(name, (x - radius, 275 - radius, 2 * radius, 2 * radius), radius, fill, border)
+            self.text(name, icon_char(icon), color["on_accent"] if name == "i_mplay" else None)
+        if data["volume"] >= 0:
+            self.text("i_mvol", icon_char("mdi:volume-high"))
+            self.text("t_mvol", str(data["volume"]))
+            self.bar("volume", 247, 272, 160, data["volume"] * 8 // 5, color["secondary"])
+
+
+def _replay(calls: list[cf.Call]) -> dict[str, Any]:
+    """What the panel remembers of the actions: texts, values, chips, slots, titles and the bars set for it."""
+    state: dict[str, Any] = {"texts": {}, "values": {}, "chips": [], "slots": {}, "titles": {}, "bars": {}}
+    for action, data in calls:
+        if action == "home_text":
+            state["texts"][data["field"]] = data["value"]
+        elif action == "home_value" and data["value"]:
+            state["values"][data["index"]] = ("", data["value"], -1)
+        elif action == "home_value_label" and (value := state["values"].get(data["index"])):
+            state["values"][data["index"]] = (data["label"], value[1], data["color"])
+        elif action == "chip" and data["icon"]:
+            state["chips"].append((data["icon"], data["color"]))
+        elif action == "slot" and (data["icon"] or data["label"]):
+            state["slots"].setdefault(data["page"], {})[data["slot"]] = dict(data)
+        elif action == "slot_info":
+            state["slots"][data["page"]][data["slot"]].update(info=data["info"], centered=data["centered"])
+        elif action == "grid_page":
+            state["titles"][data["page"]] = data["title"]
+        elif action == "hw_bar":
+            state["bars"][data["side"]] = data["state"] > 0
+    return state
+
+
+def _links(
+    settings: Mapping[str, Any], page: str, tiles: list[int], entity: Mapping[str, str]
+) -> dict[str, dict[str, str]]:
+    """Per part of the screen: the settings card a tap in the editor opens, and the entity it shows.
+
+    "tiles": the values on home; "entity": the weather, outdoor, indoor, climate and media entity.
+    """
+    if page in (TIMER, STOPWATCH, *WAKEUP_PAGES):
+        return {"": {"card": "custom"}}
+    if page in ("climate", "media"):
+        return {"": {"card": "page_values" if page == "climate" else "custom", "entity": entity[page]}}
     if page != "home":
-        number = BUTTON_PAGES.index(page)
-        card = f"buttons_{number + 1}"
-        pages = settings.get("button_pages") or []
-        link(pages[number].get("buttons") if number < len(pages) else [], ("gs{}i", "gs{}l"), card)
-        links["t_title"] = {"card": card}
+        number = GRIDS[page.removesuffix(SECOND)]
+        card = f"buttons_{number}" if number else "home_buttons"
+        links = {"t_top": {"card": card}}
+        for of_page, slot, button in cf.used_slots(settings):
+            if of_page == number and (slot - 1) // TILES == _part(page):
+                links[f"g{(slot - 1) % TILES + 1}"] = {"card": card, "entity": str(button["entity"])}
         return links
-    outdoor = str(settings.get("outdoor_temp_entity") or "") or weather
-    link(settings.get(CONF_HOME_BUTTONS), ("hs{}i", "hs{}l"), "home")
-    link(settings.get(CONF_HOME_VALUES), ("v{}i", "v{}t"), "home")
-    link(settings.get(CONF_CHIPS), ("c{}",), "chips")
-    links["t_time"] = links["t_date"] = {"card": "datetime"}
-    links["i_weather"] = {"card": "home", "entity": weather}
-    links["t_temp_out"] = {"card": "home", "entity": outdoor}
-    links["t_temp_in"] = {"card": "home", "entity": indoor}
+    links = {name: {"card": "datetime"} for name in ("t_time", "t_date")}
+    links["i_weather"] = {"card": "home", "entity": entity["weather"]}
+    links["t_temp_out"] = {"card": "home", "entity": entity["outdoor"]}
+    links["t_status"] = {"card": "home", "entity": entity["weather"]}
+    for number, value in enumerate(tiles, start=1):
+        shown = str(cf.home_value(settings, value)["entity"]) if value else entity["indoor"]
+        links[f"v{number}"] = {"card": f"home_value_{value}" if value else "home", "entity": shown}
+    for number in range(1, 8):
+        links[f"c{number}"] = {"card": "chips"}
     return links
 
 
@@ -219,8 +528,9 @@ async def async_render(
 ) -> dict[str, Any]:
     """What a panel with the custom firmware shows on one of PAGES, in the form preview.render() answers.
 
-    "panel" holds the panel's own entities (preview.panel_entities), its "room" and its "timer" (state and
-    seconds left). Raises LayoutError.
+    "panel" holds the panel's own entities (preview.panel_entities), its "room", its "timer" and "stopwatch" (state
+    and seconds), its "wakeups" (the alarm clocks as sent to it), and the "entity" of an opened climate or media page.
+    Raises LayoutError.
     """
     layout = await _async_layout(hass)
     size = await async_get_preview_data(hass)
@@ -251,133 +561,118 @@ async def async_render(
         value = hv.decimals(hass, entity)
         return None if value == 255 else value
 
+    def fmt(entity: str) -> str:
+        entities.add(entity)
+        text = format_value(hass, hass.states.get(entity), bool(settings.get("compact_unit_display")))
+        return "-" if text == UNAVAILABLE else text
+
     weather = resolve_weather(settings, sorted(hass.states.async_entity_ids("weather")))
-    calls = cf.config_calls(
-        settings,
-        weather,
-        get_state,
-        get_attr,
-        get_icon,
-        friendly_name,
-        "",
-        panel,
-        decimals,
-        str(panel.get("room") or ""),
-    )
-    colors = {role: rgb565_hex(rgb565(cf.theme(settings)[key])) for role, key in _ROLE_KEYS.items()}
+    theme = cf.theme(settings)
     language = str(settings.get(cf.CONF_LANGUAGE) or "en")
-    grid_page = -1 if page == TIMER else PAGES.index(page)  # -1: no slots
-    grid_pages = cf.grid_page_count(settings)
+    qrcode = cf.qrcode_entity(settings)
+    ring = _ring(settings, live_pages(settings, panel), weather, (get_state(qrcode) or "") if qrcode else "")
+    shown = ring.index(page) if page in ring else -1
+    total = len(ring)
+    tiles: list[int] = []
+    outdoor = str(settings.get("outdoor_temp_entity") or "") or weather
+    indoor = str(settings.get("indoor_temp_entity") or "") or str(panel.get("temperature") or "")
+    links_to = {"weather": weather, "outdoor": outdoor, "indoor": indoor, "climate": "", "media": ""}
 
-    shown: dict[str, dict[str, Any]] = {}  # component -> what the firmware changed on it
-    hidden: set[str] = set()
-    indoor = str(settings.get("indoor_temp_entity") or "")
-
-    def put(name: str, text: str, color: str | None = None) -> None:
-        shown[name] = {"text": text, **({"color": color} if color else {})}
-
-    if page == "home":
-        put("t_time", now.strftime(str(settings.get("time_format") or "%H:%M")))
-        put("t_date", localize(str(settings.get("date_format") or "%A %e %B"), now, language))
-        # A bar the integration does not set follows the panel's relay.
-        for name, relay in (("t_hwl", "relay1"), ("t_hwr", "relay2")):
-            entity = str(panel.get(relay) or "")
-            on = bool(entity) and get_state(entity) == STATE_ON
-            shown[name] = {"text": "", "bg": colors["accent" if on else "nav"]}
-        qrcode = cf.qrcode_entity(settings)
-        if not _ring_in_use(settings, (get_state(qrcode) or "") if qrcode else ""):
-            hidden.add("b_more")
-    elif page == TIMER:
-        state, left = panel.get("timer") or ("", 0)
-        texts = _TIMER_TEXTS.get(language, _TIMER_TEXTS["en"])
-        put("t_ttitle", texts["title"])
-        put("t_tleft", clock_text(left), colors["accent"] if state == "finished" else None)
-        put("t_tstate", texts.get(state, ""))
-        put("b_tstart", icon_char("mdi:pause" if state == "started" else "mdi:play"))
+    if page in (TIMER, STOPWATCH):
+        screen = _Screen(layout, page, theme)
+        clock_state, seconds = panel.get(page) or ("", 0)
+        if page == TIMER:
+            screen.timer(clock_state, seconds)
+            texts = _TIMER_TEXTS.get(language, _TIMER_TEXTS["en"])
+            title = texts.get(clock_state, texts["title"])
+        else:
+            screen.stopwatch(clock_state, seconds, _STOPWATCH_TEXTS.get(language, _STOPWATCH_TEXTS["en"]))
+            title = "Stopwatch"
+        screen.top(title, total, shown)
+    elif page in WAKEUP_PAGES:
+        screen = _Screen(layout, WAKEUPS, theme)
+        texts = _WAKEUP_TEXTS.get(language, _WAKEUP_TEXTS["en"])
+        screen.wakeups(panel.get(WAKEUPS) or [], WAKEUP_PAGES.index(page) * WAKEUP_ROWS, texts)
+        screen.top(texts["title"], total, shown)
+    elif page in ("climate", "media"):
+        domain = "media_player" if page == "media" else "climate"
+        entity = str(panel.get("entity") or "")
+        if entity.split(".")[0] != domain:
+            entity = cs.media_entity(settings) if page == "media" else cs.ring_climate(settings, panel)
+        elif entity != (cs.media_entity(settings) if page == "media" else cs.ring_climate(settings, panel)):
+            shown = -1  # opened from a tile: no page dots
+        state = hass.states.get(entity) if entity else None
+        call = cs.page_call(
+            *(entity, domain, settings, weather, get_state, state.attributes if state else {}),
+            *(get_attr, fmt, friendly_name, now),
+        )[1]
+        links_to[page] = entity
+        screen = _Screen(layout, "media" if page == "media" else "thermostat", theme)
+        if entity:
+            if page == "media":
+                screen.media(call)
+            else:
+                screen.climate(call, language == "nl", str(settings.get("decimal_separator") or "."))
+        screen.top(call["title"], total, shown)
     else:
-        put("t_title", "")
-        put("t_index", f"{grid_page}/{max(grid_pages, grid_page)}")
-        if grid_pages <= 1:
-            hidden |= {"b_prev", "b_next"}
-        hidden |= {f"gs{n}{part}" for n in range(1, cf.CUSTOM_GRID_SLOTS + 1) for part in "il"}
-
-    for action, data in calls:
-        if action == "slot" and data["page"] == grid_page:
-            names = [f"{'gs' if grid_page else 'hs'}{data['slot']}{part}" for part in "il"]
-            if not data["icon"] and not data["label"]:
-                hidden.update(names)
-                continue
-            hidden.difference_update(names)
-            icon_color = rgb565_hex(data["color_on"] if data["state"] > 0 else data["color_off"])
-            off = data["state"] < 0
-            put(names[0], data["icon"], UNAVAILABLE_COLOR if off else icon_color)
-            put(names[1], data["label"], UNAVAILABLE_COLOR if off else colors["muted"])
-        elif action == "grid_page" and page != "home" and data["page"] == grid_page:
-            put("t_title", data["title"])
-        elif page != "home":
-            continue
-        elif action == "home_text":
-            put(_HOME_TEXTS[data["field"]], data["value"])
-        elif action == "home_value":
-            names = [f"v{data['index']}i", f"v{data['index']}t"]
-            if not data["icon"] and not data["value"]:
-                hidden.update(names)
-            put(names[0], data["icon"], rgb565_hex(data["color"]))
-            put(names[1], data["value"])
-        elif action == "chip":
-            put(f"c{data['index']}", data["icon"], rgb565_hex(data["color"]))
-            if not data["icon"]:
-                hidden.add(f"c{data['index']}")
-        elif action == "hw_bar":
-            bar = "t_hwl" if data["side"] == "left" else "t_hwr"
-            shown[bar] = {"text": "", "bg": colors["accent" if data["state"] > 0 else "nav"]}
-            if data["state"] < 0:
-                hidden.add(bar)
-
-    if page == "home" and not shown["t_temp_in"]["text"]:  # the panel's own sensor
-        indoor = str(panel.get("temperature") or "")
-        put("t_temp_in", cf.temperature(get_state(indoor), settings) if indoor else "")
-
-    links = _links(settings, page, weather, indoor)
-    items = []
-    drawn = "grid" if page in BUTTON_PAGES else page
-    for comp in next((p["components"] for p in layout.get("pages", []) if p["name"] == drawn), []):
-        if comp["name"] in hidden:
-            continue
-        what = shown.get(comp["name"], {})
-        text = str(what.get("text", comp.get("txt") or ""))
-        icons = str(comp.get("font") or "").startswith("Icons")
-        bg = comp.get("bg") or _BG_ROLE_BY_COLOR.get(str(comp.get("bco")), "bg")
-        fg = comp.get("fg") or ("muted" if _MUTED.fullmatch(comp["name"]) else "text")
-        item = {key: comp[key] for key in ("name", "x", "y", "w", "h")}
-        item["size"] = int(re.sub(r"\D", "", str(comp.get("font") or "")) or 16)
-        item["color"] = what.get("color") or colors[fg]
-        item["align"] = (
-            "right"
-            if _RIGHT.fullmatch(comp["name"])
-            else "center"
-            if icons or _CENTER.fullmatch(comp["name"])
-            else "left"
+        calls = cf.config_calls(
+            settings,
+            weather,
+            get_state,
+            get_attr,
+            get_icon,
+            friendly_name,
+            "",
+            panel,
+            decimals,
+            str(panel.get("room") or ""),
+            fmt,
         )
-        box = what.get("bg") or colors[bg]
-        if box != colors["bg"]:
-            item["box"] = box
-        if icons:
-            if icon := glyph_icon(text):
-                item["icon"] = icon
-        elif text.strip():
-            item["text"] = text
-        if not {"box", "icon", "text"} & set(item):
-            continue
-        items.append({**item, **{k: v for k, v in links.get(comp["name"], {}).items() if v}})
+        calls += cs.slot_info_calls(settings, get_state, get_attr, fmt)
+        calls += cs.home_value_label_calls(settings, get_state, get_attr, friendly_name)
+        if page == "home":
+            _kind, forecast = await async_forecast(hass, weather) if weather else (None, [])
+            calls.append(cs.status_call(settings, fmt(weather) if weather else "", day_slots(forecast, 0, now)))
+        panel_state = _replay(calls)
+        screen = _Screen(layout, "home" if page == "home" else "grid", theme)
+        if page == "home":
+            panel_state["time"] = now.strftime(str(settings.get("time_format") or "%H:%M"))
+            panel_state["date"] = localize(str(settings.get("date_format") or "%A %e %B"), now, language)
+            own = cf.degrees(get_state(str(panel["temperature"])), settings) if panel.get("temperature") else ""
+            # A bar the integration does not set follows the panel's relay.
+            relays = [str(panel.get(relay) or "") for relay in ("relay1", "relay2")]
+            left, right = (
+                panel_state["bars"].get(side, bool(relay) and get_state(relay) == STATE_ON)
+                for side, relay in zip(("left", "right"), relays, strict=True)
+            )
+            tiles = screen.home(panel_state, own, "Binnen" if language == "nl" else "Indoor", (left, right))
+            screen.top(panel_state["texts"].get("room", ""), total, shown, len(panel_state["chips"]))
+        else:
+            number = GRIDS[page.removesuffix(SECOND)]
+            slots = panel_state["slots"].get(number, {})
+            screen.grid(slots, _part(page))
+            title = panel_state["titles"].get(number, "") if number else "Knoppen" if language == "nl" else "Buttons"
+            if on := sum(slot["state"] > 0 and not slot.get("centered") for slot in slots.values()):
+                title += f" · {on} {'aan' if language == 'nl' else 'on'}"
+            screen.top(title, total, shown)
+
+    links = _links(settings, page, tiles, links_to)
+    items = []
+    for item in screen.items:
+        # The texts on a tile belong to it: g1i, g1n ... -> g1
+        link = (
+            links.get(item["name"]) or links.get(re.sub(r"(?<=^[gv]\d)[a-z]$", "", item["name"])) or links.get("", {})
+        )
+        items.append({**item, **{k: v for k, v in link.items() if v}})
     return {
         "page": page,
-        "background": colors["bg"],
+        "background": rgb565_hex(screen.color["bg"]),
         "background_picture": None,
         "width": size["width"],
         "height": size["height"],
         "release": CUSTOM_REF,
         "housing": housing_color(settings),
+        "font": "Inter",
         "items": items,
         "entities": sorted(e for e in entities if is_entity(e)),
     }

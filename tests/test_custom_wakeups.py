@@ -12,12 +12,14 @@ from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
+from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
 from custom_components.nspanel_easy import custom_wakeups as cw
 from custom_components.nspanel_easy.profiles import async_get_profile_store
 
 from .conftest import PREFIX
 from .test_custom_firmware import _event, _setup
+from .test_custom_preview import layout  # noqa: F401
 
 CLOCK = "switch.wekker_ochtend"
 MEDIA = [{"media_content_id": f"lib/{n}", "media_content_type": "playlist", "title": f"List {n}"} for n in (1, 2)]
@@ -364,3 +366,38 @@ async def test_off_by_default_and_older_firmware(
     await hass.async_block_till_done(wait_background_tasks=True)
     assert rc.asked == []
     assert not any("wakeup" in item["detail"] for item in config_entry.runtime_data.log)
+
+
+async def test_switch_in_now_on_the_panel(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    panel: Any,
+    hass_storage_profiles: Any,
+    hass_ws_client: WebSocketGenerator,
+    layout: None,  # noqa: F811
+) -> None:
+    rc = RoomControl(hass)
+    rc.room["clocks"] = [{"id": f"w{n}", "time": "07:00", "days": [n]} for n in range(4)]
+    await _start(hass, config_entry)
+    client = await hass_ws_client(hass)
+
+    async def ask(kind: str, **data: Any) -> dict[str, Any]:
+        await client.send_json_auto_id({"type": f"nspanel_easy/{kind}", **data})
+        result: dict[str, Any] = (await client.receive_json())["result"]
+        return result
+
+    entry_id = config_entry.entry_id
+    _event(hass, config_entry.data["device_id"], type="page", page="42")
+    await hass.async_block_till_done()
+    live = await ask("panel/live", entry_id=entry_id)
+    assert (live["page"], live["pages"][-2:]) == ("wakeups", ["wakeups", "wakeups2"])
+    assert {i["name"]: i for i in live["render"]["items"]}["w2d"]["text"] == "Tu"
+    editor = await ask("preview/render", entry_id=entry_id, page="wakeups")
+    assert editor["page"] == "wakeups"
+    assert any(i["name"] == "w3t" for i in editor["items"])
+
+    assert await ask("panel/tap", entry_id=entry_id, page="wakeups2", name="b_w1") == {"kind": "actions"}
+    assert rc.saved == [{"area_id": "bedroom", "clock_id": "w3", "enabled": False}]
+    for name in ("b_w2", "b_wnew", "w1b"):  # no clock there, and a clock can only be opened on the panel
+        await ask("panel/tap", entry_id=entry_id, page="wakeups2", name=name)
+    assert len(rc.saved) == 1

@@ -3,11 +3,27 @@
 ## Unreleased
 
 **New**
+- **The screens of the mockups** on panels with custom firmware 0.12.0 (ADR 0035): tiles with a second line
+  (*On · 80%*), home values with their name, today's range under the outdoor temperature, and a climate and a media
+  page. A tap on a climate or media tile opens that page. The main climate entity, and the media player chosen in the
+  *Custom firmware* card, also get a page of their own to swipe to. Panels on older firmware keep their screens.
+- The preview and *Now on the panel* draw those screens: home, the home buttons, the button pages, climate and media,
+  with the cross that goes back to home.
+- A home value and a climate page value can have a name of their own (custom firmware).
+- Custom firmware panels get the display file of firmware release v0.13.0; the HMI editor follows its layout.
+- The mockups are in `docs/mockups/`, and the preview and *Now on the panel* draw the housing like them: the real
+  sizes, with the two flat buttons (ADR 0033).
 - Custom firmware: a switch in the *Custom firmware* card puts the stopwatch page on the panel. It needs firmware
   0.13.0, which is not released yet; older firmware ignores it.
 - Custom firmware: a switch in the *Custom firmware* card puts the RoomControl alarm clocks of the panel's room on the
   panel (ADR 0036): switch them on or off, change time, days, light, music and curtains, or add one. It needs firmware
   0.13.0 and a RoomControl with alarm clock actions, which are both not released yet.
+- The preview and *Now on the panel* draw the kitchen timer of firmware 0.13.0, with wheels for hours, minutes and
+  seconds, the stopwatch and the list of alarm clocks. A tap there on *On* or *Off* switches a clock.
+
+**Changed**
+- Custom firmware: the default theme is `graphite`, the dark colours of the mockups, instead of dark blue. A panel
+  without a theme of its own changes colour; *Dark blue* can still be picked.
 
 **Fixed**
 - A ringing RoomControl alarm clock now also shows its message when Home Assistant has no area for the room's

@@ -11,7 +11,7 @@ NSPanel Control was called *NSPanel Easy* until v0.31.0. The domain is still `ns
 entities and automations keep working (ADR 0034). *NSPanel Easy* now only means Edward Firmo's firmware and blueprint.
 
 > Status: NSPanel Easy panels: the home page, chips, button and entity pages, details, climate, weather,
-> QR code, hardware buttons, screensaver, date/time and icons work. Custom firmware panels (v0.11.0): all pages and
+> QR code, hardware buttons, screensaver, date/time and icons work. Custom firmware panels (v0.13.0): all pages and
 > features are built; they still need testing on a real panel. See [Known limitations](#known-limitations).
 
 ## What it does
@@ -42,7 +42,7 @@ entities and automations keep working (ADR 0034). *NSPanel Easy* now only means 
 | --- | --- |
 | Sonoff NSPanel (EU/US, landscape) with NSPanel Easy firmware ≥ 2026.11.18 | Yes |
 | NSPanel with older NSPanel Easy firmware | No: update the firmware first |
-| Sonoff NSPanel EU with the [NSPanel custom firmware](https://github.com/wizzard722/nspanel-custom-firmware) v0.11.0 (API 1) | Yes, see [Panels with the custom firmware](#panels-with-the-custom-firmware) (ADR 0023) |
+| Sonoff NSPanel EU with the [NSPanel custom firmware](https://github.com/wizzard722/nspanel-custom-firmware) v0.13.0 (API 1) | Yes, see [Panels with the custom firmware](#panels-with-the-custom-firmware) (ADR 0023) |
 | NSPanel Pro, or an NSPanel with other firmware | No |
 
 The integration follows NSPanel Easy **v2026.12.0**, API version **4.0** (see `upstream.json`).
@@ -329,17 +329,17 @@ Settings are validated by the integration (entity ids, at most 4 values, 7 chips
 The [NSPanel custom firmware](https://github.com/wizzard722/nspanel-custom-firmware) is an own ESPHome firmware and
 Nextion display for the NSPanel EU, made to be driven by this integration (ADR 0023). The panel only draws; the
 integration fills it from the same profiles as NSPanel Easy panels. The device model `nspanel-custom-firmware`
-picks this driver. Screens: see the [mockups](https://github.com/wizzard722/nspanel-custom-firmware#mockups).
+picks this driver. Design: see the [mockups](docs/mockups/README.md).
 
 What the integration does for it:
 
 - **Pages**: home (room name, 7 chips, clock, weather, 4 values, 7 buttons, hardware button bars), button pages,
   entity pages, weather (5 days), details with controls, QR code, utilities (energy, water, waste) and a 24-hour
   graph behind each home value.
-- **Custom firmware card** in the editor: theme by name (`default-dark`, `graphite`, and for the white panel
-  `linen`, `frost`, `sage`, `light`, `light-blue`, `sand`) or own colours, language, brightness by day and night,
+- **Custom firmware card** in the editor: theme by name (`graphite`, the default, `default-dark`, and for the white
+  panel `linen`, `frost`, `sage`, `light`, `light-blue`, `sand`) or own colours, language, brightness by day and night,
   screen off, clock screensaver, back to home, kitchen timer, stopwatch, alarm clocks, thermostat relay and
-  temperature offset, alarm entity with exit and entry delay.
+  temperature offset, media player, alarm entity with exit and entry delay.
 - **Alarm**: the panel's keypad arms and disarms the chosen alarm; the code goes straight to the alarm and is never
   stored or logged. Arming and entry show a countdown.
 - **Messages**: `nspanel_easy.notify` (below) with priority, sound, an action button and the
@@ -348,7 +348,7 @@ What the integration does for it:
   With firmware 0.13.0 and a RoomControl that has the action `save_alarm_clock`, the *Alarm clocks page* switch in the
   *Custom firmware* card adds pages to see, change, add and switch them, with their light, music and curtains
   (ADR 0036).
-- **Display file**: Home Assistant serves the display file of the pinned firmware release (now v0.11.0) itself;
+- **Display file**: Home Assistant serves the display file of the pinned firmware release (now v0.13.0) itself;
   **Upload display** on the NSPanels page updates one panel or the selected ones over the local network (ADR 0028).
   It refuses a panel whose firmware is not that same version, because its screen could stay dark: update the
   firmware first. From v0.11.0 a panel also fetches its own display file about a minute after a firmware update.
@@ -462,9 +462,10 @@ don't ask at the same moment.
   in the automation traces.
 - NSPanel Easy panels: the alarm page (code, arm and disarm) is handled by the panel firmware itself; the
   integration only sends the page's snapshot.
-- Custom firmware panels: the live preview and *Now on the panel* draw the home, button and kitchen timer pages
-  only, from the layout of the firmware release the integration follows; the HMI editor exports a file for the
-  firmware repository instead of building the display file itself.
+- Custom firmware panels: the live preview and *Now on the panel* draw the home, button, climate, media,
+  kitchen timer and stopwatch pages and the list of alarm clocks only, from the layout of the firmware release the
+  integration follows; the HMI editor exports a file for the firmware repository instead of building the display file
+  itself.
 - Taking over from the blueprint reads `automations.yaml`; blueprint automations kept in YAML packages are not
   found.
 - The live preview does not draw the select lists, the notification page and the settings page.

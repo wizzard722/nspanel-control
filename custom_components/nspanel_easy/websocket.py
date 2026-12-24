@@ -44,6 +44,9 @@ from .profiles import async_get_profile_store
 from .schema import EDITABLE_KEYS, GROUPS, SETTINGS_SCHEMA, editable
 from .settings import merge_settings
 
+# The pages of both firmwares; which ones are drawn depends on the panel.
+ALL_PAGES = list(dict.fromkeys([*PAGES, *custom_preview.PAGES]))
+
 
 def _may_read(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> bool:
     """Everyone may read, unless an admin limited the page to admins."""
@@ -459,7 +462,7 @@ async def ws_panel_set_profile(hass: HomeAssistant, connection: ActiveConnection
 @websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/preview/render",
-        vol.Required("page"): vol.In(PAGES),
+        vol.Required("page"): vol.In(ALL_PAGES),
         vol.Exclusive("entry_id", "source"): str,
         vol.Exclusive("profile_id", "source"): str,
         vol.Optional("settings"): SETTINGS_SCHEMA,
@@ -503,18 +506,20 @@ async def ws_preview_render(hass: HomeAssistant, connection: ActiveConnection, m
     # The panel's own parts (temperature, relays) come from the first panel with the profile and this firmware.
     source = next((e for e in users if _firmware(hass, e) == firmware), None)
     if firmware == custom_preview.CUSTOM:
-        own = (
+        own: dict[str, Any] = (
             {**panel_entities(hass, source.data[CONF_DEVICE_ID], settings), "room": _room(hass, source)}
             if source
             else {}
         )
-        page = msg["page"] if msg["page"] in custom_preview.PAGES else "home"
+        if isinstance(coordinator := getattr(source, "runtime_data", None), CustomPanelCoordinator):
+            own["wakeups"] = coordinator.wakeups or []
+        page = msg["page"] if msg["page"] in custom_preview.editor_pages(settings) else "home"
         try:
             render = await custom_preview.async_render(hass, settings, page, panel=own)
         except LayoutError as err:
             connection.send_error(msg["id"], "unavailable", str(err))
             return
-        pages = list(custom_preview.PAGES)
+        pages = custom_preview.editor_pages(settings)
         connection.send_result(msg["id"], {**render, "firmware": firmware, "firmwares": firmwares, "pages": pages})
         return
     data = await async_get_preview_data(hass)
@@ -524,7 +529,8 @@ async def ws_preview_render(hass: HomeAssistant, connection: ActiveConnection, m
         panel["online"] = source.state is ConfigEntryState.LOADED and source.runtime_data.available
         if source.state is ConfigEntryState.LOADED:
             panel["chips_buttons"] = source.runtime_data.chips_on_button_pages
-    render = await async_render(hass, data, settings, msg["page"], panel=panel)
+    page = msg["page"] if msg["page"] in PAGES else "home"
+    render = await async_render(hass, data, settings, page, panel=panel)
     connection.send_result(msg["id"], {**render, "firmware": firmware, "firmwares": firmwares})
 
 
@@ -540,12 +546,20 @@ async def _custom_live(
     settings = merge_settings(
         store.get_settings(entry.data.get(CONF_PROFILE_ID)), entry.options.get(CONF_OVERRIDES, {})
     )
-    result["pages"] = custom_preview.live_pages(settings)
+    panel: dict[str, Any] = {**panel_entities(hass, entry.data[CONF_DEVICE_ID], settings)}
+    panel["room"] = _room(hass, entry)
+    if isinstance(entry.runtime_data, CustomPanelCoordinator):
+        panel["wakeups"] = entry.runtime_data.wakeups
+    result["pages"] = custom_preview.live_pages(settings, panel)
+    opened = str(getattr(entry.runtime_data, "details_entity", None) or "")  # a page opened from a tile
+    if page == "climate" and page not in result["pages"] and not opened.startswith("climate."):
+        page = result["page"] = "thermostat"  # the thermostat on the panel itself has the same number
     if (shown := asked or page or "home") in custom_preview.PAGES:
-        panel: dict[str, Any] = {**panel_entities(hass, entry.data[CONF_DEVICE_ID], settings)}
-        panel["room"] = _room(hass, entry)
         if isinstance(entry.runtime_data, CustomPanelCoordinator):
             panel["timer"] = entry.runtime_data.kitchen_timer
+            panel["stopwatch"] = entry.runtime_data.stopwatch
+        if shown == page:
+            panel["entity"] = opened
         try:
             result["render"] = await custom_preview.async_render(hass, settings, shown, panel=panel)
         except LayoutError:
@@ -554,7 +568,11 @@ async def _custom_live(
 
 
 @websocket_command(
-    {vol.Required("type"): f"{DOMAIN}/panel/live", vol.Required("entry_id"): str, vol.Optional("page"): vol.In(PAGES)}
+    {
+        vol.Required("type"): f"{DOMAIN}/panel/live",
+        vol.Required("entry_id"): str,
+        vol.Optional("page"): vol.In(ALL_PAGES),
+    }
 )
 @async_response
 async def ws_panel_live(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
@@ -595,7 +613,7 @@ async def ws_panel_live(hass: HomeAssistant, connection: ActiveConnection, msg: 
     {
         vol.Required("type"): f"{DOMAIN}/panel/tap",
         vol.Required("entry_id"): str,
-        vol.Required("page"): vol.In(PAGES),
+        vol.Required("page"): vol.In(ALL_PAGES),
         vol.Required("name"): str,
         vol.Optional("hold", default=False): bool,
     }

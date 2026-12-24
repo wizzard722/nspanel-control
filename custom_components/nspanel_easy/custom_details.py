@@ -99,6 +99,13 @@ def _number(value: Any) -> float | None:
         return None
 
 
+def climate_modes(attributes: Mapping[str, Any]) -> list[str]:
+    """At most 4 modes to choose from; "off" is last and always among them, as in the mockups."""
+    modes = [m for m in attributes.get("hvac_modes") or [] if m in HVAC_ICONS]
+    off = ["off"] if "off" in modes else []
+    return [m for m in modes if m != "off"][: 4 - len(off)] + off
+
+
 def buttons(domain: str, state: str, attributes: Mapping[str, Any]) -> list[Button]:
     """The control buttons of an entity, at most 6."""
     on = state in ON_STATES
@@ -129,7 +136,7 @@ def buttons(domain: str, state: str, attributes: Mapping[str, Any]) -> list[Butt
                 Button("mdi:minus", "colder", "climate.set_temperature", {"temperature": round(target - step, 1)}),
                 Button("mdi:plus", "warmer", "climate.set_temperature", {"temperature": round(target + step, 1)}),
             ]
-        for mode in [m for m in attributes.get("hvac_modes") or [] if m in HVAC_ICONS][:4]:
+        for mode in climate_modes(attributes):
             result.append(Button(HVAC_ICONS[mode], mode, "climate.set_hvac_mode", {"hvac_mode": mode}, state == mode))
         return result[:6]
     if domain == "media_player":
@@ -155,6 +162,15 @@ def buttons(domain: str, state: str, attributes: Mapping[str, Any]) -> list[Butt
     if domain in TOGGLE_DOMAINS:
         return [Button("mdi:power", "power", f"{domain}.toggle", {}, on)]
     return []
+
+
+def button_at(items: list[Button], index: Any) -> Button | None:
+    """The button with number ``index`` (from 1) of a tap on the details page."""
+    try:
+        number = int(index)
+    except (TypeError, ValueError):
+        return None
+    return items[number - 1] if 1 <= number <= len(items) else None
 
 
 def info(domain: str, attributes: Mapping[str, Any], language: str, unit: str) -> str:

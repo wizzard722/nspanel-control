@@ -26,8 +26,11 @@ clocks of the room, one clock and its options, and RoomControl gets the actions 
 - The room of a clock comes from its unique ID, no longer from the area of its device. That area is empty when a sensor
   of RoomControl created the device, and then a ringing clock showed no message.
 
+- The preview and *Now on the panel* draw the list, from what was sent to the panel, and its switches work there. One
+  clock and its options are not drawn: the panel does not report the time while it is being set.
+
 ## Consequences
 
 - Clocks are removed, and their name, persons and vacation set, in RoomControl.
 - Music can only be chosen from what RoomControl's clocks already play; without any there is no music button.
-- The panel shows at most 9 clocks.
+- The panel shows at most 9 clocks, 3 on a page. It does not report which 3, so *Now on the panel* starts with the first.

@@ -80,11 +80,11 @@ def test_slot_state() -> None:
 
 
 def test_theme_and_theme_call() -> None:
-    assert cf.theme({}) == cf.DEFAULT_THEME
+    assert cf.theme({}) == {"name": "graphite", **cf.THEMES["graphite"]}
     own = cf.theme({cf.CONF_THEME: {"name": "red", "accent": [255, 0, 0], "tile": None}})
     assert own["name"] == "red"
     assert own["accent"] == [255, 0, 0]
-    assert own["tile"] == cf.DEFAULT_THEME["tile"]
+    assert own["tile"] == cf.THEMES[cf.DEFAULT_THEME]["tile"]
     action, data = cf.theme_call({cf.CONF_THEME: {"name": "", "accent": [255, 0, 0]}})
     assert action == "theme"
     assert data["name"] == "custom"
@@ -100,7 +100,7 @@ def test_named_and_light_themes() -> None:
     assert on_light["name"] == "custom"
     assert on_light["tile"] == cf.THEMES["sand"]["tile"]
     assert on_light["accent"] == [1, 2, 3]
-    assert cf.theme({cf.CONF_THEME: "unknown"})["name"] == "default-dark"
+    assert cf.theme({cf.CONF_THEME: "unknown"})["name"] == "graphite"
     assert all(name in cf.THEMES for name in cf.LIGHT_THEMES)
     for colours in cf.THEMES.values():
         assert set(colours) == set(cf.THEME_COLORS)

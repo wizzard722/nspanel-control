@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## v1.0.3 – Tidy up the old profile after a move
+
+For panels with the [custom firmware](https://github.com/wizzard722/nspanel-custom-firmware); the firmware stays 1.0.1.
+Tested with automatic tests and in a real Home Assistant with simulated panels, not yet on a real panel.
 
 - **Moved a panel from NSPanel Easy to the custom firmware?** Its settings now ask whether the old profile may go. A new
   profile takes over what works on the custom firmware, such as buttons, chips, values and names; the question says what

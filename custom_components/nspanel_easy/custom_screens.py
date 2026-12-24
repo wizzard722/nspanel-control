@@ -16,8 +16,8 @@ from . import custom_firmware as cf
 from .climate_page import climate_entity
 from .const import CONF_HOME_VALUES
 from .custom_details import Button, climate_modes
-from .hardware import ON_STATES
 from .page_values import CONF_CLIMATE_VALUES, DEFAULT_COLOR
+from .panel_hardware import ON_STATES
 from .settings import is_entity
 from .utilities import rgb565
 

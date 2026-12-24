@@ -12,7 +12,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 from custom_components.nspanel_easy import custom_details as cd
 from custom_components.nspanel_easy import custom_firmware as cf
 from custom_components.nspanel_easy.const import CUSTOM_MODEL
-from custom_components.nspanel_easy.hardware import icon_char
+from custom_components.nspanel_easy.panel_hardware import icon_char
 
 from .conftest import PREFIX
 

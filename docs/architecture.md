@@ -46,7 +46,7 @@ firmware and changes nothing there.
 | `custom_preview.py` | Live preview of the custom firmware: its `layout.json` filled with the actions sent to it (ADR 0032) |
 | `custom_roompages.py` | RoomControl on the free pages of a custom firmware panel: laid over the settings when they are read, never stored (ADR 0037) |
 | `schema.py` | What the page may save: validation of settings and the setting keys per card |
-| `hardware.py` | Hardware buttons, relay chips and the home page's own buttons (ADR 0014) |
+| `panel_hardware.py` | Hardware buttons, relay chips and the home page's own buttons (ADR 0014) |
 | `entity_pages.py`, `details.py` | Entity pages, QR page and entity details pages (ADR 0015) |
 | `climate_page.py`, `page_values.py` | Climate chip and climate page; values of the climate and water heater pages |
 | `weather_pages.py`, `home_values.py`, `screen.py`, `utilities.py` | Weather pages; home values and graph page; screensaver and notifications; utilities page |

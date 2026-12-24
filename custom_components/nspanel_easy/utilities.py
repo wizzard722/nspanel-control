@@ -15,7 +15,7 @@ from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 
 from .entity_pages import UNAVAILABLE, _escape, format_value
-from .hardware import CONF_HOME_ICONS, Call, icon_char
+from .panel_hardware import CONF_HOME_ICONS, Call, icon_char
 from .settings import is_entity
 
 CONF_UTILITIES = "utilities"

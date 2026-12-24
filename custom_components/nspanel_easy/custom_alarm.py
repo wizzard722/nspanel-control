@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from .hardware import Call
+from .panel_hardware import Call
 from .settings import is_entity
 
 CONF_ALARM = "custom_alarm_entity"

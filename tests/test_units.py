@@ -197,7 +197,7 @@ def test_icons() -> None:
 
 
 def test_hardware_label() -> None:
-    from custom_components.nspanel_easy.hardware import ALERT_ICON, icon_char, label
+    from custom_components.nspanel_easy.panel_hardware import ALERT_ICON, icon_char, label
 
     attrs = {("light.a", "icon"): "mdi:fan"}
     get = lambda e, a: attrs.get((e, a))  # noqa: E731

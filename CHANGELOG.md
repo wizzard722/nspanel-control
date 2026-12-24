@@ -24,6 +24,7 @@
 - Changes on a card that was already the panel's own are saved again when the card got that setting later, such as the
   parts of *RoomControl on the panel*: their ticks were gone after saving. A panel's choice also stays when it equals the
   one in the *General* tab while its profile has another.
+- Home Assistant no longer logs *Invalid hardware platform* for this integration when it starts.
 
 ## v0.34.0b2 – QR button and swiping, test version for firmware 0.13.6
 

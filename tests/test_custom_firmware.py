@@ -21,7 +21,7 @@ from custom_components.nspanel_easy import custom_firmware as cf
 from custom_components.nspanel_easy.config_flow import _check_device
 from custom_components.nspanel_easy.const import CUSTOM_MODEL, DOMAIN
 from custom_components.nspanel_easy.custom_coordinator import CustomPanelCoordinator
-from custom_components.nspanel_easy.hardware import icon_char
+from custom_components.nspanel_easy.panel_hardware import icon_char
 from custom_components.nspanel_easy.profiles import async_get_profile_store
 from custom_components.nspanel_easy.utilities import rgb565
 

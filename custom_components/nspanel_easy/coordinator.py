@@ -66,10 +66,17 @@ from .const import (
 )
 from .entity_pages import CONF_QRCODE, page_calls, page_entities, qrcode_call
 from .entity_pages import boot_calls as entity_boot_calls
-from .hardware import boot_calls, button_entity, button_on, hardware_button, hardware_settings, home_button_bindings
 from .health import PanelHealth
 from .icons import icon_names_block
 from .models import NSPanelConfigEntry
+from .panel_hardware import (
+    boot_calls,
+    button_entity,
+    button_on,
+    hardware_button,
+    hardware_settings,
+    home_button_bindings,
+)
 from .preview import async_get_preview_data, entity_icon, panel_entities, remote_component
 from .profiles import ProfileStore
 from .versions import check, parse_api_version, parse_firmware_version

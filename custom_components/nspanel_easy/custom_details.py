@@ -10,7 +10,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from .hardware import ON_STATES, icon_char
+from .panel_hardware import ON_STATES, icon_char
 
 LABELS: dict[str, dict[str, str]] = {
     "en": {

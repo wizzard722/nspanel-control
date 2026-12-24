@@ -11,10 +11,11 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 
 from custom_components.nspanel_easy.const import DOMAIN, ESPHOME_EVENT
-from custom_components.nspanel_easy.hardware import icon_char
+from custom_components.nspanel_easy.panel_hardware import icon_char
 from custom_components.nspanel_easy.profiles import async_get_profile_store
 
 from .conftest import PREFIX
@@ -459,3 +460,11 @@ async def test_entity_pages_and_qrcode(
     await hass.async_block_till_done()
     assert esphome_calls["component_text_list"] == []
     assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+async def test_no_file_is_taken_for_a_hardware_platform(hass: HomeAssistant, caplog) -> None:
+    """Home Assistant's hardware integration loads any hardware.py of an integration and logs an error for ours."""
+    assert await async_setup_component(hass, DOMAIN, {})
+    assert await async_setup_component(hass, "hardware", {})
+    await hass.async_block_till_done()
+    assert "Invalid hardware platform" not in caplog.text

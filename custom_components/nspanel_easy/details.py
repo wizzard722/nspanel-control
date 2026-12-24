@@ -18,7 +18,7 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
-from .hardware import Call
+from .panel_hardware import Call
 from .settings import is_entity
 
 CONF_TAP_BEHAVIOR = "button_tap_behavior"

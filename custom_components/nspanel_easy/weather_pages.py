@@ -16,7 +16,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
 from .entity_pages import UNAVAILABLE
-from .hardware import Call
+from .panel_hardware import Call
 
 CONF_WEATHER_MAX_FIRST = "weather_forecast_max_first"
 WEATHER_PAGES = ("weather01", "weather02", "weather03", "weather04", "weather05")

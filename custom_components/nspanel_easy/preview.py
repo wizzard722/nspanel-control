@@ -58,7 +58,9 @@ from .entity_pages import (
     format_value,
     page_has_entities,
 )
-from .hardware import (
+from .icons import icon_names
+from .page_values import page_values, value_calls
+from .panel_hardware import (
     CONF_HOME_BUTTONS,
     CONF_HOME_ICONS,
     DEFAULT_LABEL_COLOR,
@@ -69,8 +71,6 @@ from .hardware import (
     hardware_settings,
     page_list,
 )
-from .icons import icon_names
-from .page_values import page_values, value_calls
 from .screen import DEFAULT_SCREENSAVER
 from .settings import is_entity, resolve_weather
 from .utilities import enabled as utilities_enabled

@@ -18,7 +18,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
 
-from .hardware import icon_char
+from .panel_hardware import icon_char
 
 _LOGGER = logging.getLogger(__name__)
 

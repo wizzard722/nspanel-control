@@ -27,7 +27,15 @@ from .const import (
     CUSTOM_MODEL,
     HOME_VALUE_COUNT,
 )
-from .hardware import CONF_HOME_BUTTONS, ON_STATES, button_entity, button_on, hardware_settings, icon_char, page_list
+from .panel_hardware import (
+    CONF_HOME_BUTTONS,
+    ON_STATES,
+    button_entity,
+    button_on,
+    hardware_settings,
+    icon_char,
+    page_list,
+)
 from .settings import is_entity
 from .utilities import rgb565
 

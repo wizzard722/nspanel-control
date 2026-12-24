@@ -14,7 +14,7 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.icon import async_get_icons
 
-from .hardware import icon_char
+from .panel_hardware import icon_char
 from .preview import async_get_preview_data, entity_icon
 
 

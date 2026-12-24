@@ -13,7 +13,7 @@ from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import State
 
 from .const import COLOR_OFF
-from .hardware import Call
+from .panel_hardware import Call
 from .settings import is_entity
 
 CONF_CLIMATE = "climate_entity"

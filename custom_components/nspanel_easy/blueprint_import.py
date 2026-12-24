@@ -80,9 +80,9 @@ from .entity_pages import (
     ENTITIES_PER_PAGE,
     ENTITY_PAGES,
 )
-from .hardware import CONF_HARDWARE, CONF_HOME_BUTTONS, CONF_HOME_BUTTONS_FONT, CONF_HOME_ICONS, HOME_BUTTON_COUNT
 from .home_values import CONF_INDOOR_COLOR, CONF_OUTDOOR_COLOR
 from .page_values import CONF_CLIMATE_VALUES, CONF_HUMIDIFIER_VALUES, CONF_WATER_HEATER_VALUES
+from .panel_hardware import CONF_HARDWARE, CONF_HOME_BUTTONS, CONF_HOME_BUTTONS_FONT, CONF_HOME_ICONS, HOME_BUTTON_COUNT
 from .preview import panel_entities
 from .screen import (
     CONF_CALENDAR_LEAD,

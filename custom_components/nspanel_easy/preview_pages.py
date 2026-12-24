@@ -12,8 +12,8 @@ from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime, timedelta
 from typing import Any
 
-from .hardware import Call
 from .icons import icon_names
+from .panel_hardware import Call
 
 GLYPH_BASE = 0xE000
 WEATHER_PAGES = ("weather01", "weather02", "weather03", "weather04", "weather05")

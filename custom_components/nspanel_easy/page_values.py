@@ -14,7 +14,7 @@ from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant, State
 
 from .entity_pages import UNAVAILABLE, _rounded, format_value
-from .hardware import Call, icon_char
+from .panel_hardware import Call, icon_char
 from .screen import CONF_HIDE_ZERO
 from .settings import is_entity
 from .utilities import rgb565

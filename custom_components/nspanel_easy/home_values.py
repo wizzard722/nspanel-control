@@ -18,7 +18,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import CONF_HOME_VALUES, CONF_INDOOR_ICON, CONF_INDOOR_ICON_COLOR, HOME_VALUE_COUNT
 from .entity_pages import UNAVAILABLE, _rounded, format_value
-from .hardware import Call, icon_char
+from .panel_hardware import Call, icon_char
 from .settings import is_entity
 
 CONF_OUTDOOR_COLOR = "outdoor_temp_color"

@@ -17,7 +17,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.translation import async_translate_state
 
 from .const import COLOR_ON
-from .hardware import Call, icon_char
+from .panel_hardware import Call, icon_char
 from .settings import is_entity
 
 CONF_ENTITY_PAGES = "entity_pages"

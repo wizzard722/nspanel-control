@@ -33,7 +33,7 @@ from .custom_layout import LayoutError, async_layout
 from .custom_release import CUSTOM_REF
 from .entity_pages import UNAVAILABLE, format_value
 from .ha_icons import async_load, ha_icon
-from .hardware import icon_char
+from .panel_hardware import icon_char
 from .preview import async_get_preview_data, housing_color
 from .preview_pages import glyph_icon, rgb565_hex
 from .settings import is_entity, resolve_weather

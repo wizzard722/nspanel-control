@@ -17,7 +17,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 from custom_components.nspanel_easy import home_values as hv
 from custom_components.nspanel_easy.blueprint_import import convert, not_taken
 from custom_components.nspanel_easy.const import ESPHOME_EVENT
-from custom_components.nspanel_easy.hardware import icon_char
+from custom_components.nspanel_easy.panel_hardware import icon_char
 from custom_components.nspanel_easy.schema import SETTINGS_SCHEMA
 
 from .conftest import PREFIX

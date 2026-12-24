@@ -40,7 +40,7 @@ from . import weather_pages as wp
 from .const import DOMAIN
 from .coordinator import NSPanelCoordinator
 from .entity_pages import UNAVAILABLE, format_value
-from .hardware import ON_STATES, icon_char
+from .panel_hardware import ON_STATES, icon_char
 from .preview import panel_entities
 from .services import EVENT_MESSAGE_CLOSED
 from .utilities import rgb565

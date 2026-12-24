@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from .hardware import CONF_HOME_BUTTONS, Call, icon_char
+from .panel_hardware import CONF_HOME_BUTTONS, Call, icon_char
 from .settings import is_entity
 
 CONF_SCREENSAVER = "screensaver"

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.32.0 – NSPanel Control
 
 **New**
 - Custom firmware panels get the display file of firmware release v0.11.0, about 2 MB smaller; the HMI editor follows

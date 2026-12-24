@@ -23,6 +23,9 @@ the first page change *Now on the panel* showed no picture at all.
 - *Now on the panel* follows the panel's device model. The preview of a profile answers which firmwares its panels
   run (`firmwares`); with both, the page shows a choice. A profile without panels offers every firmware in use.
 - Home and the button pages are drawn first; other pages are named, not drawn.
+- 2026-12-24: the kitchen timer page is drawn too. The panel counts by itself and only sends an event when the timer
+  starts, pauses, resets or finishes, so the coordinator counts along from the last event. Firmware v0.11.0 sends none
+  for -1/+1/+5/+10 minutes: the time drawn is off after such a tap, until the next event.
 
 ## Consequences
 

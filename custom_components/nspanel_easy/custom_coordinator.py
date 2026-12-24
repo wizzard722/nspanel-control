@@ -37,6 +37,7 @@ from .utilities import rgb565
 
 _LOGGER = logging.getLogger(__name__)
 DETAILS_PAGE = "30"  # page number of the details page in the page event
+TIMER_PAGE = "34"
 
 
 class CustomPanelCoordinator(NSPanelCoordinator):
@@ -59,6 +60,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         self._clocks: set[str] = set()
         self._ringing: set[str] = set()
         self._graph_unsub: Callable[[], None] | None = None
+        self._timer: tuple[str, int, datetime] | None = None  # state, seconds left, and when the panel said so
 
     async def async_start(self) -> None:
         self._unsubs.append(self.hass.bus.async_listen(cf.CUSTOM_EVENT, self._handle_event, self._event_filter))
@@ -122,6 +124,8 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         self._record("event", " ".join(str(v) for v in (event_type, data.get("page"), data.get("slot")) if v))
         if not self._compatible(data):
             return
+        if event_type == "boot":
+            self._timer = None
         if event_type in ("boot", "config_request"):
             async with self._lock:
                 await self._send_config()
@@ -136,12 +140,15 @@ class CustomPanelCoordinator(NSPanelCoordinator):
                 self._stop_details()
             if self.current_page != cf.GRAPH_PAGE:
                 self._stop_graph()
+            if self._timer and self._timer[0] == "finished" and self.current_page != TIMER_PAGE:
+                self._timer = None  # leaving the page is a touch, which silences the timer
         elif event_type == "detail":
             await self._detail_tap(data)
         elif event_type == "alarm":
             await self._alarm_mode(data)
         elif event_type == "timer":
             self._record("timer", f"{data.get('state') or ''} {data.get('seconds') or ''}".strip())
+            self._timer_changed(data)
         elif event_type == "notify_closed":
             await self._message_closed(data)
             self._record("notification", f"{data.get('notify_id') or ''} {data.get('reason') or ''}".strip())
@@ -154,6 +161,24 @@ class CustomPanelCoordinator(NSPanelCoordinator):
                     "reason": str(data.get("reason") or ""),
                 },
             )
+
+    @callback
+    def _timer_changed(self, data: Mapping[str, Any]) -> None:
+        try:
+            seconds = max(0, int(data.get("seconds") or 0))
+        except (TypeError, ValueError):
+            return
+        self._timer = (str(data.get("state") or ""), seconds, dt_util.utcnow())
+
+    @property
+    def kitchen_timer(self) -> tuple[str, int]:
+        """The state and the seconds left. The panel counts by itself and only reports changes (firmware ADR 0032)."""
+        if self._timer is None:
+            return ("", 0)
+        state, seconds, since = self._timer
+        if state == "started":
+            seconds = max(0, seconds - int((dt_util.utcnow() - since).total_seconds()))
+        return (state, seconds)
 
     async def _send_config(self) -> None:
         cfg = self.settings
@@ -434,7 +459,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         return await super()._handle_button_click(data, remote=remote)
 
     def _remote_component(self, page: str, name: str) -> str | None:
-        return custom_preview.remote_component(page, name, cf.grid_page_count(self.settings))
+        return custom_preview.remote_component(page, name, custom_preview.live_pages(self.settings))
 
     def _room(self) -> str:
         """The panel's area, else its name, for the top bar of home."""

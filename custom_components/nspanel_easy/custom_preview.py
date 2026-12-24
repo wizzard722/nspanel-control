@@ -2,7 +2,7 @@
 
 The places, fonts and theme roles come from the firmware's own ``layout/layout.json``; what is on the screen comes
 from the actions the integration sends to such a panel (``custom_firmware.config_calls``), replayed here the way the
-firmware draws them (its ``draw_home`` and ``draw_grid``).
+firmware draws them (its ``draw_home``, ``draw_grid`` and ``draw_timer``).
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ from .const import BUTTON_PAGES, CONF_CHIPS, CONF_HOME_VALUES
 from .custom_layout import LayoutError, async_layout
 from .custom_release import CUSTOM_REF
 from .ha_icons import async_load, ha_icon
-from .hardware import CONF_HOME_BUTTONS
+from .hardware import CONF_HOME_BUTTONS, icon_char
 from .preview import async_get_preview_data, housing_color
 from .preview_pages import glyph_icon, rgb565_hex
 from .settings import is_entity, resolve_weather
@@ -36,7 +36,8 @@ from .utilities import rgb565
 
 EASY, CUSTOM = "easy", "custom"
 FIRMWARES = (EASY, CUSTOM)
-PAGES = ("home", *BUTTON_PAGES)  # the pages drawn so far
+TIMER = "timer"  # the kitchen timer page (firmware ADR 0032)
+PAGES = ("home", *BUTTON_PAGES, TIMER)  # the pages drawn so far
 
 # Page numbers in the firmware's page event (its docs/api.md) -> the integration's page names.
 PAGE_NAMES = {
@@ -51,7 +52,7 @@ PAGE_NAMES = {
     "31": "qrcode",
     "32": "utilities",
     "33": "graph",
-    "34": "timer",
+    "34": TIMER,
     "35": "alarm",
     "36": "countdown",
     "37": "thermostat",
@@ -61,7 +62,7 @@ PAGE_NAMES = {
 # layout.json has no text alignment (the generator's "xcen"), and before 0.10.0 no text colour role ("fg").
 # shortcut: these follow tools/gen_pages.py by hand, drop them once layout.json has both.
 _RIGHT = re.compile(r"t_temp_out|t_temp_in|t_status|t_index")
-_CENTER = re.compile(r"[hg]s\dl")
+_CENTER = re.compile(r"[hg]s\dl|t_tleft|t_tstate|b_t\d")
 _MUTED = re.compile(r"t_room|t_date|t_temp_in|t_status|t_index|c\d|[hg]s\dl")
 # Before 0.10.0 the background role is only known by the colour of the default theme.
 _BG_ROLE_BY_COLOR = {"#0b1a2e": "bg", "#1c3a5e": "tile", "#13263f": "nav"}
@@ -74,6 +75,10 @@ _ROLE_KEYS = {
     "muted": "muted",
 }
 _HOME_TEXTS = {"room": "t_room", "temp_out": "t_temp_out", "temp_in": "t_temp_in", "weather_icon": "i_weather"}
+_TIMER_TEXTS = {
+    "nl": {"title": "Kookwekker", "finished": "Tijd is om", "started": "Loopt", "paused": "Gepauzeerd"},
+    "en": {"title": "Timer", "finished": "Time is up", "started": "Running", "paused": "Paused"},
+}
 UNAVAILABLE_COLOR = rgb565_hex(0x4208)
 
 DAYS = {
@@ -120,23 +125,33 @@ async def _async_layout(hass: HomeAssistant) -> dict[str, Any]:
 
 def live_pages(settings: Mapping[str, Any]) -> list[str]:
     """The drawn pages that the panel has with these settings."""
-    return list(PAGES[: 1 + cf.grid_page_count(settings)])
+    return ["home", *BUTTON_PAGES[: cf.grid_page_count(settings)], *([TIMER] if settings.get(cf.CONF_TIMER) else [])]
 
 
-def remote_component(page: str, name: str, grid_pages: int) -> str | None:
-    """The component a tap on a drawn part clicks, as preview.remote_component does for NSPanel Easy."""
+def clock_text(seconds: int) -> str:
+    """The time left as the firmware's mmss() writes it."""
+    minutes, rest = divmod(seconds, 60)
+    return f"{minutes // 60}:{minutes % 60:02}:{rest:02}" if seconds >= 3600 else f"{minutes:02}:{rest:02}"
+
+
+def remote_component(page: str, name: str, pages: list[str]) -> str | None:
+    """The component a tap on a drawn part clicks, as preview.remote_component does for NSPanel Easy.
+
+    "pages" are the panel's live_pages(): after home they form the page ring.
+    """
+    ring = pages[1:]
     prefix = "hs" if page == "home" else "gs"
     if match := re.fullmatch(rf"{prefix}(\d)[il]", name):
         return f"button0{match[1]}"
     if page == "home":
         if name in ("t_hwl", "t_hwr"):
             return "hw_bt_left" if name == "t_hwl" else "hw_bt_right"
-        return f"page:{BUTTON_PAGES[0]}" if name == "b_more" and grid_pages else None
-    if name == "b_home":
+        return f"page:{ring[0]}" if name == "b_more" and ring else None
+    if name in ("b_home", "b_thome"):
         return "page:home"
-    if name in ("b_prev", "b_next") and grid_pages:
-        step = 1 if name == "b_next" else -1
-        return f"page:{BUTTON_PAGES[(BUTTON_PAGES.index(page) + step) % grid_pages]}"
+    if name in ("b_prev", "b_next", "b_tprev", "b_tnext") and page in ring:
+        step = 1 if name.endswith("next") else -1
+        return f"page:{ring[(ring.index(page) + step) % len(ring)]}"
     return None
 
 
@@ -171,6 +186,8 @@ def _links(settings: Mapping[str, Any], page: str, weather: str, indoor: str) ->
             for name in names:
                 links[name.format(index)] = {"card": card, "entity": entity}
 
+    if page == TIMER:
+        return {name: {"card": "custom"} for name in ("t_ttitle", "t_tleft", "t_tstate")}
     if page != "home":
         number = BUTTON_PAGES.index(page)
         card = f"buttons_{number + 1}"
@@ -198,7 +215,8 @@ async def async_render(
 ) -> dict[str, Any]:
     """What a panel with the custom firmware shows on one of PAGES, in the form preview.render() answers.
 
-    "panel" holds the panel's own entities (preview.panel_entities) and its "room". Raises LayoutError.
+    "panel" holds the panel's own entities (preview.panel_entities), its "room" and its "timer" (state and
+    seconds left). Raises LayoutError.
     """
     layout = await _async_layout(hass)
     size = await async_get_preview_data(hass)
@@ -244,7 +262,7 @@ async def async_render(
     )
     colors = {role: rgb565_hex(rgb565(cf.theme(settings)[key])) for role, key in _ROLE_KEYS.items()}
     language = str(settings.get(cf.CONF_LANGUAGE) or "en")
-    grid_page = PAGES.index(page)
+    grid_page = -1 if page == TIMER else PAGES.index(page)  # -1: no slots
     grid_pages = cf.grid_page_count(settings)
 
     shown: dict[str, dict[str, Any]] = {}  # component -> what the firmware changed on it
@@ -265,6 +283,13 @@ async def async_render(
         qrcode = cf.qrcode_entity(settings)
         if not _ring_in_use(settings, (get_state(qrcode) or "") if qrcode else ""):
             hidden.add("b_more")
+    elif page == TIMER:
+        state, left = panel.get("timer") or ("", 0)
+        texts = _TIMER_TEXTS.get(language, _TIMER_TEXTS["en"])
+        put("t_ttitle", texts["title"])
+        put("t_tleft", clock_text(left), colors["accent"] if state == "finished" else None)
+        put("t_tstate", texts.get(state, ""))
+        put("b_tstart", icon_char("mdi:pause" if state == "started" else "mdi:play"))
     else:
         put("t_title", "")
         put("t_index", f"{grid_page}/{max(grid_pages, grid_page)}")
@@ -311,7 +336,7 @@ async def async_render(
 
     links = _links(settings, page, weather, indoor)
     items = []
-    drawn = "home" if page == "home" else "grid"
+    drawn = "grid" if page in BUTTON_PAGES else page
     for comp in next((p["components"] for p in layout.get("pages", []) if p["name"] == drawn), []):
         if comp["name"] in hidden:
             continue

@@ -32,6 +32,7 @@ from .const import (
     SIGNAL_PANELS_UPDATED,
 )
 from .coordinator import NSPanelCoordinator
+from .custom_coordinator import CustomPanelCoordinator
 from .custom_firmware import is_custom_model
 from .custom_layout import LayoutError
 from .custom_release import CUSTOM_REF
@@ -541,7 +542,10 @@ async def _custom_live(
     )
     result["pages"] = custom_preview.live_pages(settings)
     if (shown := asked or page or "home") in custom_preview.PAGES:
-        panel = {**panel_entities(hass, entry.data[CONF_DEVICE_ID], settings), "room": _room(hass, entry)}
+        panel: dict[str, Any] = {**panel_entities(hass, entry.data[CONF_DEVICE_ID], settings)}
+        panel["room"] = _room(hass, entry)
+        if isinstance(entry.runtime_data, CustomPanelCoordinator):
+            panel["timer"] = entry.runtime_data.kitchen_timer
         try:
             result["render"] = await custom_preview.async_render(hass, settings, shown, panel=panel)
         except LayoutError:

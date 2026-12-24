@@ -149,6 +149,7 @@ DIM_BAR_VERSION = SMALL_BLUETOOTH_VERSION = (0, 13, 14)  # the bar in the button
 COVER_BAR_VERSION = (0, 13, 15)  # the covered part in the button of a cover (ADR 0044)
 # These pages looked different before; without an entry a page is drawn for all firmware
 PAGE_VERSIONS = {"alarm": (0, 13, 16), SCREENSAVER: (0, 13, 18)}
+ALARM_BUTTON_VERSION = (0, 13, 22)  # the alarm page leaves the page ring while home has its button
 SLIDER_VERSION = (0, 13, 17)  # on the details page (ADR 0042)
 # The domains with something to show on the details page, the one for the preview of the settings first
 DETAIL_DOMAINS = ("fan", "light", "select", "lock")
@@ -231,6 +232,11 @@ def _qr_button(settings: Mapping[str, Any], panel: Mapping[str, Any] | None, cod
     )
 
 
+def _alarm_in_ring(settings: Mapping[str, Any], panel: Mapping[str, Any] | None) -> bool:
+    button = ca.button_call(settings)[1]["enabled"] and not _before(panel, ALARM_BUTTON_VERSION)
+    return bool(ca.alarm_entity(settings)) and not button
+
+
 def button_page(page: str) -> str:
     """The page of the settings behind a drawn page of buttons ("home" for the home buttons)."""
     base = page.removesuffix(SECOND)
@@ -264,7 +270,7 @@ def live_pages(settings: Mapping[str, Any], panel: Mapping[str, Any] | None = No
         pages.append("climate")
     if cs.media_entity(settings):
         pages.append("media")
-    if ca.alarm_entity(settings) and draws("alarm", panel or {}):
+    if _alarm_in_ring(settings, panel) and draws("alarm", panel or {}):
         pages.append("alarm")
     return pages
 
@@ -284,6 +290,8 @@ def _example(settings: Mapping[str, Any], page: str) -> str:
 def editor_pages(settings: Mapping[str, Any]) -> list[str]:
     """The pages to choose from in the editor: also the button pages that are still empty."""
     live = live_pages(settings) + [page for page in (DETAILS, COVER) if _example(settings, page)]
+    if ca.alarm_entity(settings):
+        live.append("alarm")
     if cf.rest_times(settings)[0]:
         live.append(SCREENSAVER)
     return [page for page in PAGES if page in live or page in BUTTON_PAGES or page == pull_page(settings, {})]
@@ -305,7 +313,7 @@ def _ring(
         *[page for page in drawn if page in (TIMER, STOPWATCH, *WAKEUP_PAGES)],
         *["thermostat"] * bool(settings.get(cf.CONF_THERMOSTAT_RELAY) and _before(panel, CLIMATE_PULL_VERSION)),
         *[page for page in drawn if page in ("climate", "media")],
-        *["alarm"] * bool(ca.alarm_entity(settings)),
+        *["alarm"] * _alarm_in_ring(settings, panel),
         *["qrcode"] * bool(qr),
     ]
 
@@ -926,7 +934,7 @@ async def async_render(
         screen = _Screen(layout, page, theme)
         if page == "alarm":
             title = friendly_name(entity) or entity
-            data = ca.alarm_call(title, value, attributes, language, True)[1]
+            data = ca.alarm_call(title, value, attributes, language)[1]
             screen.alarm(data, ca.info_call(value, attributes, icon, language)[1])
         elif page == COVER:
             screen.cover(cc.page_call(entity, title, value, fmt(entity), attributes, True)[1], language == "nl")

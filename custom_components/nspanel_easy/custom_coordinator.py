@@ -368,6 +368,9 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             await self._call(action, data, 0)
         if alarm := ca.alarm_entity(cfg):
             await self._send_alarm(alarm)
+        if self._has_action(ca.BUTTON_ACTION):
+            await self._call(*ca.button_call(cfg), 0)
+        if alarm:
             await self._resume_alarm(alarm)
         stopwatch = cf.stopwatch_call(cfg)
         if self._has_action(stopwatch[0]):
@@ -716,10 +719,11 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         state = self.hass.states.get(entity)
         value, attributes = (state.state, state.attributes) if state else (None, {})
         title, language = self._friendly_name(entity) or entity, self._language()
-        has_info = self._has_action("alarm_info")
-        await self._call(*ca.alarm_call(title, value, attributes, language, has_info), 0)
-        if has_info:
-            await self._call(*ca.info_call(value, attributes, icon_char(self._icon(entity, "")), language, error), 0)
+        bar = self._has_action(ca.BUTTON_ACTION)
+        await self._call(*ca.alarm_call(title, value, attributes, language, bar), 0)
+        if self._has_action("alarm_info"):
+            icon = icon_char(self._icon(entity, ""))
+            await self._call(*ca.info_call(value, attributes, icon, language, error, bar), 0)
 
     async def _resume_alarm(self, entity: str) -> None:
         """After a reconnect: the open alarm page, or what is left of the countdown.

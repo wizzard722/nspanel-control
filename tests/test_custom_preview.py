@@ -622,15 +622,9 @@ async def test_alarm_page(hass: HomeAssistant, layout: None) -> None:
     assert (items["t_top"]["text"], items["t_astate"]["text"]) == ("Huis", "Afwezig")
     assert (items["shield"]["box"], items["i_astate"]["icon"]) == (red, "mdi:shield")
     assert items["t_ainfo"]["text"] == "Code om uit te schakelen"
-    # The mode that is on has the colour of the state; the last of an odd number is wide
-    assert [(items[f"mode{n}"]["text"], items[f"mode{n}"]["box"]) for n in (1, 2, 3)] == [
-        *(("Afwezig", red), ("Thuis", TILE), ("Nacht", TILE)),
-    ]
-    boxes = [item for item in result["items"] if "box" in item]
-    assert [(i["x"], i["y"], i["w"]) for i in boxes if i["name"].startswith("mode")] == [
-        *((12, 212, 110), (130, 212, 110), (12, 260, 228)),
-    ]
-    assert len([item for item in boxes if item["name"] == "code"]) == 8  # 4 open places, never a digit typed
+    # Armed: only a way to turn it off, which the check does too
+    assert (items["mode1"]["text"], items["mode1"]["size"], "mode2" in items) == ("Uit", 20, False)
+    assert len([item for item in result["items"] if item["name"] == "code"]) == 8  # 4 open places, never a digit typed
     assert (items["t_k1"]["text"], items["t_kdel"]["icon"], items["t_kok"]["box"]) == ("1", "mdi:backspace", ACCENT)
     # A key does nothing here: the page opens the alarm in Home Assistant
     assert cp.remote_component("alarm", "t_k1") is None
@@ -641,8 +635,20 @@ async def test_alarm_page(hass: HomeAssistant, layout: None) -> None:
     hass.states.async_set("alarm_control_panel.a", "disarmed", attributes)
     items = await _items(hass, settings, "alarm")
     assert "t_k0" in items and "t_kok" not in items
+    # The last of an odd number of modes is wide
+    assert [(items[f"mode{n}"]["text"], items[f"mode{n}"]["box"]) for n in (1, 2, 3)] == [
+        *(("Afwezig", TILE), ("Thuis", TILE), ("Nacht", TILE)),
+    ]
+    boxes = [i for i in (await cp.async_render(hass, settings, "alarm", NOW))["items"] if "box" in i]
+    assert [(i["x"], i["y"], i["w"]) for i in boxes if i["name"].startswith("mode")] == [
+        *((12, 212, 110), (130, 212, 110), (12, 260, 228)),
+    ]
     assert cp.live_pages(settings)[-1] == cp.editor_pages(settings)[-1] == "alarm"
     assert cp.live_pages(settings, {"firmware": (0, 13, 15)}) == ["home"]
+    # With its button on home the page is not one of the sideways pages (firmware 0.13.22)
+    button = {**settings, "custom_alarm_button": True}
+    assert cp.live_pages(button) == ["home"] and "alarm" in cp.editor_pages(button)
+    assert cp.live_pages(button, {"firmware": (0, 13, 21)}) == ["home", "alarm"]
 
 
 async def test_details_page(hass: HomeAssistant, layout: None) -> None:

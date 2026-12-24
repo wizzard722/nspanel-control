@@ -13,10 +13,13 @@ from .panel_hardware import Call
 from .settings import is_entity
 
 CONF_ALARM = "custom_alarm_entity"
+CONF_BUTTON = "custom_alarm_button"  # the button on home that opens the alarm page
+CONF_BUTTON_NAME = "custom_alarm_button_name"
 CONF_EXIT_S = "custom_alarm_exit_s"  # seconds of the countdown while arming
 CONF_ENTRY_S = "custom_alarm_entry_s"  # seconds of the countdown while pending (after a trigger)
 CONF_NIGHT_ALARM = "custom_night_alarm"  # dim while the alarm is armed home or night
 DEFAULT_DELAY_S = 30
+BUTTON_ACTION = "alarm_button"  # came with the bar of all modes on the alarm page (firmware 0.13.22)
 MODES = 4
 
 # alarm_control_panel supported features
@@ -127,14 +130,14 @@ def code_required(state: str, attributes: Mapping[str, Any]) -> bool:
     return state != "disarmed" or attributes.get("code_arm_required") is not False
 
 
-def modes(state: str, features: int, check: bool = False) -> list[str]:
+def modes(state: str, features: int, bar: bool = False) -> list[str]:
     """The mode keys for the buttons: disarm while armed or busy, else the arm modes the alarm supports.
 
-    ``check``: the panel's check key disarms, so the arm modes stay while the alarm is armed.
+    ``bar``: the panel shows all modes next to each other and lights the current one, so it always gets them all.
     """
     if state in UNKNOWN:
         return []
-    if state != "disarmed" and not (check and state.startswith("armed_")):
+    if state != "disarmed" and not bar:
         return ["disarm"]
     found = [
         key
@@ -147,7 +150,7 @@ def modes(state: str, features: int, check: bool = False) -> list[str]:
         )
         if features & flag
     ]
-    return found[:MODES]
+    return ["disarm", *found][:MODES] if bar else found[:MODES]
 
 
 def color(state: str) -> int:
@@ -162,20 +165,17 @@ def color(state: str) -> int:
     return GREY
 
 
-def alarm_call(
-    title: str, state: str | None, attributes: Mapping[str, Any], language: str, has_info: bool = False
-) -> Call:
-    """The alarm page for the alarm's state now; ``has_info``: the panel also gets info_call."""
+def alarm_call(title: str, state: str | None, attributes: Mapping[str, Any], language: str, bar: bool = False) -> Call:
+    """The alarm page for the alarm's state now; ``bar`` as for modes()."""
     lang = _language(language)
     value = state or "unavailable"
     features = int(attributes.get("supported_features") or 0)
-    needs_code = code_required(value, attributes)
-    keys = modes(value, features, has_info and needs_code)
+    keys = modes(value, features, bar)
     data: dict[str, Any] = {
         "title": title,
         "state": STATES[lang].get(value, value),
         "color": color(value),
-        "code_required": needs_code,
+        "code_required": code_required(value, attributes),
     }
     for index in range(1, MODES + 1):
         key = keys[index - 1] if index <= len(keys) else ""
@@ -184,18 +184,35 @@ def alarm_call(
     return ("alarm", data)
 
 
-def info_call(state: str | None, attributes: Mapping[str, Any], icon: str, language: str, error: str = "") -> Call:
-    """More for the alarm page (firmware ADR 0053), after every alarm_call. ``error`` is a key of TEXTS."""
+def button_call(settings: Mapping[str, Any]) -> Call:
+    """The button on home that opens the alarm page; the panel gives it the icon and the colour of the alarm."""
+    label = str(settings.get(CONF_BUTTON_NAME) or "") or "Alarm"
+    enabled = bool(settings.get(CONF_BUTTON) and alarm_entity(settings))
+    return (BUTTON_ACTION, {"enabled": enabled, "icon": "", "color": -1, "label": label})
+
+
+def info_call(
+    state: str | None, attributes: Mapping[str, Any], icon: str, language: str, error: str = "", bar: bool = False
+) -> Call:
+    """More for the alarm page (firmware ADR 0053), after every alarm_call. ``error`` is a key of TEXTS.
+
+    With the ``bar`` the keypad opens when a mode is chosen, or at once for the mode in ``ok``. Without it the check key
+    does the only mode there is.
+    """
     value = state or "unavailable"
+    now = bar and value in ("pending", "triggered")
     texts = TEXTS[_language(language)]
     busy = value != "disarmed" and code_required(value, attributes)
+    active = value.replace("armed_", "arm_", 1) if value.startswith("armed_") else ""
+    if bar and value == "disarmed":
+        active = "disarm"
     return (
         "alarm_info",
         {
             "icon": icon,
-            "info": texts["code"] if busy else "",
-            "active": value.replace("armed_", "arm_", 1) if value.startswith("armed_") else "",
-            "ok": "disarm" if busy else "",
+            "info": texts["code"] if busy and (now or not bar) else "",
+            "active": active,
+            "ok": "disarm" if now else "",
             "error": texts.get(error, ""),
         },
     )

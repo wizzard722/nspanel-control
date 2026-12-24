@@ -626,6 +626,20 @@ async def test_places(hass: HomeAssistant, layout: None) -> None:
     assert cp.drawable({}, "buttonpage01-2") and not cp.drawable({}, "timer")
 
 
+async def test_firmware_1_0(hass: HomeAssistant, layout: None, custom_device: dr.DeviceEntry) -> None:
+    """Everything that came with a firmware 0.13.x is there from 1.0.0 on."""
+    dr.async_get(hass).async_update_device(custom_device.id, sw_version="1.0.0 (ESPHome 2026.12.0)")
+    panel = cp.panel_firmware(hass, custom_device.id)
+    assert panel["firmware"] == (1, 0, 0)
+    needed = [value for name, value in vars(cp).items() if name.endswith("_VERSION")]
+    assert len(needed) >= 9 and not any(cp._before(panel, version) for version in needed)
+    assert all(cp.draws(page, panel) for page in cp.PAGES)
+    settings = {"custom_alarm_entity": "alarm_control_panel.a", "custom_alarm_button": True, "custom_idle_s": 30}
+    for page in ("home", "alarm", cp.SCREENSAVER):
+        newest = await cp.async_render(hass, settings, page, NOW)
+        assert await cp.async_render(hass, settings, page, NOW, panel) == newest
+
+
 async def test_alarm_page(hass: HomeAssistant, layout: None) -> None:
     settings = {"custom_alarm_entity": "alarm_control_panel.a", "custom_language": "nl"}
     attributes = {"friendly_name": "Huis", "code_format": "number", "supported_features": 3}

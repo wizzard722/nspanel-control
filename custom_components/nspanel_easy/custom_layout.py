@@ -18,13 +18,13 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
 
+from .custom_release import CUSTOM_REF
 from .panel_hardware import icon_char
 
 _LOGGER = logging.getLogger(__name__)
 
 LAYOUT_URL = "https://raw.githubusercontent.com/wizzard722/nspanel-custom-firmware/{ref}/layout/layout.json"
-# shortcut: the commit of firmware 0.13.22, which has no tag yet; back to CUSTOM_REF once v0.13.22 is released.
-LAYOUT_REF = "cf9b91b2d75b8db8379fbc1fde0b2031333e420a"
+LAYOUT_REF = CUSTOM_REF
 STORE_KEY = "nspanel_easy.custom_layout"
 LAYOUT_CACHE: HassKey[dict[str, Any]] = HassKey("nspanel_easy_custom_layout")
 EDITABLE = ("x", "y", "w", "h", "font", "bg", "fg", "icon")

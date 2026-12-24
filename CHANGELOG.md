@@ -2,161 +2,81 @@
 
 ## Unreleased
 
-## v0.34.0b5 – Settings on the panel's own screen, curtains, alarm and fan, test version for firmware 0.13.22
+## v1.0.0 – A settings screen and RoomControl for the custom firmware
 
-This is a pre-release to try with custom firmware 0.13.22. The Marketplace offers it only with the *Pre-release* switch
-of this repository on. Make a backup of Home Assistant first: going back to v0.33.0 is restoring it.
-*Upload display* works once firmware 0.13.22 is released; until then the panel updates its display by itself.
+This release is mostly for panels with the [custom firmware](https://github.com/wizzard722/nspanel-custom-firmware).
+**The new parts need custom firmware 1.0.0**: update the panel's firmware too. They were tested with automatic tests and
+in a real Home Assistant with simulated panels, **not yet on a real panel**, so start with one panel. Panels on NSPanel
+Easy keep their screens and their settings page. Make a backup of Home Assistant first: going back to v0.33.0 is
+restoring it.
 
-**New**
+**New: settings**
 - Panels on the custom firmware get a settings screen of their own (ADR 0045). It starts from the panel's screen: tap an
   empty place and choose what goes there from the entities of the room, or drag a button to another place. You add, name
   and remove the pages yourself; the alarm clocks, kitchen timer, stopwatch and media player are pages of their own. The
   thermostat, the QR code and the alarm have their fixed place. A change can be saved for the panel or for its whole
-  profile. Existing settings stay as they are, and panels on NSPanel Easy keep the screen they had.
-- Buttons RoomControl fills in can be hidden and moved in that screen, per profile or panel, and stay so when RoomControl
-  adds, removes or renames something (ADR 0041).
-- Custom firmware: a place on a page of buttons can stay empty, and a button's own action for a long press now runs. It
-  was stored but the details page opened instead.
-- Custom firmware: curtains, screens and awnings. Their button shows how far they are closed, a slide over it moves
-  them, and a long press opens a page with a window to drag and the buttons open, stop and close (ADR 0044). This needs
-  firmware 0.13.15; older firmware keeps the details page. The preview and *Now on the panel* draw the button and the page.
-- Custom firmware: the details page of a fan has a slider for its speed, and buttons to swing, to reverse and for its
-  presets (ADR 0042). The slider needs firmware 0.13.17; older firmware keeps *Slower* and *Faster*.
-- Custom firmware: the alarm page says when a code is refused and picks up a running countdown after a reconnect
-  (ADR 0043). This needs firmware 0.13.16. From firmware 0.13.22 it shows all modes in one bar with the current one lit,
-  and home can have a button that opens it.
-- Custom firmware: a button with the panel's alarm opens the alarm page. It opened a page without controls.
-- The alarm page offers *Bypass* when the alarm supports it and one of the 4 places is free.
-- Custom firmware: the preview and *Now on the panel* also draw the alarm page and its button (firmware
-  0.13.22), the details page and the screensaver (firmware 0.13.18), with the picture or the weather that is chosen on
-  the panel.
-
-**Changed**
-- Custom firmware: a screensaver time that is not shorter than the time after which the screen goes off is refused when
-  saving, because the screensaver would never show.
-- The alarm page shows no keypad while the alarm is off and can be armed without a code, and no modes while the alarm is
-  unavailable.
-- Custom firmware panels get the display file of firmware release v0.13.22.
-
-## v0.34.0b4 – A bar for the brightness of a lamp, test version for firmware 0.13.14
-
-This is a pre-release to try with custom firmware 0.13.14. The Marketplace offers it only with the *Pre-release* switch
-of this repository on. Make a backup of Home Assistant first: going back to v0.33.0 is restoring it.
-*Upload display* works once firmware 0.13.14 is released; until then the panel updates its display by itself.
-
-**New**
-- Custom firmware: the button of a dimmable lamp that is on shows its brightness as a yellow bar from the bottom edge.
-  The panel draws it from firmware 0.13.14, the preview and *Now on the panel* draw the same (ADR 0040). A button that
-  asks for a confirmation has no bar.
-
-**Changed**
-- The preview and *Now on the panel* draw the Bluetooth icon as small as the Wi-Fi icon, as firmware 0.13.14 does.
-- Custom firmware panels get the display file of firmware release v0.13.14.
-
-## v0.34.0b3 – Slide to dim and the panel's area, test version for firmware 0.13.12
-
-This is a pre-release to try with custom firmware 0.13.12. The Marketplace offers it only with the *Pre-release* switch
-of this repository on. Make a backup of Home Assistant first: going back to v0.33.0 is restoring it.
-*Upload display* works once firmware 0.13.12 is released; until then the panel updates its display by itself.
-
-**New**
-- Custom firmware: slide up over the button of a lamp to make it brighter, down to dim it (ADR 0039). It works for every
-  light that can dim, light groups and RoomControl's room lights too, on the home buttons and the button pages. A button
-  that asks for a confirmation does not dim. It needs firmware 0.13.11; older firmware ignores it.
-- The preview and *Now on the panel* show the Bluetooth icon of firmware 0.13.7 beside the Wi-Fi icon when Home Assistant
-  uses the panel as a Bluetooth proxy. The chips then move one place to the left, as on the panel.
+  profile. Existing settings stay as they are.
+- A place on a page of buttons can stay empty, and a home value and a climate page value can have a name of their own.
 - Choose the area of a panel on its *Overview* tab. It is the area of the device in Home Assistant, so RoomControl's
   pages follow it. When the panel gets another profile with it, the page asks first.
-- The *Custom firmware* card says when the chosen parts of RoomControl need an area and the panel has none, and when it
-  follows the *General* tab.
+
+**New: RoomControl on the panel**
+- RoomControl fills free pages by itself (ADR 0037): the panel's room, the modes of the house, the room's thermostat and
+  air conditioners, energy and a message when there is smoke. Choose it once for all panels in the *General* tab; a
+  profile or panel can differ. Your own pages stay as they are. *Coming up*, *Everything in order?*, taking over a room,
+  the air conditioners and *All safe* need RoomControl 5.14.0.
+- Buttons RoomControl fills in can be hidden and moved, and stay so when RoomControl adds, removes or renames something
+  (ADR 0041).
+- The RoomControl alarm clocks of the panel's room on the panel (ADR 0036): switch them on or off, change time, days,
+  light, music and curtains, or add one. It needs RoomControl 5.14.0.
+
+**New: on the panel**
+- The screens of the mockups (ADR 0035): tiles with a second line (*On · 80%*), home values with their name, today's
+  range under the outdoor temperature, and a climate and a media page.
+- Lamps: slide up or down over the button to dim (ADR 0039); a yellow bar in the button shows the brightness (ADR 0040).
+  A button that asks for a confirmation does neither.
+- Curtains, screens and awnings: the button shows how far they are closed, a slide over it moves them, and a long press
+  opens a page with a window to drag and the buttons open, stop and close (ADR 0044).
+- Fans: the details page has a slider for the speed, and buttons to swing, to reverse and for the presets (ADR 0042).
+- Alarm: all modes in one bar with the current one lit, a message when a code is refused, and a running countdown is
+  picked up after a reconnect (ADR 0043). A button on home can open the page.
+- A button on home that opens the QR code, and a stopwatch page.
+- Five themes with a background picture (ADR 0038): canal houses at night, polder at sunset, horizon, contour lines, and
+  dunes for the white panel.
+- A tap on a select shows its options. Buttons for the panel's own relays keep working without Home Assistant, and an
+  open details or graph page gets its values again after a restart of Home Assistant.
+- The preview and *Now on the panel* draw all these screens, the screensaver included, in the housing of the mockups
+  (ADR 0033).
 
 **Changed**
-- With the QR code button on the home page, the QR code is no longer one of the pages you swipe through. It needs
-  firmware 0.13.9.
-- The preview and *Now on the panel* draw the stopwatch of firmware 0.13.12, with room for the hundredths. The panel does
-  not send them, so the drawing only shows them at zero.
-- Custom firmware panels get the display file of firmware release v0.13.12.
-
-**Fixed**
-- Saving a panel's own *Custom firmware* card, for example after choosing a theme, no longer fails with *value must be
-  one of [0, 1, 2]* when the profile has no choice for the thermostat's relay.
-- Changes on a card that was already the panel's own are saved again when the card got that setting later, such as the
-  parts of *RoomControl on the panel*: their ticks were gone after saving. A panel's choice also stays when it equals the
-  one in the *General* tab while its profile has another.
-- Home Assistant no longer logs *Invalid hardware platform* for this integration when it starts.
-
-## v0.34.0b2 – QR button and swiping, test version for firmware 0.13.6
-
-This is a pre-release to try with custom firmware 0.13.6. The Marketplace offers it only with the *Pre-release* switch
-of this repository on. Make a backup of Home Assistant first: going back to v0.33.0 is restoring it.
-*Upload display* works once firmware 0.13.6 is released; until then the panel updates its display by itself.
-
-**New**
-- Custom firmware: a button on the home page that opens the QR code, with a QR icon and the title of the code. Switch it
-  on in the *QR code* card. It needs firmware 0.13.6; older firmware ignores it.
-
-**Changed**
-- The preview and *Now on the panel* follow firmware 0.13.6: swiping sideways no longer passes the thermostat. Swipe
-  down for it, and up or sideways to go back. Panels on older firmware keep it between the other pages.
-- Custom firmware panels get the display file of firmware release v0.13.6.
-
-## v0.34.0b1 – Test version for firmware 0.13.2
-
-This is a pre-release to try with custom firmware 0.13.2. The Marketplace offers it only with the *Pre-release* switch
-of this repository on. Make a backup of Home Assistant first: going back to v0.33.0 is restoring it.
-*Upload display* works once firmware 0.13.2 is released; until then the panel updates its display by itself.
-
-**New**
-- **The screens of the mockups** on panels with custom firmware 0.12.0 (ADR 0035): tiles with a second line
-  (*On · 80%*), home values with their name, today's range under the outdoor temperature, and a climate and a media
-  page. A tap on a climate or media tile opens that page. The main climate entity, and the media player chosen in the
-  *Custom firmware* card, also get a page of their own to swipe to. Panels on older firmware keep their screens.
-- The preview and *Now on the panel* draw those screens: home, the home buttons, the button pages, climate and media,
-  with the cross that goes back to home.
-- A home value and a climate page value can have a name of their own (custom firmware).
-- Custom firmware panels get the display file of firmware release v0.13.2; the HMI editor follows its layout.
-- The mockups are in `docs/mockups/`, and the preview and *Now on the panel* draw the housing like them: the real
-  sizes, with the two flat buttons (ADR 0033).
-- Custom firmware: a switch in the *Custom firmware* card puts the stopwatch page on the panel. It needs firmware
-  0.13.0; older firmware ignores it.
-- Custom firmware: a switch in the *Custom firmware* card puts the RoomControl alarm clocks of the panel's room on the
-  panel (ADR 0036): switch them on or off, change time, days, light, music and curtains, or add one. It needs firmware
-  0.13.0 and RoomControl 5.14.0.
-- **RoomControl fills free pages by itself** on panels with the custom firmware (ADR 0037): the panel's room, the modes
-  of the house, the room's thermostat, and air conditioners, energy and a message when there is smoke. Choose it once for all panels in the
-  *General* tab; a profile or panel can differ. Your own pages stay as they are. *Coming up*, *Everything in order?*,
-  taking over a room, the air conditioners and *All safe* need RoomControl 5.14.0.
-- Five themes with a background picture for the custom firmware (ADR 0038): canal houses at night, polder at sunset,
-  horizon, contour lines, and dunes for the white panel. The picture is on home and the button pages. It needs
-  firmware 0.13.2; older firmware shows only the colours.
-- A closed door or locked lock on home gets a darker green on light themes, where the old one was hard to read.
-- Custom firmware: a tap on a select shows its options.
-- With custom firmware 0.13.1, buttons for the panel's own relays keep working without Home
-  Assistant, and an open details or graph page gets its values again after a restart of Home Assistant.
-- The preview and *Now on the panel* draw the kitchen timer of firmware 0.13.0, with wheels for hours, minutes and
-  seconds, the stopwatch and the list of alarm clocks. A tap there on *On* or *Off* switches a clock.
-
-**Changed**
+- All panels: a button's own action for a long press now runs. It was stored but the details page opened instead.
+- All panels: an air conditioner that dries, only blows or heats and cools by itself now counts as on.
 - Custom firmware: the default theme is `graphite`, the dark colours of the mockups, instead of dark blue. A panel
   without a theme of its own changes colour; *Dark blue* can still be picked.
-- Custom firmware: from firmware 0.12.4, dimming with the alarm uses the panel's own entity
-  *Display brightness dimmed* instead of the night brightness of the profile, and leaves *Display brightness* alone.
-  Older firmware still dims to the night brightness. The night times use the night brightness on all firmware.
-- *Upload display* says so when the display file cannot be downloaded, for example because that firmware is not
-  released yet.
+- Custom firmware: dimming with the alarm uses the panel's own entity *Display brightness dimmed* instead of the night
+  brightness of the profile. The night times still use the night brightness.
+- Custom firmware: swiping sideways no longer passes the thermostat: swipe down for it, and up or sideways to go back.
+  With their button on home, the QR code and the alarm are not among those pages either.
+- Custom firmware: a screensaver time that is not shorter than the time after which the screen goes off is refused when
+  saving, because the screensaver would never show.
+- Custom firmware: the alarm page shows no keypad while the alarm is off and can be armed without a code.
+- *Upload display* says so when the display file cannot be downloaded. Custom firmware panels get the display file of
+  firmware release v1.0.0, and the HMI editor follows its layout.
 
 **Fixed**
-- Custom firmware: the climate chip works, with the setting *Climate chip* of the *Climate* card, in the preview too. It
-  takes a place in the top bar that no chip of your own uses at that moment.
-- An air conditioner that dries, only blows or heats and cools by itself now counts as on, on tiles and chips.
-- Custom firmware: a tap on a climate entity on an entity page opens its climate page.
-- A custom firmware panel that was offline, or that connects after Home Assistant started, gets its current states again,
-  and while Home Assistant starts it is no longer sent half-filled pages. The NSPanels page now also notices that such
-  a panel goes offline.
-- A ringing RoomControl alarm clock now also shows its message when Home Assistant has no area for the room's
-  RoomControl device, and when the clock was added after the panel got its configuration.
-- *Now on the panel* follows a kitchen timer whose time is set on the panel, with firmware 0.13.0.
+- Changes on a card that was already the panel's own are saved again when the card got that setting later, and a panel's
+  choice stays when it equals the general one while its profile has another.
+- Home Assistant no longer logs *Invalid hardware platform* for this integration when it starts.
+- Custom firmware: the climate chip works, with the setting *Climate chip* of the *Climate* card, in the preview too.
+- Custom firmware: a tap on a climate entity on an entity page opens its climate page, and a button with the panel's
+  alarm opens the alarm page.
+- Custom firmware: a panel that was offline, or that connects after Home Assistant started, gets its current states
+  again, and while Home Assistant starts it is no longer sent half-filled pages. The NSPanels page now also notices that
+  such a panel goes offline.
+- A ringing RoomControl alarm clock also shows its message when Home Assistant has no area for the room's RoomControl
+  device, and when the clock was added after the panel got its configuration.
+- *Now on the panel* follows a kitchen timer whose time is set on the panel.
+- A closed door or locked lock on home gets a darker green on light themes, where the old one was hard to read.
 
 ## v0.33.0 – Dim with the alarm
 

@@ -1,7 +1,8 @@
 # Release 1.0.0 checklist
 
-v1.0.0 is released only after the owner has tested on all panels and agreed. Start with the test panel (a new
-NSPanel without a blueprint automation), then move the other panels one by one.
+The plan was to release v1.0.0 only after testing on all panels. On 2026-12-24 the owner chose to release it first, so
+this list is what still has to be tested. Start with the test panel (a new NSPanel without a blueprint automation), then
+move the other panels one by one.
 
 ## 1. Test panel: from nothing to a working panel
 
@@ -40,5 +41,4 @@ For each page, compare the panel with the preview and with *Now on the panel* (A
 
 - [ ] All panels moved with [migration.md](migration.md), blueprint automations off.
 - [ ] CI green (lint, mypy, tests, Hassfest, HACS Action without ignores).
-- [ ] Then: version 1.0.0 in `manifest.json` and the bundle, CHANGELOG section, push; afterwards the HACS
-      default list ([hacs-default.md](hacs-default.md)).
+- [ ] Then the HACS default list ([hacs-default.md](hacs-default.md)).

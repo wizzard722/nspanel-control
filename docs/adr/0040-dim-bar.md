@@ -26,4 +26,4 @@ Paul approved a mockup of it.
 ## Consequences
 
 - A lamp's button that asks for a confirmation has no bar, because it does not dim (`slot_dim` is -1).
-- `DIM_BAR_VERSION` is a guess (0.13.13) until the firmware project has a number for it.
+- `DIM_BAR_VERSION` is 0.13.14, the first build that is given out with the bar (firmware ADR 0051).

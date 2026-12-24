@@ -175,7 +175,7 @@ async def test_dim_bar(hass: HomeAssistant, layout: None) -> None:
         assert (await _items(hass, settings, "buttonpage01"))["g2i"]["color"] == color
     light = await _items(hass, {**settings, "custom_theme": "dunes"}, "buttonpage01")
     assert light["g1"]["bar_color"] == cp.rgb565_hex(rgb565(cp.DIM_BAR_LIGHT))
-    old = await _items(hass, settings, "buttonpage01", firmware=(0, 13, 12))
+    old = await _items(hass, settings, "buttonpage01", firmware=(0, 13, 13))
     assert "bar" not in old["g1"] and old["g1s"]["color"] == items["g4s"]["color"]
 
 
@@ -206,7 +206,10 @@ async def test_bluetooth(hass: HomeAssistant, layout: None, custom_device: dr.De
         "chips": [{"entity": "light.a", "icon": "mdi:lamp"}] * 7,
     }
     items = await _items(hass, settings, bluetooth=True)
-    assert (items["c1"]["icon"], items["c1"]["color"], "card" in items["c1"]) == ("mdi:bluetooth", MUTED, False)
+    assert (items["i_bt"]["icon"], items["i_bt"]["color"], "card" in items["i_bt"]) == ("mdi:bluetooth", MUTED, False)
+    assert (items["i_bt"]["size"], items["i_bt"]["x"], "c1" in items) == (items["i_wifi"]["size"], 384, False)
+    large = (await _items(hass, settings, bluetooth=True, firmware=(0, 13, 13)))["c1"]
+    assert (large["icon"], large["size"]) == ("mdi:bluetooth", 32)
     assert [(items[f"c{n}"]["icon"], items[f"c{n}"]["card"]) for n in (2, 8)] == [("mdi:lamp", "chips")] * 2
     assert "c8" not in await _items(hass, settings)
 

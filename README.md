@@ -11,7 +11,7 @@ NSPanel Control was called *NSPanel Easy* until v0.31.0. The domain is still `ns
 entities and automations keep working (ADR 0034). *NSPanel Easy* now only means Edward Firmo's firmware and blueprint.
 
 > Status: NSPanel Easy panels: the home page, chips, button and entity pages, details, climate, weather,
-> QR code, hardware buttons, screensaver, date/time and icons work. Custom firmware panels (v0.13.12): all pages and
+> QR code, hardware buttons, screensaver, date/time and icons work. Custom firmware panels (v0.13.14): all pages and
 > features are built; they still need testing on a real panel. See [Known limitations](#known-limitations).
 
 ## What it does
@@ -42,7 +42,7 @@ entities and automations keep working (ADR 0034). *NSPanel Easy* now only means 
 | --- | --- |
 | Sonoff NSPanel (EU/US, landscape) with NSPanel Easy firmware ≥ 2026.11.18 | Yes |
 | NSPanel with older NSPanel Easy firmware | No: update the firmware first |
-| Sonoff NSPanel EU with the [NSPanel custom firmware](https://github.com/wizzard722/nspanel-custom-firmware) v0.13.12 (API 1) | Yes, see [Panels with the custom firmware](#panels-with-the-custom-firmware) (ADR 0023) |
+| Sonoff NSPanel EU with the [NSPanel custom firmware](https://github.com/wizzard722/nspanel-custom-firmware) v0.13.14 (API 1) | Yes, see [Panels with the custom firmware](#panels-with-the-custom-firmware) (ADR 0023) |
 | NSPanel Pro, or an NSPanel with other firmware | No |
 
 The integration follows NSPanel Easy **v2026.12.0**, API version **4.0** (see `upstream.json`).
@@ -361,7 +361,7 @@ What the integration does for it:
   house, the room's thermostat and air conditioners, energy and a message when there is smoke fill the pages you left free. *Coming up* and
   *Everything in order?* appear once RoomControl offers them. Vacation, *Devices off* (not the lights) and *Lock all* ask first; nothing on
   these pages unlocks a door.
-- **Display file**: Home Assistant serves the display file of the pinned firmware release (now v0.13.12) itself;
+- **Display file**: Home Assistant serves the display file of the pinned firmware release (now v0.13.14) itself;
   **Upload display** on the NSPanels page updates one panel or the selected ones over the local network (ADR 0028).
   It refuses a panel whose firmware is not that same version, because its screen could stay dark: update the
   firmware first. From v0.11.0 a panel also fetches its own display file about a minute after a firmware update.

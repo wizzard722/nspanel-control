@@ -1,9 +1,19 @@
 # Changelog
 
-## Unreleased
+## v0.34.0b4 – A bar for the brightness of a lamp, test version for firmware 0.13.14
 
-- The preview and *Now on the panel* show the brightness of a dimmable lamp as a yellow bar in its button (ADR 0040). It
-  needs custom firmware that draws the bar too.
+This is a pre-release to try with custom firmware 0.13.14. The Marketplace offers it only with the *Pre-release* switch
+of this repository on. Make a backup of Home Assistant first: going back to v0.33.0 is restoring it.
+*Upload display* works once firmware 0.13.14 is released; until then the panel updates its display by itself.
+
+**New**
+- Custom firmware: the button of a dimmable lamp that is on shows its brightness as a yellow bar from the bottom edge.
+  The panel draws it from firmware 0.13.14, the preview and *Now on the panel* draw the same (ADR 0040). A button that
+  asks for a confirmation has no bar.
+
+**Changed**
+- The preview and *Now on the panel* draw the Bluetooth icon as small as the Wi-Fi icon, as firmware 0.13.14 does.
+- Custom firmware panels get the display file of firmware release v0.13.14.
 
 ## v0.34.0b3 – Slide to dim and the panel's area, test version for firmware 0.13.12
 

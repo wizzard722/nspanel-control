@@ -136,7 +136,7 @@ CLIMATE_PULL_VERSION = QR_BUTTON_VERSION = (0, 13, 6)  # the climate page left t
 BLUETOOTH_ICON_VERSION = (0, 13, 7)
 QR_RING_VERSION = (0, 13, 9)  # the QR code page left the page ring while home has its button
 HUNDREDTHS_VERSION = (0, 13, 12)  # the stopwatch shows them
-DIM_BAR_VERSION = (0, 13, 13)  # the bar in the button of a lamp; the firmware project confirms the number
+DIM_BAR_VERSION = SMALL_BLUETOOTH_VERSION = (0, 13, 14)  # the bar in the button of a lamp; the icon as small as Wi-Fi
 
 # The bar in the button of a dimmable lamp (ADR 0040): on a dark and on a light theme
 DIM_BAR_DARK, DIM_BAR_LIGHT = [127, 102, 60], [251, 209, 101]
@@ -744,6 +744,8 @@ async def async_render(
             )
             if bluetooth:  # it takes the first place, the chips move up
                 panel_state["chips"].insert(0, (icon_char("mdi:bluetooth"), screen.color["muted"]))
+                if not _before(panel, SMALL_BLUETOOTH_VERSION):
+                    screen.comps["c1"] = screen.comps["i_bt"]
             tiles = screen.home(panel_state, own, "Binnen" if language == "nl" else "Indoor", (left, right))
             if _qr_button(settings, panel, code):
                 button = cf.qrcode_button_call(settings)[1]

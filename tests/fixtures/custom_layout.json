@@ -259,6 +259,20 @@
      "txt": ""
     },
     {
+     "name": "i_bt",
+     "type": "text",
+     "x": 384,
+     "y": 0,
+     "w": 32,
+     "h": 32,
+     "font": "Icons16",
+     "touch": false,
+     "bco": "#080c10",
+     "bg": "bg",
+     "fg": "muted",
+     "txt": ""
+    },
+    {
      "name": "t_time",
      "type": "text",
      "x": 18,

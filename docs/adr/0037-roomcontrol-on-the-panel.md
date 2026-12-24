@@ -24,7 +24,7 @@ not done. The panel also has to stay usable while Home Assistant is away or rest
   that are disabled or hidden are left out, and a part whose entity does not exist (yet) shows no page.
 - The existing pages of the firmware are used: button pages, entity pages with rows of text, the climate page, the
   utilities page and messages. A `select` opens its options on the details page.
-- **No tile and no row unlocks a door**: locks are not among the tiles. Vacation, *All off*, *Lock all* and *All safe*
+- **No tile and no row unlocks a door**: locks are not among the tiles. Vacation, *Devices off*, *Lock all* and *All safe*
   ask first, with the same message as a button marked *confirm*.
 - Smoke is a message of level `alarm` that stays until it is closed. Its id is `roomcontrol_smoke`, so that a message
   RoomControl sends itself with that id takes its place. *All safe* that is not confirmed brings the alarm back.
@@ -42,16 +42,19 @@ not done. The panel also has to stay usable while Home Assistant is away or rest
     because the panel alone would not ask.
   - An open details, climate, media or graph page gets its values again, before `config_done`. After a restart of Home
     Assistant the panel's sensors *Detailed entity* and *Current page* say what is open; nothing opens another page.
-    Which graph is open is then only known when one home value has a graph.
+    The action `graph_key`, right after `graph`, gives the panel the entity of an open graph for that.
   - A smoke alarm that starts or ends while the panel is away reaches it when it is back.
 
 ## Consequences
 
-- `room`, `house`, `climate`, `energy` (car, price and good moment) and `smoke` work with RoomControl 5.14. Taking over
-  a room, *Coming up*, *Everything in order?*, the energy of the house and *All safe* wait for entities RoomControl does
-  not have yet: `switch …_manual`, `sensor …_upcoming`, `sensor roomcontrol_departure`, `button roomcontrol_all_off`,
-  `sensor roomcontrol_energy_now` and `button roomcontrol_smoke_clear`. These names are a proposal.
-- The room's air conditioners are not on the page: RoomControl does not tell which ones it uses.
+- `room`, `house`, `climate` (the thermostat), `energy` (car, price and good moment) and `smoke` work with RoomControl
+  5.14. Taking over a room, *Coming up*, *Everything in order?*, the energy of the house, *All safe* and the air
+  conditioners need the RoomControl release after it: `switch …_manual`, `sensor …_upcoming`,
+  `sensor roomcontrol_departure`, `button roomcontrol_all_off`, `sensor roomcontrol_energy_now`,
+  `button roomcontrol_smoke_clear` and the attribute `climate_entities` of the room's light. Agreed on 2026-12-24.
+- RoomControl's *all off* leaves the lights on, so the panel calls it *Devices off*, *not the lights*.
+- After *All safe* the alarm message makes way for "All safe", which closes by itself after 30 seconds: a message with
+  the same id replaces the earlier one, so the firmware needs no action to close a single message.
 - The preview and *Now on the panel* draw the button and climate pages; pages with rows and utilities only count in the
   dots, as before.
 - A select with more than six options shows five and *Next*.

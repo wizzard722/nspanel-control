@@ -350,8 +350,8 @@ What the integration does for it:
   (ADR 0036).
 - **RoomControl on the panel** (ADR 0037): choose in the *General* tab what every panel shows, or differ per profile or
   panel in the *Custom firmware* card. The room of the panel (lamps, curtains, fan, schedule, Dim), the modes of the
-  house, the room's thermostat, energy and a message when there is smoke fill the pages you left free. *Coming up* and
-  *Everything in order?* appear once RoomControl offers them. Vacation, *All off* and *Lock all* ask first; nothing on
+  house, the room's thermostat and air conditioners, energy and a message when there is smoke fill the pages you left free. *Coming up* and
+  *Everything in order?* appear once RoomControl offers them. Vacation, *Devices off* (not the lights) and *Lock all* ask first; nothing on
   these pages unlocks a door.
 - **Display file**: Home Assistant serves the display file of the pinned firmware release (now v0.13.0) itself;
   **Upload display** on the NSPanels page updates one panel or the selected ones over the local network (ADR 0028).

@@ -85,7 +85,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         self._stopwatch: tuple[str, int, datetime] | None = None  # the same, with the seconds measured
         self._layer: dict[str, Any] = {}  # the settings of RoomControl's pages, as last sent
         self._layer_sent: list[cf.Call] = []
-        self._smoke_entity = ""
+        self._smoke_entity = self._room_light = ""
         self._smoke = False  # the panel got the smoke alarm message
         self._resend_unsub: Callable[[], None] | None = None
         self._away_since: datetime | None = None
@@ -394,7 +394,10 @@ class CustomPanelCoordinator(NSPanelCoordinator):
 
     async def _ask(self, key: str) -> None:
         """An action for the whole house asks first."""
-        await self.async_notify(cf.confirm_message(rp.text(key, self.settings), rp.CONFIRM_PAGE, key, self._language()))
+        label = rp.text(key, self.settings)
+        if key == rp.ALL_OFF:
+            label += f" ({rp.text('not_lights', self.settings)})"
+        await self.async_notify(cf.confirm_message(label, rp.CONFIRM_PAGE, key, self._language()))
 
     async def _run_action(self, key: str) -> None:
         if (found := rp.action(self.hass, key)) is None:
@@ -515,18 +518,19 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         After a restart of Home Assistant only the panel knows what is open. Nothing here opens another page.
         """
         entity = self._own_sensor(DETAIL_SENSOR)
+        if self._own_sensor(PAGE_SENSOR) == "graph":
+            values = [v for index in range(1, 5) if (v := cf.home_value(self.settings, index)) and v.get("graph")]
+            known = [v for v in values if v["entity"] == entity]
+            shown = self._graph if self._graph in (known or values) else None
+            # shortcut: firmware before 0.13.1 does not say which graph is open; then only one graph is certain.
+            if value := shown or (known[0] if known else values[0] if len(values) == 1 else None):
+                await self._open_custom_graph(str(value["entity"]), value)
+            return
         if self.hass.states.get(entity) if entity else self._details:
             if entity and (self._details is None or self._details[0] != entity):
                 button = next((b for _p, _s, b in cf.used_slots(self.settings) if b["entity"] == entity), {})
                 self._follow_details(entity, str(button.get("name") or ""), str(button.get("icon") or ""))
             await self._update_details()
-        if self._own_sensor(PAGE_SENSOR) != "graph":
-            return
-        values = [v for index in range(1, 5) if (v := cf.home_value(self.settings, index)) and v.get("graph")]
-        shown = self._graph if self._graph in values else None
-        # shortcut: the panel does not say which graph is open; after a restart it is only known when there is one.
-        if value := shown or (values[0] if len(values) == 1 else None):
-            await self._open_custom_graph(str(value["entity"]), value)
 
     async def _update_details(self) -> None:
         if self._details is None:
@@ -754,6 +758,8 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             lambda number: self._graph_text(entity, number),
         )
         await self._call(*call, 0)
+        if self._has_action("graph_key"):
+            await self._call("graph_key", {"key": entity}, 0)
         self._stop_graph()
 
         @callback
@@ -921,10 +927,12 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         self._clocks = set(rc.room_clocks(self.hass, self._area_id()))
         ring = self._ring_entities(cfg)
         self._sources = set(cfg.get(rp.SOURCES, []))
-        smoke = rp.SMOKE in rp.parts(self.hass, cfg)
+        parts = rp.parts(self.hass, cfg)
+        smoke = rp.SMOKE in parts
+        self._room_light = rp.room_light(self.hass, self._area_id()) if rp.CLIMATE in parts else ""
         self._smoke_entity = rp.smoke_source(self.hass, self._area_id()) if smoke else ""
         extra = {e for e in (weather, cf.qrcode_entity(cfg), ca.alarm_entity(cfg)) if e} | self._clocks
-        extra |= self._sources | ({self._smoke_entity} - {""})
+        extra |= self._sources | ({self._smoke_entity, self._room_light} - {""})
         entities = sorted(
             set(self._slots) | texts | home | set(self._rows) | set(self._utilities) | self._wake | extra | set(ring)
         )
@@ -954,6 +962,8 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             await self._send_wakeups()
         if entity == self._smoke_entity:
             await self._send_smoke()
+        if entity == self._room_light and rp.layer(self.settings) != self._layer:
+            self._resend_later()  # other air conditioners chosen in RoomControl
         if entity in self._sources:
             await self._send_text_pages()
         if entity in self._wake and self._state(entity) in ON_STATES:

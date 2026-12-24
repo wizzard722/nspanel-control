@@ -19,9 +19,10 @@
   panel (ADR 0036): switch them on or off, change time, days, light, music and curtains, or add one. It needs firmware
   0.13.0 and a RoomControl with alarm clock actions, which are both not released yet.
 - **RoomControl fills free pages by itself** on panels with the custom firmware (ADR 0037): the panel's room, the modes
-  of the house, the room's thermostat, energy and a message when there is smoke. Choose it once for all panels in the
+  of the house, the room's thermostat, and air conditioners, energy and a message when there is smoke. Choose it once for all panels in the
   *General* tab; a profile or panel can differ. Your own pages stay as they are. *Coming up*, *Everything in order?*,
-  taking over a room and *All safe* appear once RoomControl offers them, which no release does yet.
+  taking over a room, the air conditioners and *All safe* appear once RoomControl offers them, which no release does
+  yet.
 - Custom firmware: a tap on a select shows its options.
 - With custom firmware 0.13.1, which is not released yet, buttons for the panel's own relays keep working without Home
   Assistant, and an open details or graph page gets its values again after a restart of Home Assistant.

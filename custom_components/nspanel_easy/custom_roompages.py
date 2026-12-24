@@ -15,6 +15,7 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
+from homeassistant.util.hass_dict import HassKey
 
 from . import custom_firmware as cf
 from . import utilities as ut
@@ -41,6 +42,7 @@ ALL_OFF, LOCK_ALL, SMOKE_CLEAR = "all_off", "lock_all", "smoke_clear"
 SMOKE_ID = "roomcontrol_smoke"  # RoomControl uses the same id, so there is one message
 CONFIRM_PAGE = "roomcontrol"  # "page" of the confirm message of an action
 UNAVAILABLE = ("unavailable", "unknown")
+CLIMATES: HassKey[dict[str, list[str]]] = HassKey("nspanel_easy_roomcontrol_climates")
 
 TEXTS: dict[str, dict[str, str]] = {
     "en": {
@@ -54,7 +56,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "nothing": "Nothing planned",
         "fine": "Everything is in order",
         "more": "{n} more",
-        ALL_OFF: "All off",
+        ALL_OFF: "Devices off",
+        "not_lights": "not the lights",
         LOCK_ALL: "Lock all",
         SMOKE_CLEAR: "All safe",
         "smoke": "Smoke",
@@ -105,7 +108,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "nothing": "Niets gepland",
         "fine": "Alles is in orde",
         "more": "nog {n}",
-        ALL_OFF: "Alles uit",
+        ALL_OFF: "Apparaten uit",
+        "not_lights": "niet de lampen",
         LOCK_ALL: "Alles op slot",
         SMOKE_CLEAR: "Alles veilig",
         "smoke": "Rook",
@@ -206,7 +210,9 @@ def _tile(entry: er.RegistryEntry, name: str = "", *, confirm: bool = False) -> 
     return {**button, "confirm": True} if confirm else button
 
 
-def room_tiles(hass: HomeAssistant, area_id: str, settings: Mapping[str, Any]) -> list[dict[str, Any]]:
+def room_tiles(
+    hass: HomeAssistant, area_id: str, settings: Mapping[str, Any], climates: list[str]
+) -> list[dict[str, Any]]:
     """The buttons of a room, the most used first. No locks: a tap on one would unlock the door."""
     entries = {(e.domain, e.unique_id): e for e in _device_entities(hass, area_id)}
     prefix = f"{PREFIX}{area_id}"
@@ -223,6 +229,7 @@ def room_tiles(hass: HomeAssistant, area_id: str, settings: Mapping[str, Any]) -
         tiles.append(_tile(every))
         covers = covers if len(covers) > 1 else []  # one group is the same as all of them
     tiles += [_tile(e) for e in covers]
+    tiles += [{"entity": entity, "name": ""} for entity in climates]
     for domain, suffix, confirm in (
         ("fan", "_fans", False),
         ("select", "_schedule", False),
@@ -248,15 +255,30 @@ def house_tiles(hass: HomeAssistant) -> list[dict[str, Any]]:
     ]
 
 
-def room_climate(hass: HomeAssistant, area_id: str) -> str:
-    """The thermostat of a room: RoomMind's, which RoomControl also uses."""
+def room_light(hass: HomeAssistant, area_id: str | None) -> str:
+    """The light of a whole room: its attributes tell more about the room."""
+    return _entity(hass, "light", f"{PREFIX}{area_id}") if area_id else ""
+
+
+def room_climates(hass: HomeAssistant, area_id: str) -> list[str]:
+    """The thermostat of a room and its air conditioners, as chosen in RoomControl.
+
+    While RoomControl is away the last answer counts, so that no button comes and goes. RoomControl before 5.15 does
+    not tell: then it is RoomMind's thermostat, which RoomControl also uses.
+    """
+    known = hass.data.setdefault(CLIMATES, {})
+    state = hass.states.get(room_light(hass, area_id))
+    if state and isinstance(found := state.attributes.get("climate_entities"), (list, tuple)):
+        known[area_id] = [str(entity) for entity in found if str(entity).startswith("climate.")]
+    if area_id in known:
+        return known[area_id]
     entity = f"climate.roommind_{area_id}"
-    return entity if er.async_get(hass).async_get(entity) or hass.states.get(entity) else ""
+    return [entity] if er.async_get(hass).async_get(entity) or hass.states.get(entity) else []
 
 
 def smoke_source(hass: HomeAssistant, area_id: str | None) -> str:
     """A room light of RoomControl; each has the smoke alarm of the whole house in its attributes."""
-    if area_id and (own := _entity(hass, "light", f"{PREFIX}{area_id}")):
+    if own := room_light(hass, area_id):
         return own
     return next(
         (
@@ -314,7 +336,7 @@ def departure_rows(hass: HomeAssistant, state: State | None, settings: Mapping[s
         return [_row(text("gone", settings))]
     actions = []
     if _entity(hass, "button", f"{PREFIX}{ALL_OFF}"):
-        actions.append(_row(text(ALL_OFF, settings), icon="mdi:power", action=ALL_OFF))
+        actions.append(_row(text(ALL_OFF, settings), text("not_lights", settings), "mdi:power", ALL_OFF))
     if locks(hass):
         actions.append(_row(text(LOCK_ALL, settings), icon="mdi:lock", action=LOCK_ALL))
     room = cf.CUSTOM_ENTITY_ROWS - len(actions)
@@ -390,7 +412,13 @@ def apply(hass: HomeAssistant, settings: dict[str, Any], area_id: str | None) ->
     result = dict(settings)
     sources: list[str] = []
     slots = cf.CUSTOM_GRID_SLOTS
-    room = room_tiles(hass, area_id, settings) if ROOM in chosen and area_id else []
+    climates = room_climates(hass, area_id) if CLIMATE in chosen and area_id else []
+    if climates and not climate_entity(settings):  # the first has the climate page, the others a button
+        result[CONF_CLIMATE] = climates[0]
+    others = [entity for entity in climates if entity != climate_entity(result)]
+    room = [{"entity": entity, "name": ""} for entity in others]
+    if ROOM in chosen and area_id:
+        room = room_tiles(hass, area_id, settings, others)
     house = house_tiles(hass) if HOUSE in chosen else []
     own = list(settings.get(CONF_BUTTON_PAGES) or [])[: cf.grid_page_count(settings)]
     free = cf.CUSTOM_GRID_PAGES - len(own)
@@ -399,9 +427,6 @@ def apply(hass: HomeAssistant, settings: dict[str, Any], area_id: str | None) ->
         pages = [*pages[: max(free - 1, 1)], {"label": text("house", settings), "buttons": house[:slots]}]
     if pages[:free]:
         result[CONF_BUTTON_PAGES] = own + pages[:free]
-
-    if CLIMATE in chosen and area_id and not climate_entity(settings) and (climate := room_climate(hass, area_id)):
-        result[CONF_CLIMATE] = climate
 
     rows = []
     if UPCOMING in chosen and area_id and (entity := _entity(hass, "sensor", f"{PREFIX}{area_id}_upcoming")):

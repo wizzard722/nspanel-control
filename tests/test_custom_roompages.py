@@ -32,6 +32,7 @@ from .test_custom_preview import layout  # noqa: F401
 NL = {"custom_language": "nl"}
 ACTIONS = ("slot", "grid_page", "entity_pages", "entity_page", "entity_row", "utilities", "utility")
 ACTIONS += ("notify", "config_done", "details_show", "details_update", "details_button", "graph", "slot_relay")
+ACTIONS += ("graph_key",)
 
 
 class House:
@@ -156,6 +157,16 @@ async def test_climate(hass: HomeAssistant, house: House) -> None:
     own = {**chosen, "climate_entity": "climate.own"}
     assert rp.apply(hass, own, house.area)["climate_entity"] == "climate.own"
 
+    # RoomControl tells which ones the room has: the first has the page, the others a button
+    light = house.add("light", "", climate_entity=None, climate_entities=["climate.ac", "climate.ac2"])
+    result = rp.apply(hass, chosen, house.area)
+    assert result["climate_entity"] == "climate.ac"
+    assert result["button_pages"] == [{"label": "Woonkamer", "buttons": [{"entity": "climate.ac2", "name": ""}]}]
+    hass.states.async_set(light, "unavailable")  # RoomControl restarts: nothing goes away
+    assert rp.apply(hass, chosen, house.area) == result
+    both = rp.apply(hass, {**own, "custom_roomcontrol": ["room", "climate"]}, house.area)["button_pages"][0]
+    assert [b["entity"] for b in both["buttons"]] == [light, "climate.ac", "climate.ac2"]
+
 
 async def test_upcoming_rows(hass: HomeAssistant) -> None:
     await hass.config.async_set_time_zone("Europe/Amsterdam")
@@ -185,9 +196,9 @@ async def test_departure_rows(hass: HomeAssistant, house: House) -> None:
     assert rows(0) == ["Alles is in orde"]
     house.add("button", "all_off", general=True)
     house.add("lock", "_lock_front")
-    assert rows(0) == ["Alles is in orde", "Alles uit", "Alles op slot"]
+    assert rows(0) == ["Alles is in orde", "Apparaten uit", "Alles op slot"]
     assert len(rows(6)) == 8
-    assert rows(7)[4:] == ["Deur 4", "nog 2", "Alles uit", "Alles op slot"]
+    assert rows(7)[4:] == ["Deur 4", "nog 2", "Apparaten uit", "Alles op slot"]
 
 
 async def test_energy(hass: HomeAssistant, house: House) -> None:
@@ -360,7 +371,7 @@ async def test_follows_roomcontrol_and_reconnect(
     hass_storage_profiles: Any,
 ) -> None:
     house.add("light", "")
-    await _profile(hass, custom_roomcontrol=["room"])
+    await _profile(hass, custom_roomcontrol=["room", "climate"])
     await _setup(hass, config_entry)
     done = calls["config_done"]
     assert len(done) == 1
@@ -374,6 +385,15 @@ async def test_follows_roomcontrol_and_reconnect(
     await _later(hass)
     assert len(done) == 2  # one configuration for both
     assert "Bank" in [c.data["label"] for c in calls["slot"]]
+
+    # Another air conditioner chosen in RoomControl; the other attributes change often and mean nothing here
+    light = rp.room_light(hass, house.area)
+    for attrs in ({"brightness": 5}, {"climate_entities": ["climate.ac"]}):
+        hass.states.async_set(light, "on", attrs)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        await _later(hass)
+    assert len(done) == 3
+    done.pop()
 
     # The panel was away
     name = f"sensor.{PREFIX}_device_name"
@@ -537,3 +557,12 @@ async def test_open_page_after_a_restart(
     _event(hass, panel.id, type="config_request")
     await hass.async_block_till_done(wait_background_tasks=True)
     assert len(calls["graph"]) == 1
+
+    # The panel names the graph (firmware 0.13.1): not a details page, and the right one of the two
+    assert [c.data["key"] for c in calls["graph_key"]][-1] == "sensor.power"
+    shown = len(calls["details_update"])
+    hass.states.async_set(detail, "sensor.gas")
+    _event(hass, panel.id, type="config_request")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert [c.data["key"] for c in calls["graph_key"]][-1] == "sensor.gas"
+    assert len(calls["details_update"]) == shown

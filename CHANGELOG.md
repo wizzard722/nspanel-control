@@ -8,7 +8,6 @@
   that asks for a confirmation does not dim. It needs firmware 0.13.11; older firmware ignores it.
 - The preview and *Now on the panel* show the Bluetooth icon of firmware 0.13.7 beside the Wi-Fi icon when Home Assistant
   uses the panel as a Bluetooth proxy. The chips then move one place to the left, as on the panel.
-
 - Choose the area of a panel on its *Overview* tab. It is the area of the device in Home Assistant, so RoomControl's
   pages follow it. When the panel gets another profile with it, the page asks first.
 - The *Custom firmware* card says when the chosen parts of RoomControl need an area and the panel has none, and when it

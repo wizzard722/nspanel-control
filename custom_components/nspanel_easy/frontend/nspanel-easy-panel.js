@@ -3388,6 +3388,17 @@ const CARDS = [
           // The same as the general choice: keep following it
           s.custom_roomcontrol = roomControlFollows && same(parts, ROOMCONTROL_PARTS.filter((part) => roomControlDefault.includes(part))) ? null : parts;
         },
+        note: (s, t) => {
+          const panel = t._mode === "panel" && t._main._panelById(t._id);
+          const needs = ["room", "climate", "upcoming"].filter((part) => (s.custom_roomcontrol ?? roomControlDefault).includes(part));
+          return [
+            roomControlFollows && (s.custom_roomcontrol ?? null) === null ? `<p class="note">${esc(t._t("rc_follows"))}</p>` : "",
+            panel && !panel.area_id && needs.length
+              ? `<p class="note warn">${esc(t._t("rc_needs_area", { parts: needs.map((part) => t._t(`o_rc_${part}`).split(":")[0]).join(", ") }))}
+                   <button class="link" data-etab="overview">${esc(t._t("area_choose"))}</button></p>`
+              : "",
+          ].join("");
+        },
       },
       {
         key: "custom_thermostat_relay",
@@ -3402,17 +3413,6 @@ const CARDS = [
       { ...plain("custom_alarm_exit_s", { number: { min: 1, max: 3600, mode: "box", unit_of_measurement: "s" } }), get: (s) => s.custom_alarm_exit_s ?? 30 },
       { ...plain("custom_alarm_entry_s", { number: { min: 1, max: 3600, mode: "box", unit_of_measurement: "s" } }), get: (s) => s.custom_alarm_entry_s ?? 30 },
     ],
-    note: (s, t) => {
-      const panel = t._mode === "panel" && t._main._panelById(t._id);
-      const needs = ["room", "climate", "upcoming"].filter((part) => (s.custom_roomcontrol ?? roomControlDefault).includes(part));
-      return [
-        roomControlFollows && (s.custom_roomcontrol ?? null) === null ? `<p class="note">${esc(t._t("rc_follows"))}</p>` : "",
-        panel && !panel.area_id && needs.length
-          ? `<p class="note warn">${esc(t._t("rc_needs_area", { parts: needs.map((part) => t._t(`o_rc_${part}`).split(":")[0]).join(", ") }))}
-               <button class="link" data-etab="overview">${esc(t._t("area_choose"))}</button></p>`
-          : "",
-      ].join("");
-    },
     summary: (s, t) => [t._t(`o_theme_${String(typeof s.custom_theme === "string" ? s.custom_theme : s.custom_theme?.base || "graphite").replace("-", "_")}`)],
   },
   {
@@ -3772,8 +3772,8 @@ class NSPanelEasyEditor extends HTMLElement {
       if (el) el.textContent = this._summary(card);
       const err = this.querySelector(`[data-err="${card.id}"]`);
       if (err) err.textContent = this._cardError(card) || "";
-      const note = card.note && this.querySelector(`[data-note="${card.id}"]`);
-      if (note) note.innerHTML = card.note(this._draft, this);
+      const note = this.querySelector(`[data-note="${card.id}"]`);
+      if (note) note.innerHTML = card.fields.find((f) => f.note).note(this._draft, this);
     }
     const bar = this.querySelector(".savebar");
     if (bar) {
@@ -3994,8 +3994,7 @@ class NSPanelEasyEditor extends HTMLElement {
                          <span><b>${esc(this._t("own"))}</b><br /><small>${esc(this._t(card.n ? card.hint || "own_pages_hint" : "own_hint"))}</small></span></label>`
                     : ""
                 }
-                ${card.fields.map((f, i) => `<div class="field" data-field="${card.id}:${i}" data-editable="${editable ? 1 : 0}"></div>`).join("")}
-                ${card.note ? `<div data-note="${card.id}">${card.note(this._draft, this)}</div>` : ""}
+                ${card.fields.map((f, i) => `<div class="field" data-field="${card.id}:${i}" data-editable="${editable ? 1 : 0}"></div>${f.note ? `<div data-note="${card.id}">${f.note(this._draft, this)}</div>` : ""}`).join("")}
                 <div class="err" data-err="${card.id}">${esc(this._cardError(card) || "")}</div>
               </div>`
             : ""

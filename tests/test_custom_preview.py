@@ -12,7 +12,7 @@ from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
@@ -160,11 +160,38 @@ async def test_qr_button(hass: HomeAssistant, layout: None) -> None:
     box, icon, label = (item for item in result["items"] if item["name"].startswith("qr"))
     assert (box["x"], box["y"], box["box"], box["border"], box["card"]) == (298, 179, TILE, NAV, "qrcode")
     assert (icon["icon"], label["text"]) == ("mdi:qrcode", "Guests")
-    assert "qr" not in await _items(hass, {"qrcode": qrcode}, climate_in_ring=True)  # firmware before 0.13.6
+    assert "qr" not in await _items(hass, {"qrcode": qrcode}, firmware=(0, 13, 5))
     assert cp.remote_component("home", "qr") == "page:qrcode"
+    # With the button the page is not one of the sideways pages (firmware 0.13.8): no dots, home is the only one
+    assert "dots" not in await _items(hass, {"qrcode": qrcode})
+    assert "dots" in await _items(hass, {"qrcode": qrcode}, firmware=(0, 13, 7))
+    assert "dots" in await _items(hass, {"qrcode": {**qrcode, "home_button": False}})
     # Without a code, or switched off: no button
     assert "qr" not in await _items(hass, {"qrcode": {**qrcode, "value": ""}})
     assert "qr" not in await _items(hass, {"qrcode": {**qrcode, "home_button": False}})
+
+
+async def test_bluetooth(hass: HomeAssistant, layout: None, custom_device: dr.DeviceEntry) -> None:
+    """The panel's own icon is the first one, the chips move up; only from firmware 0.13.7 and with a proxy."""
+    hass.states.async_set("climate.a", "heat")
+    hass.states.async_set("light.a", "on")
+    settings = {
+        "climate_entity": "climate.a",
+        "climate_chip_visibility": 2,
+        "chips": [{"entity": "light.a", "icon": "mdi:lamp"}] * 7,
+    }
+    items = await _items(hass, settings, bluetooth=True)
+    assert (items["c1"]["icon"], items["c1"]["color"], "card" in items["c1"]) == ("mdi:bluetooth", MUTED, False)
+    assert [(items[f"c{n}"]["icon"], items[f"c{n}"]["card"]) for n in (2, 8)] == [("mdi:lamp", "chips")] * 2
+    assert "c8" not in await _items(hass, settings)
+
+    assert "c8" not in await _items(hass, settings, bluetooth=True, firmware=(0, 13, 6))
+    dr.async_get(hass).async_update_device(custom_device.id, sw_version="0.13.7 (ESPHome 2026.12.0)")
+    MockConfigEntry(domain="bluetooth", data={"source_device_id": "other"}).add_to_hass(hass)
+    assert cp.panel_firmware(hass, custom_device.id) == {"firmware": (0, 13, 7), "bluetooth": False}
+    MockConfigEntry(domain="bluetooth", data={"source_device_id": custom_device.id}).add_to_hass(hass)
+    assert cp.panel_firmware(hass, custom_device.id)["bluetooth"]
+    assert cp.panel_firmware(hass, "gone") == {"firmware": None, "bluetooth": False}
 
 
 async def test_climate_and_media(hass: HomeAssistant, layout: None) -> None:
@@ -175,7 +202,7 @@ async def test_climate_and_media(hass: HomeAssistant, layout: None) -> None:
     hass.states.async_set("media_player.a", "playing", media)
     settings = {"climate_entity": "climate.a", "custom_media_entity": "media_player.a", "custom_timer": True}
     # Firmware 0.13.6: a swipe down opens the climate page; before, it was one of the sideways pages
-    old = {"climate_in_ring": True}
+    old = {"firmware": (0, 13, 5)}
     assert (cp.live_pages(settings), cp.pull_page(settings, {})) == (["home", "timer", "media"], "climate")
     assert (cp.live_pages(settings, old), cp.pull_page(settings, old)) == (["home", "timer", "climate", "media"], None)
     assert cp.live_pages(settings, {**old, "thermostat": "climate.a"}) == ["home", "timer", "media"]
@@ -315,7 +342,7 @@ async def test_dots_follow_the_ring(hass: HomeAssistant, layout: None) -> None:
     settings = {"custom_timer": True, "climate_entity": "climate.a", "custom_alarm_entity": "alarm_control_panel.a"}
 
     async def shown(page: str, old: bool = True) -> tuple[int, int]:
-        result = await cp.async_render(hass, settings, page, NOW, {"climate_in_ring": old})
+        result = await cp.async_render(hass, settings, page, NOW, {"firmware": (0, 13, 5) if old else None})
         dots = [i["box"] for i in result["items"] if i["name"] == "dots"]
         return dots.index(ACCENT), len(dots)
 
@@ -413,14 +440,16 @@ async def test_live_and_tap(
     assert (result["page"], result["render"]) == ("details", None)
     assert await ask("tap", page="buttonpage01", name="t_top") == {"kind": "page", "page": "home"}
     assert await ask("tap", page="climate", name="i_close") == {"kind": "page", "page": "home"}
-    # The climate page: sideways on older firmware, a swipe down on firmware that has the QR code button
+    # The climate page: sideways on older firmware, a swipe down from firmware 0.13.6
     hass.states.async_set("climate.a", "heat")
     store = await async_get_profile_store(hass)
+    registry = dr.async_get(hass)
+    registry.async_update_device(custom_device.id, sw_version="0.13.5")
     await store.async_update_settings("p1", {"climate_entity": "climate.a"})
     await hass.async_block_till_done()
     result = await ask("live")
     assert (result["pages"], result["pull"]) == (["home", "buttonpage01", "climate"], None)
-    async_mock_service(hass, "esphome", f"{PREFIX}_qrcode_button")
+    registry.async_update_device(custom_device.id, sw_version="0.13.6")
     await page("37")
     result = await ask("live")
     assert (result["page"], result["pages"], result["pull"]) == ("climate", ["home", "buttonpage01"], "climate")

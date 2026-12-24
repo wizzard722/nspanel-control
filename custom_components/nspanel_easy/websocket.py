@@ -519,13 +519,16 @@ async def ws_preview_render(hass: HomeAssistant, connection: ActiveConnection, m
     if firmware == custom_preview.CUSTOM:
         settings = rp.apply(hass, settings, _area_id(hass, source) if source else None)
         own: dict[str, Any] = (
-            {**panel_entities(hass, source.data[CONF_DEVICE_ID], settings), "room": _room(hass, source)}
+            {
+                **panel_entities(hass, source.data[CONF_DEVICE_ID], settings),
+                "room": _room(hass, source),
+                **custom_preview.panel_firmware(hass, source.data[CONF_DEVICE_ID]),
+            }
             if source
             else {}
         )
         if isinstance(coordinator := getattr(source, "runtime_data", None), CustomPanelCoordinator):
             own["wakeups"] = coordinator.wakeups or []
-            own["climate_in_ring"] = coordinator.climate_in_ring
         page = msg["page"] if msg["page"] in custom_preview.editor_pages(settings) else "home"
         try:
             render = await custom_preview.async_render(hass, settings, page, panel=own)
@@ -563,9 +566,9 @@ async def _custom_live(
     settings = rp.apply(hass, settings, _area_id(hass, entry))
     panel: dict[str, Any] = {**panel_entities(hass, entry.data[CONF_DEVICE_ID], settings)}
     panel["room"] = _room(hass, entry)
+    panel |= custom_preview.panel_firmware(hass, entry.data[CONF_DEVICE_ID])
     if isinstance(entry.runtime_data, CustomPanelCoordinator):
         panel["wakeups"] = entry.runtime_data.wakeups
-        panel["climate_in_ring"] = entry.runtime_data.climate_in_ring
     result["pages"] = custom_preview.live_pages(settings, panel)
     result["pull"] = custom_preview.pull_page(settings, panel)
     opened = str(getattr(entry.runtime_data, "details_entity", None) or "")  # a page opened from a tile

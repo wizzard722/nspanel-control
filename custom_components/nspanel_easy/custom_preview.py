@@ -18,6 +18,7 @@ from typing import Any
 
 from homeassistant.const import STATE_ON
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 
@@ -38,6 +39,7 @@ from .preview_pages import glyph_icon, rgb565_hex
 from .settings import is_entity, resolve_weather
 from .utilities import enabled as utilities_enabled
 from .utilities import rgb565
+from .versions import parse_firmware_version
 from .weather_pages import async_forecast, day_slots
 
 EASY, CUSTOM = "easy", "custom"
@@ -129,6 +131,10 @@ MONTHS = {
     ),
 }
 
+# The firmware versions that changed what is drawn
+CLIMATE_PULL_VERSION = QR_BUTTON_VERSION = (0, 13, 6)  # the climate page left the page ring; the QR code button came
+BLUETOOTH_ICON_VERSION = (0, 13, 7)
+QR_RING_VERSION = (0, 13, 8)  # the QR code page left the page ring while home has its button
 RETRY_S = 60  # after a failed download; the page asks every 2 seconds
 
 
@@ -156,6 +162,36 @@ async def _async_layout(hass: HomeAssistant) -> dict[str, Any]:
         return layout
 
 
+def panel_firmware(hass: HomeAssistant, device_id: str) -> dict[str, Any]:
+    """What the drawing needs to know of the panel's firmware: its version, and whether it is a Bluetooth proxy.
+
+    The bluetooth integration has an entry for each proxy, and removes it when the firmware loses the proxy.
+    shortcut: a proxy that stopped scanning still counts, ask the scanner itself if that shows up in practice.
+    """
+    device = dr.async_get(hass).async_get(device_id)
+    return {
+        "firmware": parse_firmware_version(device.sw_version if device else None),
+        "bluetooth": any(
+            entry.data.get("source_device_id") == device_id for entry in hass.config_entries.async_entries("bluetooth")
+        ),
+    }
+
+
+def _before(panel: Mapping[str, Any] | None, version: tuple[int, int, int]) -> bool:
+    """Whether the panel has older firmware; without a panel, or a version, the drawing follows the newest."""
+    own = (panel or {}).get("firmware")
+    return own is not None and own < version
+
+
+def _qr_button(settings: Mapping[str, Any], panel: Mapping[str, Any] | None, code: str) -> bool:
+    """Whether home has the button for the QR code page: switched on, with a code, on firmware that has it."""
+    return bool(
+        cf.qrcode_button_call(settings)[1]["enabled"]
+        and cf.qrcode_call(settings, code)[1]["value"]
+        and not _before(panel, QR_BUTTON_VERSION)
+    )
+
+
 def button_page(page: str) -> str:
     """The page of the settings behind a drawn page of buttons ("home" for the home buttons)."""
     base = page.removesuffix(SECOND)
@@ -169,7 +205,7 @@ def _part(page: str) -> int:
 def live_pages(settings: Mapping[str, Any], panel: Mapping[str, Any] | None = None) -> list[str]:
     """The drawn pages in the page ring that the panel has with these settings.
 
-    The climate page is only in it on firmware before 0.13.6 (the panel's "climate_in_ring"); see pull_page.
+    The climate page is only in it on firmware before 0.13.6; see pull_page.
     """
     used = {(page, (slot - 1) // TILES) for page, slot, _button in cf.used_slots(settings)}
     pages = ["home"]
@@ -185,7 +221,7 @@ def live_pages(settings: Mapping[str, Any], panel: Mapping[str, Any] | None = No
     clocks = (panel or {}).get(WAKEUPS, [])  # None: RoomControl does not know the panel's room
     if settings.get(cw.CONF_WAKEUPS) and clocks is not None:
         pages += WAKEUP_PAGES[: max(1, -(-len(clocks) // WAKEUP_ROWS))]
-    if (panel or {}).get("climate_in_ring") and cs.ring_climate(settings, panel or {}):
+    if _before(panel, CLIMATE_PULL_VERSION) and cs.ring_climate(settings, panel or {}):
         pages.append("climate")
     if cs.media_entity(settings):
         pages.append("media")
@@ -194,7 +230,7 @@ def live_pages(settings: Mapping[str, Any], panel: Mapping[str, Any] | None = No
 
 def pull_page(settings: Mapping[str, Any], panel: Mapping[str, Any]) -> str | None:
     """The page a swipe down opens, when it is not one of the sideways pages (firmware 0.13.6)."""
-    return "climate" if not panel.get("climate_in_ring") and cs.ring_climate(settings, panel) else None
+    return "climate" if not _before(panel, CLIMATE_PULL_VERSION) and cs.ring_climate(settings, panel) else None
 
 
 def editor_pages(settings: Mapping[str, Any]) -> list[str]:
@@ -204,9 +240,12 @@ def editor_pages(settings: Mapping[str, Any]) -> list[str]:
 
 
 def _ring(
-    settings: Mapping[str, Any], drawn: list[str], weather: str, qrcode_value: str, climate: bool = False
+    settings: Mapping[str, Any], drawn: list[str], weather: str, code: str, panel: Mapping[str, Any]
 ) -> list[str]:
     """Every page in the page ring, in the panel's order, also those that are not drawn: they count for the dots."""
+    qr = cf.qrcode_call(settings, code)[1]["value"] and (
+        _before(panel, QR_RING_VERSION) or not _qr_button(settings, panel, code)
+    )
     buttons = [page for page in drawn if page == "home" or page.removesuffix(SECOND) in GRIDS]
     return [
         *buttons,
@@ -214,10 +253,10 @@ def _ring(
         *["weather"] * bool(weather),
         *["utilities"] * bool(utilities_enabled(settings)),
         *[page for page in drawn if page in (TIMER, STOPWATCH, *WAKEUP_PAGES)],
-        *["thermostat"] * bool(climate and settings.get(cf.CONF_THERMOSTAT_RELAY)),
+        *["thermostat"] * bool(settings.get(cf.CONF_THERMOSTAT_RELAY) and _before(panel, CLIMATE_PULL_VERSION)),
         *[page for page in drawn if page in ("climate", "media")],
         *["alarm"] * bool(ca.alarm_entity(settings)),
-        *["qrcode"] * bool(cf.qrcode_call(settings, qrcode_value)[1]["value"]),
+        *["qrcode"] * bool(qr),
     ]
 
 
@@ -547,8 +586,6 @@ def _links(
     for number, value in enumerate(tiles, start=1):
         shown = str(cf.home_value(settings, value)["entity"]) if value else entity["indoor"]
         links[f"v{number}"] = {"card": f"home_value_{value}" if value else "home", "entity": shown}
-    for number in range(1, 8):
-        links[f"c{number}"] = {"card": "chips"}
     return links
 
 
@@ -562,7 +599,8 @@ async def async_render(
     """What a panel with the custom firmware shows on one of PAGES, in the form preview.render() answers.
 
     "panel" holds the panel's own entities (preview.panel_entities), its "room", its "timer" and "stopwatch" (state
-    and seconds), its "wakeups" (the alarm clocks as sent to it), and the "entity" of an opened climate or media page.
+    and seconds), its "wakeups" (the alarm clocks as sent to it), its
+    panel_firmware, and the "entity" of an opened climate or media page.
     Raises LayoutError.
     """
     layout = await _async_layout(hass)
@@ -604,10 +642,11 @@ async def async_render(
     language = str(settings.get(cf.CONF_LANGUAGE) or "en")
     qrcode = cf.qrcode_entity(settings)
     code = (get_state(qrcode) or "") if qrcode else ""
-    ring = _ring(settings, live_pages(settings, panel), weather, code, bool(panel.get("climate_in_ring")))
+    ring = _ring(settings, live_pages(settings, panel), weather, code, panel)
     shown = ring.index(page) if page in ring else -1
     total = len(ring)
     tiles: list[int] = []
+    bluetooth = panel.get("bluetooth") and not _before(panel, BLUETOOTH_ICON_VERSION)
     outdoor = str(settings.get("outdoor_temp_entity") or "") or weather
     indoor = str(settings.get("indoor_temp_entity") or "") or str(panel.get("temperature") or "")
     links_to = {"weather": weather, "outdoor": outdoor, "indoor": indoor, "climate": "", "media": ""}
@@ -679,9 +718,11 @@ async def async_render(
                 panel_state["bars"].get(side, bool(relay) and get_state(relay) == STATE_ON)
                 for side, relay in zip(("left", "right"), relays, strict=True)
             )
+            if bluetooth:  # it takes the first place, the chips move up
+                panel_state["chips"].insert(0, (icon_char("mdi:bluetooth"), screen.color["muted"]))
             tiles = screen.home(panel_state, own, "Binnen" if language == "nl" else "Indoor", (left, right))
-            button = cf.qrcode_button_call(settings)[1]
-            if button["enabled"] and "qrcode" in ring and not panel.get("climate_in_ring"):
+            if _qr_button(settings, panel, code):
+                button = cf.qrcode_button_call(settings)[1]
                 screen.qr_button(button["icon"], button["label"])
             screen.top(panel_state["texts"].get("room", ""), total, shown, len(panel_state["chips"]))
         else:
@@ -696,7 +737,9 @@ async def async_render(
     links = _links(settings, page, tiles, links_to)
     if page == "home":  # the chip of the main climate entity has its own card
         chips = [entity for entity, icon, _color in cf.chips(settings, get_state, get_attr, get_icon) if icon]
-        for number, entity in enumerate(chips, start=1):
+        first = 2 if bluetooth else 1
+        links |= {f"c{number}": {"card": "chips"} for number in range(first, first + len(chips))}
+        for number, entity in enumerate(chips, start=first):
             if entity == climate_entity(settings):
                 links[f"c{number}"] = {"card": "climate", "entity": entity}
     items = []

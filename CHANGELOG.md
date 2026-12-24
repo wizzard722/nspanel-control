@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+**New**
+- The preview and *Now on the panel* show the Bluetooth icon of firmware 0.13.7 beside the Wi-Fi icon when Home Assistant
+  uses the panel as a Bluetooth proxy. The chips then move one place to the left, as on the panel.
+
+**Changed**
+- With the QR code button on the home page, the QR code is no longer one of the pages you swipe through. It needs
+  firmware 0.13.8.
+- Custom firmware panels get the display file of firmware release v0.13.7.
+
 ## v0.34.0b2 – QR button and swiping, test version for firmware 0.13.6
 
 This is a pre-release to try with custom firmware 0.13.6. The Marketplace offers it only with the *Pre-release* switch

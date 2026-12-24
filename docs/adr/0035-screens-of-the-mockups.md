@@ -27,7 +27,9 @@ new actions to fill them: `slot_info`, `home_value_label`, `climate` and `media`
   `custom_stopwatch` adds a stopwatch page. The coordinator counts along from their events. The panel shows tenths on a
   stopped stopwatch; its event has whole seconds, so the drawing does too.
 - 2026-12-24, firmware 0.13.6: the climate page is no longer one of the sideways pages; a swipe down opens it and a
-  swipe up closes it. A panel without the action `qrcode_button` (same version) keeps it between the sideways pages.
+  swipe up closes it. Older panels keep it between the sideways pages.
+- 2026-12-24, firmware 0.13.8: with its button on home, the QR code page is not one of the sideways pages either. The
+  preview tells such changes apart by the firmware version of the panel.
 - `graphite` has the colours that are compiled into the display.
 
 ## Consequences

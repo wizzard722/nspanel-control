@@ -36,7 +36,14 @@ not done. The panel also has to stay usable while Home Assistant is away or rest
 - A panel that comes back online gets its configuration again, because changes in between did not reach it.
 - What comes up is shown with its time, and with its date when that is not today: an old list shows that it is old.
 - When RoomControl itself is away, the pages say so, energy shows "-", and no smoke alarm is taken for over.
-- How the panel shows that Home Assistant is away (buttons greyed out) is up to the firmware.
+- From firmware 0.13.1 (its ADR 0047) the panel greys out what needs Home Assistant and asks for its configuration on
+  every connection. For all pages, not only RoomControl's:
+  - `slot_relay` tells it which slots switch its own relays; those keep working. A button that asks first is left out,
+    because the panel alone would not ask.
+  - An open details, climate, media or graph page gets its values again, before `config_done`. After a restart of Home
+    Assistant the panel's sensors *Detailed entity* and *Current page* say what is open; nothing opens another page.
+    Which graph is open is then only known when one home value has a graph.
+  - A smoke alarm that starts or ends while the panel is away reaches it when it is back.
 
 ## Consequences
 

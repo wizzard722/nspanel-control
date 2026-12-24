@@ -23,6 +23,8 @@
   *General* tab; a profile or panel can differ. Your own pages stay as they are. *Coming up*, *Everything in order?*,
   taking over a room and *All safe* appear once RoomControl offers them, which no release does yet.
 - Custom firmware: a tap on a select shows its options.
+- With custom firmware 0.13.1, which is not released yet, buttons for the panel's own relays keep working without Home
+  Assistant, and an open details or graph page gets its values again after a restart of Home Assistant.
 - The preview and *Now on the panel* draw the kitchen timer of firmware 0.13.0, with wheels for hours, minutes and
   seconds, the stopwatch and the list of alarm clocks. A tap there on *On* or *Off* switches a clock.
 

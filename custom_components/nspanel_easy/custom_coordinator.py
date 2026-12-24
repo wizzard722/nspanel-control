@@ -51,6 +51,7 @@ DETAILS_PAGE = "30"  # page number of the details page in the page event
 OWN_PAGE_NAMES = {"climate": "climate", "media": "media_player"}
 OWN_PAGES = {"climate": cs.CLIMATE_PAGE, "media_player": cs.MEDIA_PAGE}
 TIMER_PAGE = "34"
+DETAIL_SENSOR, PAGE_SENSOR = OPEN_PAGE_SENSORS = ("_detailed_entity", "_current_page")  # what the panel has open
 SETTLE_S = 5  # after a reconnect or a change of RoomControl: one configuration for everything that comes with it
 
 
@@ -79,6 +80,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         self._wakeups_sent: list[cf.Call] = []
         self._wakeup_draft: cw.Draft | None = None
         self._graph_unsub: Callable[[], None] | None = None
+        self._graph: Mapping[str, Any] | None = None  # the home value of the graph opened last
         self._timer: tuple[str, int, datetime] | None = None  # state, seconds left, and when the panel said so
         self._stopwatch: tuple[str, int, datetime] | None = None  # the same, with the seconds measured
         self._layer: dict[str, Any] = {}  # the settings of RoomControl's pages, as last sent
@@ -130,10 +132,20 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         """Back online: what changed while the panel was away has not reached it."""
         was = self._available
         super()._panel_state_changed(event)
+        old, new = event.data["old_state"], event.data["new_state"]
+        if (
+            self.last_settings_sent is not None
+            and event.data["entity_id"].endswith(OPEN_PAGE_SENSORS)
+            and new is not None
+            and new.state not in cf.UNAVAILABLE
+            and (old is None or old.state in cf.UNAVAILABLE)
+        ):  # the configuration was sent before the panel said what is open
+            self.entry.async_create_background_task(self.hass, self._refresh_open_page(), "nspanel_custom_open_page")
         if was and not self._available:
             self._away_since = datetime.now(UTC)
         elif self._available and not was and self.hass.state is CoreState.running:
             self._resend_later(self._away_since)
+            self.entry.async_create_background_task(self.hass, self._send_smoke(), "nspanel_custom_smoke")
 
     @callback
     def _resend_later(self, since: datetime | None = None) -> None:
@@ -318,6 +330,9 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         for action, data in calls[:-1]:  # config_done last, after the pages
             await self._call(action, data, 0)
         self._slot_icons = {(d["page"], d["slot"]): d["icon"] for action, d in calls if action == "slot"}
+        if self._has_action("slot_relay"):
+            for action, data in cf.slot_relay_calls(cfg, relays):
+                await self._call(action, data, 0)
         if tiles:
             await self._send_tile_texts(cfg)
             for entity, domain in ((cs.ring_climate(cfg, relays), "climate"), (cs.media_entity(cfg), "media_player")):
@@ -339,6 +354,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         if self._has_action("night_now") and (dimmed := ca.dims(cfg, self._state)) is not None:
             await self._call("night_now", {"enabled": dimmed}, 0)
         await self._send_wakeups(force=True)
+        await self._refresh_open_page()
         await self._call(*calls[-1], 0)
         self._track_states(cfg, weather)
         await self._send_smoke()
@@ -366,7 +382,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
 
     async def _send_smoke(self) -> None:
         """The smoke alarm of RoomControl as a message, once; and that it is over."""
-        if not self._smoke_entity:
+        if not self._smoke_entity or not self._available:  # away: it gets the message when it is back
             return
         cfg = self.settings
         status = rp.smoke_status(self.hass.states.get(self._smoke_entity))
@@ -459,15 +475,22 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         if self._icons is None:
             self._icons = await ha_icons.async_load(self.hass)
         domain = entity_id.split(".")[0]
-        follow = [entity_id]
         if self._own_page(entity_id, ""):
             await self._call(*self._own_page_call(entity_id, domain, name, show=True), 0)
-            follow += [str(v["entity"]) for v in cs.climate_values(self.settings, entity_id)]
         else:
             glyph, color, text, line, items = self._details_view(entity_id, icon)
             title = name or self._friendly_name(entity_id) or entity_id
             for action, data in cd.show_calls(entity_id, title, glyph, color, text, line, items, self._language()):
                 await self._call(action, data, 0)
+        self._follow_details(entity_id, name, icon)
+        self._record("details", f"open {entity_id}")
+
+    @callback
+    def _follow_details(self, entity_id: str, name: str, icon: str) -> None:
+        """Keep the details page that is open in step with its entity."""
+        follow = [entity_id]
+        if self._own_page(entity_id, ""):
+            follow += [str(v["entity"]) for v in cs.climate_values(self.settings, entity_id)]
         self._details_name = name
         self._details = (entity_id, icon)
         self._stop_details_tracking()
@@ -477,7 +500,33 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             self.entry.async_create_background_task(self.hass, self._update_details(), "nspanel_custom_details")
 
         self._details_unsub = async_track_state_change_event(self.hass, follow, _changed)
-        self._record("details", f"open {entity_id}")
+
+    def _own_sensor(self, suffix: str) -> str:
+        """The value of a text sensor of the panel, "" when it does not say."""
+        for entry in er.async_entries_for_device(er.async_get(self.hass), self.device_id):
+            if entry.platform == "esphome" and entry.domain == "sensor" and entry.entity_id.endswith(suffix):
+                state = self._state(entry.entity_id)
+                return "" if state is None or state in cf.UNAVAILABLE else state
+        return ""
+
+    async def _refresh_open_page(self) -> None:
+        """The open details or graph page again: the panel does not ask for it (firmware ADR 0047).
+
+        After a restart of Home Assistant only the panel knows what is open. Nothing here opens another page.
+        """
+        entity = self._own_sensor(DETAIL_SENSOR)
+        if self.hass.states.get(entity) if entity else self._details:
+            if entity and (self._details is None or self._details[0] != entity):
+                button = next((b for _p, _s, b in cf.used_slots(self.settings) if b["entity"] == entity), {})
+                self._follow_details(entity, str(button.get("name") or ""), str(button.get("icon") or ""))
+            await self._update_details()
+        if self._own_sensor(PAGE_SENSOR) != "graph":
+            return
+        values = [v for index in range(1, 5) if (v := cf.home_value(self.settings, index)) and v.get("graph")]
+        shown = self._graph if self._graph in values else None
+        # shortcut: the panel does not say which graph is open; after a restart it is only known when there is one.
+        if value := shown or (values[0] if len(values) == 1 else None):
+            await self._open_custom_graph(str(value["entity"]), value)
 
     async def _update_details(self) -> None:
         if self._details is None:
@@ -713,6 +762,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
                 self.hass, self._call("graph_now", {"now": self._format(entity)}, 0), "nspanel_custom_graph"
             )
 
+        self._graph = value
         self._graph_unsub = async_track_state_change_event(self.hass, [entity], _changed)
         self._record("graph", f"open {entity}")
 

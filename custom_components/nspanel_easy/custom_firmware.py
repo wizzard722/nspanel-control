@@ -324,6 +324,25 @@ def slot_calls(
     return calls
 
 
+def slot_relay_calls(settings: Mapping[str, Any], relays: Mapping[str, str]) -> list[Call]:
+    """Which relay of the panel each slot switches (0 = none): those work without Home Assistant (firmware ADR 0047).
+
+    A button that asks first is left out, because without Home Assistant the panel would not ask.
+    """
+    numbers = {relays[key]: number for number, key in enumerate(("relay1", "relay2"), start=1) if relays.get(key)}
+    own = {
+        (page, slot): numbers.get(str(button["entity"]), 0)
+        for page, slot, button in used_slots(settings)
+        if not button.get("confirm")
+    }
+    pages = [(0, CUSTOM_HOME_SLOTS), *((p, CUSTOM_GRID_SLOTS) for p in range(1, grid_page_count(settings) + 1))]
+    return [
+        ("slot_relay", {"page": page, "slot": slot, "relay": own.get((page, slot), 0)})
+        for page, slots in pages
+        for slot in range(1, slots + 1)
+    ]
+
+
 def used_slots(settings: Mapping[str, Any]) -> list[tuple[int, int, Mapping[str, Any]]]:
     """The slots with an entity: page (0 = the home buttons), slot and button."""
     rows = [(0, (settings.get(CONF_HOME_BUTTONS) or [])[:CUSTOM_HOME_SLOTS])]

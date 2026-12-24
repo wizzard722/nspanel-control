@@ -31,7 +31,7 @@ from .test_custom_preview import layout  # noqa: F401
 
 NL = {"custom_language": "nl"}
 ACTIONS = ("slot", "grid_page", "entity_pages", "entity_page", "entity_row", "utilities", "utility")
-ACTIONS += ("notify", "config_done", "details_show", "details_button")
+ACTIONS += ("notify", "config_done", "details_show", "details_update", "details_button", "graph", "slot_relay")
 
 
 class House:
@@ -313,6 +313,19 @@ async def test_smoke(
     await hass.async_block_till_done()
     assert (len(sent), sent[-1].data["action"]) == (2, "Alles veilig")
 
+    # Over while the panel was away: it hears that when it is back
+    name = f"sensor.{PREFIX}_device_name"
+    hass.states.async_set(name, "unavailable")
+    hass.states.async_set(light, "on", {"smoke": {"active": False}})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert len(sent) == 2
+    hass.states.async_set(name, PREFIX)
+    _event(hass, panel.id, type="config_request")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert sent[-1].data["title"] == "Alles veilig"
+    hass.states.async_set(light, "on", alarm)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
     # "All safe" asks first; without a yes the alarm comes back
     _event(hass, panel.id, type="notify_closed", reason="action", notify_id="roomcontrol_smoke")
     await hass.async_block_till_done()
@@ -462,3 +475,65 @@ async def test_general_choice_and_preview(
     # A panel that differs
     await ask("panel/overrides", entry_id=entry_id, set={"custom_roomcontrol": []})
     assert "buttonpage02" not in (await ask("panel/live", entry_id=entry_id))["pages"]
+
+
+# ----- without Home Assistant ----------------------------------------------
+
+
+def test_slot_relay() -> None:
+    settings = {
+        "home_buttons": [{"entity": "switch.p_relay_2"}],
+        "button_pages": [{"buttons": [{"entity": "switch.p_relay_1", "confirm": True}, {"entity": "light.x"}]}],
+    }
+    calls = cf.slot_relay_calls(settings, {"relay1": "switch.p_relay_1", "relay2": "switch.p_relay_2"})
+    assert len(calls) == 7 + 8  # also 0, because the panel remembers it
+    assert [d for _a, d in calls if d["relay"]] == [{"page": 0, "slot": 1, "relay": 2}]
+
+
+async def test_open_page_after_a_restart(
+    hass: HomeAssistant,
+    panel: dr.DeviceEntry,
+    config_entry: MockConfigEntry,
+    calls: dict[str, list[ServiceCall]],
+    hass_storage_profiles: Any,
+) -> None:
+    """The panel says which page is open; it gets its values again, and nothing opens another page."""
+
+    def sensor(key: str, value: str) -> str:
+        entry = er.async_get(hass).async_get_or_create(
+            "sensor", "esphome", key, device_id=panel.id, suggested_object_id=f"{PREFIX}_{key}"
+        )
+        hass.states.async_set(entry.entity_id, value)
+        return entry.entity_id
+
+    detail, page = sensor("detailed_entity", "switch.pump"), sensor("current_page", "details")
+    hass.states.async_set("switch.pump", "on", {"friendly_name": "Pump"})
+    graph = {"entity": "sensor.power", "graph": True}
+    await _profile(hass, home_values=[graph])
+    await _setup(hass, config_entry)
+    assert [c.data["key"] for c in calls["details_update"]] == ["switch.pump"]
+    assert not calls["details_show"]
+    assert calls["slot_relay"]
+    hass.states.async_set("switch.pump", "off")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert len(calls["details_update"]) == 2  # followed again
+
+    # The configuration went out before the panel said what is open
+    for entity in (detail, page):
+        hass.states.async_set(entity, "unavailable")
+    await hass.async_block_till_done()
+    assert not calls["graph"]
+    hass.states.async_set(detail, "")
+    hass.states.async_set(page, "graph")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert calls["graph"]
+
+    # Two graphs: only the one opened before is known
+    calls["graph"].clear()
+    await _profile(hass, home_values=[graph, {"entity": "sensor.gas", "graph": True}])
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert len(calls["graph"]) == 1
+    config_entry.runtime_data._graph = None
+    _event(hass, panel.id, type="config_request")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert len(calls["graph"]) == 1

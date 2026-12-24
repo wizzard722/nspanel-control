@@ -81,6 +81,7 @@ PAGE_NAMES = {
     "42": WAKEUPS,
     "43": "wakeup",
     "44": "wakeup_opt",
+    "45": "settings",
 }
 
 # layout.json has no text alignment (the generator's "xcen").

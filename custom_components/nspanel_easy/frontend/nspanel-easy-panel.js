@@ -191,6 +191,7 @@ const TEXTS = {
     live_p_wakeups: "Alarm clocks",
     live_p_wakeup: "Set an alarm clock",
     live_p_wakeup_opt: "Light, music or curtains",
+    live_p_settings: "Settings of the panel",
     live_p_countdown: "Countdown",
     live_p_thermostat: "Thermostat",
     live_p_diagnostics: "Diagnostics",
@@ -367,6 +368,7 @@ const TEXTS = {
     live_p_wakeups: "Wekkers",
     live_p_wakeup: "Wekker instellen",
     live_p_wakeup_opt: "Licht, muziek of gordijnen",
+    live_p_settings: "Instellingen van het paneel",
     live_p_countdown: "Aftellen",
     live_p_thermostat: "Thermostaat",
     live_p_diagnostics: "Diagnose",
@@ -856,7 +858,7 @@ class NSPanelEasyPanel extends HTMLElement {
     if (page.startsWith("entitypage")) return this._t("live_p_entities", { n });
     if (page.startsWith("weather")) return this._t("live_p_weather", { n });
     if (page.startsWith("wakeups")) return this._t("live_p_wakeups");
-    if (["utilities", "qrcode", "screensaver", "climate", "media", "light", "cover", "fan", "switch", "media_player", "alarm", "boot", "notification", "details", "graph", "timer", "stopwatch", "wakeup", "wakeup_opt", "countdown", "thermostat", "diagnostics"].includes(page)) {
+    if (["utilities", "qrcode", "screensaver", "climate", "media", "light", "cover", "fan", "switch", "media_player", "alarm", "boot", "notification", "details", "graph", "timer", "stopwatch", "wakeup", "wakeup_opt", "settings", "countdown", "thermostat", "diagnostics"].includes(page)) {
       return this._t(`live_p_${page}`);
     }
     return page;

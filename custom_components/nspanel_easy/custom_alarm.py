@@ -24,6 +24,8 @@ FEATURE_HOME = 1
 FEATURE_AWAY = 2
 FEATURE_NIGHT = 4
 FEATURE_VACATION = 32
+FEATURE_BYPASS = 16
+UNKNOWN = ("unavailable", "unknown")
 
 STATES = {
     "en": {
@@ -59,6 +61,7 @@ MODE_LABELS = {
         "arm_away": "Away",
         "arm_night": "Night",
         "arm_vacation": "Vacation",
+        "arm_custom_bypass": "Bypass",
         "disarm": "Disarm",
     },
     "nl": {
@@ -66,6 +69,7 @@ MODE_LABELS = {
         "arm_away": "Afwezig",
         "arm_night": "Nacht",
         "arm_vacation": "Vakantie",
+        "arm_custom_bypass": "Bypass",
         "disarm": "Uit",
     },
 }
@@ -74,6 +78,21 @@ COUNTDOWN = {
     "nl": {
         "arming": ("Inschakelen", "Het alarm gaat aan"),
         "pending": ("Alarm", "Voer de code in om uit te schakelen"),
+    },
+}
+# The line under the state (alarm_info): what the code does, and why a mode was refused
+TEXTS = {
+    "en": {
+        "code": "Code to disarm",
+        "wrong_code": "Wrong code",
+        "no_code": "Enter the code first",
+        "refused": "That did not work",
+    },
+    "nl": {
+        "code": "Code om uit te schakelen",
+        "wrong_code": "Verkeerde code",
+        "no_code": "Voer eerst de code in",
+        "refused": "Dat is niet gelukt",
     },
 }
 # RGB565 colours of the state
@@ -101,9 +120,21 @@ def _language(language: str) -> str:
     return language if language in STATES else "en"
 
 
-def modes(state: str, features: int) -> list[str]:
-    """The mode keys for the buttons: disarm while armed or busy, else the arm modes the alarm supports."""
-    if state not in ("disarmed", "unavailable", "unknown"):
+def code_required(state: str, attributes: Mapping[str, Any]) -> bool:
+    """Whether the panel shows its keypad: the alarm has a code, and wants it for what can be done now."""
+    if state in UNKNOWN or attributes.get("code_format") is None:
+        return False
+    return state != "disarmed" or attributes.get("code_arm_required") is not False
+
+
+def modes(state: str, features: int, check: bool = False) -> list[str]:
+    """The mode keys for the buttons: disarm while armed or busy, else the arm modes the alarm supports.
+
+    ``check``: the panel's check key disarms, so the arm modes stay while the alarm is armed.
+    """
+    if state in UNKNOWN:
+        return []
+    if state != "disarmed" and not (check and state.startswith("armed_")):
         return ["disarm"]
     found = [
         key
@@ -112,6 +143,7 @@ def modes(state: str, features: int) -> list[str]:
             ("arm_home", FEATURE_HOME),
             ("arm_night", FEATURE_NIGHT),
             ("arm_vacation", FEATURE_VACATION),
+            ("arm_custom_bypass", FEATURE_BYPASS),
         )
         if features & flag
     ]
@@ -130,17 +162,20 @@ def color(state: str) -> int:
     return GREY
 
 
-def alarm_call(title: str, state: str | None, attributes: Mapping[str, Any], language: str) -> Call:
-    """The alarm page for the alarm's state now."""
+def alarm_call(
+    title: str, state: str | None, attributes: Mapping[str, Any], language: str, has_info: bool = False
+) -> Call:
+    """The alarm page for the alarm's state now; ``has_info``: the panel also gets info_call."""
     lang = _language(language)
     value = state or "unavailable"
     features = int(attributes.get("supported_features") or 0)
-    keys = modes(value, features)
+    needs_code = code_required(value, attributes)
+    keys = modes(value, features, has_info and needs_code)
     data: dict[str, Any] = {
         "title": title,
         "state": STATES[lang].get(value, value),
         "color": color(value),
-        "code_required": attributes.get("code_format") is not None,
+        "code_required": needs_code,
     }
     for index in range(1, MODES + 1):
         key = keys[index - 1] if index <= len(keys) else ""
@@ -149,7 +184,38 @@ def alarm_call(title: str, state: str | None, attributes: Mapping[str, Any], lan
     return ("alarm", data)
 
 
-def countdown_call(state: str | None, settings: Mapping[str, Any], language: str) -> Call | None:
+def info_call(state: str | None, attributes: Mapping[str, Any], icon: str, language: str, error: str = "") -> Call:
+    """More for the alarm page (firmware ADR 0053), after every alarm_call. ``error`` is a key of TEXTS."""
+    value = state or "unavailable"
+    texts = TEXTS[_language(language)]
+    busy = value != "disarmed" and code_required(value, attributes)
+    return (
+        "alarm_info",
+        {
+            "icon": icon,
+            "info": texts["code"] if busy else "",
+            "active": value.replace("armed_", "arm_", 1) if value.startswith("armed_") else "",
+            "ok": "disarm" if busy else "",
+            "error": texts.get(error, ""),
+        },
+    )
+
+
+def reached(mode: str, state: str | None) -> bool:
+    """Whether the alarm did what was asked: some alarms ignore a wrong code without saying so."""
+    if mode == "disarm":
+        return state in ("disarmed", "disarming")
+    return state in (mode.replace("arm_", "armed_", 1), "arming", "pending")
+
+
+def seconds_left(call: Call, passed: float) -> Call | None:
+    """A countdown that began ``passed`` seconds ago; None when there is none or it is over."""
+    action, data = call
+    left = round(data.get("seconds", 0) - passed)
+    return (action, {**data, "seconds": left}) if left > 0 else None
+
+
+def countdown_call(state: str | None, settings: Mapping[str, Any], language: str) -> Call:
     """The countdown while arming or pending, the cancel once the alarm left those states."""
     lang = _language(language)
     if state in ("arming", "pending"):
@@ -162,6 +228,6 @@ def countdown_call(state: str | None, settings: Mapping[str, Any], language: str
 
 def service(mode: str) -> str | None:
     """The alarm_control_panel service of a mode key from the panel."""
-    if mode in ("disarm", "arm_home", "arm_away", "arm_night", "arm_vacation"):
+    if mode in ("disarm", "arm_home", "arm_away", "arm_night", "arm_vacation", "arm_custom_bypass"):
         return f"alarm_{mode}"
     return None

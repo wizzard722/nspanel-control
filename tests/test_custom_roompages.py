@@ -579,7 +579,7 @@ async def test_open_page_after_a_restart(
     assert len(calls["details_update"]) == shown
 
 
-# ----- hidden and moved (ADR 0041) -----
+# ----- hidden and moved (ADR 0044) -----
 
 
 def _labels(settings: dict[str, Any]) -> dict[str, list[str]]:

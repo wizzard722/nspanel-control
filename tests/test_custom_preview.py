@@ -179,6 +179,23 @@ async def test_dim_bar(hass: HomeAssistant, layout: None) -> None:
     assert "bar" not in old["g1"] and old["g1s"]["color"] == items["g4s"]["color"]
 
 
+async def test_cover_bar(hass: HomeAssistant, layout: None) -> None:
+    covers = (("half", "open", 40, "shutter"), ("shut", "closed", 0, "curtain"), ("wide", "open", 100, "blind"))
+    for name, state, position, kind in (*covers, ("out", "open", 100, "awning")):
+        hass.states.async_set(f"cover.{name}", state, {"current_position": position, "device_class": kind})
+    hass.states.async_set("cover.plain", "closed")
+    names = ("half", "shut", "wide", "out", "plain")
+    settings: dict[str, Any] = {"button_pages": [{"buttons": [{"entity": f"cover.{name}"} for name in names]}]}
+    items = await _items(hass, settings, "buttonpage01")
+    # What is covered hangs from the top: nothing when open, but an awning covers when it is out
+    assert [items[f"g{n}"].get("bar") for n in range(1, 6)] == [79, 131, None, 131, None]
+    assert items["g1"]["bar_top"] is True
+    assert items["g2i"]["color"] == TEXT  # the colour of "off" is hard to read on it
+    assert items["g1i"]["color"] == ACCENT
+    old = await _items(hass, settings, "buttonpage01", firmware=(0, 13, 14))
+    assert "bar" not in old["g1"]
+
+
 async def test_qr_button(hass: HomeAssistant, layout: None) -> None:
     qrcode = {"title": "Guests", "value": "WIFI:S:guest;;", "home_button": True}
     result = await cp.async_render(hass, {"qrcode": qrcode}, "home", NOW)

@@ -310,7 +310,7 @@ entity's state: its name and icon, the value and slider, the buttons it supports
 | `nspanel_easy/profiles/delete` | Delete a profile; `move_to` is required when panels use it | admins |
 | `nspanel_easy/panel/get` | A panel's profile settings, overrides and effective settings | everyone (admins only when limited) |
 | `nspanel_easy/panel/overrides` | Set own settings (`set`) or go back to the profile (`reset`) | admins |
-| `nspanel_easy/roomcontrol` | What RoomControl fills in for an `entry_id` or `profile_id`, optionally with unsaved `settings`: per part its pages, buttons and lines (ADR 0041) | everyone (admins only when limited) |
+| `nspanel_easy/roomcontrol` | What RoomControl fills in for an `entry_id` or `profile_id`, optionally with unsaved `settings`: per part its pages, buttons and lines (ADR 0044) | everyone (admins only when limited) |
 | `nspanel_easy/panel/set_profile` | Give `entry_ids` a profile; `clear_overrides` removes their own settings | admins |
 | `nspanel_easy/import/blueprints` | The NSPanel Easy blueprint automations with panel and what can be taken over | admins |
 | `nspanel_easy/import/blueprints/apply` | Make profiles of `automation_ids`; `assign` gives the panels their profile, `disable` turns the automations off | admins |
@@ -347,10 +347,16 @@ What the integration does for it:
   language, brightness by day and night,
   screen off, clock screensaver, back to home, kitchen timer, stopwatch, alarm clocks, thermostat relay and
   temperature offset, media player, alarm entity with exit and entry delay.
-- **Dimming**: slide up or down over the button of a lamp that can dim (ADR 0039). A slide over any other button works as
+- **Dimming**: slide up or down over the button of a lamp that can dim (ADR 0039). Except on a curtain or screen, a slide
+  over any other button works as
   everywhere on the page. A button that asks for a confirmation does not dim. It needs firmware 0.13.11.
+- **Curtains, screens and awnings** (ADR 0043): the button shows how far they are closed and a slide over it moves them; a
+  long press opens a page to drag them to a position, and to open, stop and close. It needs firmware 0.13.15.
+- **Fans** (ADR 0041): a long press opens the details with a slider for the speed (firmware 0.13.17) and buttons to swing,
+  to reverse and for the presets, as far as the fan has them.
 - **Alarm**: the panel's keypad arms and disarms the chosen alarm; the code goes straight to the alarm and is never
-  stored or logged. Arming and entry show a countdown.
+  stored or logged. Arming and entry show a countdown. From firmware 0.13.16 the page says when a code is refused
+  (ADR 0042). A button with this alarm opens the page.
 - **Messages**: `nspanel_easy.notify` (below) with priority, sound, an action button and the
   `nspanel_easy_message_closed` event.
 - **RoomControl alarm clocks** of the panel's room: a ringing clock shows a message; Stop or a long press stops it.

@@ -5,10 +5,11 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 
+from custom_components.nspanel_easy import custom_coordinator
 from custom_components.nspanel_easy import custom_details as cd
 from custom_components.nspanel_easy import custom_firmware as cf
 from custom_components.nspanel_easy.const import CUSTOM_MODEL
@@ -42,7 +43,8 @@ ACTIONS = (
     [
         ("light", "on", {}, ["light.toggle", "light.turn_on", "light.turn_on"]),
         ("cover", "open", {}, ["cover.open_cover", "cover.stop_cover", "cover.close_cover"]),
-        ("fan", "off", {}, ["fan.toggle", "fan.decrease_speed", "fan.increase_speed"]),
+        ("fan", "off", {}, ["fan.toggle"]),
+        ("fan", "off", {"supported_features": 1}, ["fan.toggle", "fan.decrease_speed", "fan.increase_speed"]),
         ("lock", "locked", {}, ["lock.lock", "lock.unlock"]),
         ("switch", "on", {}, ["switch.toggle"]),
         ("sensor", "12", {}, []),
@@ -83,10 +85,67 @@ def test_button_details() -> None:
     assert not media[1].active
 
 
+FAN = {
+    "supported_features": 15,
+    "percentage": 33,
+    "oscillating": True,
+    "direction": "forward",
+    "preset_modes": ["power", "eco", "night"],
+    "preset_mode": "eco",
+}
+
+
+def test_fan_buttons() -> None:
+    items = cd.buttons("fan", "on", FAN, slider=True)
+    assert [(b.service, dict(b.data), b.active) for b in items] == [
+        ("fan.toggle", {}, True),
+        ("fan.oscillate", {"oscillating": False}, True),
+        ("fan.set_direction", {"direction": "reverse"}, False),
+        ("fan.set_preset_mode", {"preset_mode": "power"}, False),
+        ("fan.set_preset_mode", {"preset_mode": "eco"}, True),
+        ("fan.set_preset_mode", {"preset_mode": "night"}, False),
+    ]
+    assert all(icon_char(b.icon) for b in items)
+    # The name of a preset is never translated, also when it is a word of ours
+    labels = [data["label"] for _, data in cd.show_calls("fan.a", "", "", 0, "", "", items, "nl")[1:]]
+    assert labels == ["Aan/uit", "Zwenk", "Omkeer", "power", "eco", "night"]
+    reverse = cd.buttons("fan", "on", {"supported_features": 4, "direction": "reverse"}, slider=True)[1]
+    assert (reverse.data, reverse.active) == ({"direction": "forward"}, True)
+
+
+@pytest.mark.parametrize(
+    ("current", "following"), [("eco", "night"), ("max", "power"), (None, "power"), ("gone", "power")]
+)
+def test_fan_with_too_many_presets(current: str | None, following: str) -> None:
+    attributes = {**FAN, "preset_modes": ["power", "eco", "night", "max"], "preset_mode": current}
+    items = cd.buttons("fan", "on", attributes, slider=True)
+    assert [b.label for b in items] == ["power", "oscillate", "direction", "power", "eco", "next"]
+    assert items[-1].data == {"preset_mode": following}
+    # Firmware without the slider keeps slower and faster, which leaves one place
+    items = cd.buttons("fan", "on", attributes)
+    assert [b.label for b in items] == ["power", "slower", "faster", "oscillate", "direction", "next"]
+
+
+def test_slider() -> None:
+    speed = {"supported_features": 1}
+    assert cd.slider_value("fan", "on", {**speed, "percentage": 33.3}) == 33
+    assert cd.slider_value("fan", "off", {**speed, "percentage": None}) == 0
+    assert cd.slider_value("fan", "unavailable", speed) == -1
+    assert cd.slider_value("fan", "on", {"supported_features": 8}) is None
+    assert cd.slider_value("light", "on", speed) is None
+    tap = cd.slider_tap("fan", "on", speed, "150")
+    assert tap is not None
+    assert (tap.service, tap.data) == ("fan.set_percentage", {"percentage": 100})
+    assert cd.slider_tap("fan", "on", speed, "x") is None
+    assert cd.slider_tap("light", "on", {}, "50") is None
+
+
 def test_info() -> None:
     assert cd.info("light", {"brightness": 128}, "en", "°C") == "50 %"
     assert cd.info("cover", {"current_position": 40}, "nl", "°C") == "Positie 40 %"
     assert cd.info("fan", {"percentage": 33}, "en", "°C") == "Speed 33 %"
+    assert cd.info("fan", {"percentage": 33, "preset_mode": "eco"}, "nl", "°C") == "Snelheid 33 % · eco"
+    assert cd.info("fan", {"preset_mode": "eco"}, "en", "°C") == "eco"
     assert cd.info("climate", {"temperature": 21, "current_temperature": 19.5}, "en", "°C") == (
         "19.5 °C -> Target 21.0 °C"
     )
@@ -188,4 +247,48 @@ async def test_details_button_fails(
     coordinator = config_entry.runtime_data
     assert any(item["kind"] == "action_failed" for item in coordinator.log)
     await coordinator._show_details("cover.rolluik", "home", "", "")
+    await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+async def test_fan_slider_on_the_panel(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    custom_device: dr.DeviceEntry,
+    hass_storage_profiles: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(custom_coordinator, "SLIDER_CHECK_S", 0)
+    order: list[str] = []
+    calls = {a: async_mock_service(hass, "esphome", f"{PREFIX}_{a}") for a in (*ACTIONS, "details_slider")}
+    set_percentage = async_mock_service(hass, "fan", "set_percentage")
+
+    @callback
+    def _called(event: Event) -> None:
+        order.append(event.data["service"].removeprefix(f"{PREFIX}_"))
+
+    hass.bus.async_listen("call_service", _called)
+    hass.states.async_set("fan.bad", "on", {"supported_features": 1, "percentage": 33})
+    hass.states.async_set("switch.pomp", "on")
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = config_entry.runtime_data
+    order.clear()
+    await coordinator._show_details("fan.bad", "home", "", "")
+    await hass.async_block_till_done()
+    assert order == ["details_show", "details_button", "details_slider"]
+    slider = calls["details_slider"]
+    assert slider[-1].data == {"key": "fan.bad", "label": "Speed", "value": 33}
+    # The fan rounds 35 to the 33 it had: no change of state, but the panel must hear it
+    _event(hass, custom_device.id, type="detail", key="fan.bad", index="0", action="set", value="35")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert set_percentage[-1].data == {"entity_id": "fan.bad", "percentage": 35}
+    assert [call.data["value"] for call in slider] == [33, 33]
+    hass.states.async_set("fan.bad", "off", {"supported_features": 1, "percentage": 0})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert slider[-1].data["value"] == 0
+    # Another entity has no slider, and a late check does not bring it back
+    await coordinator._show_details("switch.pomp", "home", "", "")
+    sent = len(slider)
+    await coordinator._check_slider("fan.bad")
+    assert len(slider) == sent
     await hass.config_entries.async_unload(config_entry.entry_id)

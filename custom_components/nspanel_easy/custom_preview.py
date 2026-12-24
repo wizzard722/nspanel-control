@@ -23,6 +23,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 
 from . import custom_alarm as ca
+from . import custom_covers as cc
 from . import custom_firmware as cf
 from . import custom_screens as cs
 from . import custom_wakeups as cw
@@ -137,6 +138,7 @@ BLUETOOTH_ICON_VERSION = (0, 13, 7)
 QR_RING_VERSION = (0, 13, 9)  # the QR code page left the page ring while home has its button
 HUNDREDTHS_VERSION = (0, 13, 12)  # the stopwatch shows them
 DIM_BAR_VERSION = SMALL_BLUETOOTH_VERSION = (0, 13, 14)  # the bar in the button of a lamp; the icon as small as Wi-Fi
+COVER_BAR_VERSION = (0, 13, 15)  # the covered part in the button of a cover (ADR 0043)
 
 # The bar in the button of a dimmable lamp (ADR 0040): on a dark and on a light theme
 DIM_BAR_DARK, DIM_BAR_LIGHT = [127, 102, 60], [251, 209, 101]
@@ -418,8 +420,9 @@ class _Screen:
         self.text("qr_icon", icon or icon_char("mdi:qrcode"))
         self.text("qr_label", label)
 
-    def grid(self, slots: Mapping[int, dict[str, Any]], part: int, dim_bars: bool) -> None:
+    def grid(self, slots: Mapping[int, dict[str, Any]], part: int, dim_bars: bool, cover_bars: bool) -> None:
         color = self.color
+        fabric = _mix(color["tile"], color["text"], 25)
         bar_color = rgb565_hex(rgb565(DIM_BAR_LIGHT if _luma(color["tile"]) > 313 else DIM_BAR_DARK))
         for number, tile in enumerate(self.tiles.get("grid", []), start=1):
             if (slot := slots.get(part * TILES + number)) is None:
@@ -434,10 +437,19 @@ class _Screen:
                 place = self.comps[f"g{number}i"]
                 if tile[1] + tile[3] - height < place["y"] + place["h"]:  # the accent is hard to read on the bar
                     icon_color = color["text"]
+            level, shape = slot.get("cover", (cc.NO_POSITION, ""))
+            covers = cover_bars and not gone and level != cc.NO_POSITION and cc.covered(level, shape) > 0
+            if covers:  # hangs from the top edge
+                height = max(DIM_BAR_MIN, (tile[3] * cc.covered(level, shape) + 50) // 100)
+                self.items[-1] |= {"bar": height, "bar_color": rgb565_hex(fabric), "bar_top": True}
+                if not on and tile[1] + height > self.comps[f"g{number}i"]["y"]:
+                    icon_color = color["text"]
             icon, label, info = "jmk" if slot.get("centered") else "ins"
             self.text(f"g{number}{icon}", slot["icon"], dimmed if gone else icon_color)
             self.text(f"g{number}{label}", slot["label"], dimmed if gone else color["text"])
             info_color = _mix(color["accent"], color["text"], 85 if bar else 50) if on else color["muted"]
+            if covers:
+                info_color = _mix(color["text"], color["muted"], 35)
             self.text(f"g{number}{info}", slot.get("info", ""), info_color)
 
     def keys(self, shown: Mapping[str, str], accent: Sequence[str] = ()) -> None:
@@ -573,6 +585,8 @@ def _replay(calls: list[cf.Call]) -> dict[str, Any]:
             state["slots"][data["page"]][data["slot"]].update(info=data["info"], centered=data["centered"])
         elif action == "slot_dim" and (slot := state["slots"].get(data["page"], {}).get(data["slot"])):
             slot["dim"] = data["brightness"]
+        elif action == cc.SLOT_ACTION and (slot := state["slots"].get(data["page"], {}).get(data["slot"])):
+            slot["cover"] = (data["position"], data["style"])
         elif action == "grid_page":
             state["titles"][data["page"]] = data["title"]
         elif action == "hw_bar":
@@ -726,6 +740,7 @@ async def async_render(
         )
         calls += cs.slot_info_calls(settings, get_state, get_attr, fmt)
         calls += cf.slot_dim_calls(settings, get_state, get_attr)
+        calls += cc.slot_calls(settings, get_attr)
         calls += cs.home_value_label_calls(settings, get_state, get_attr, friendly_name)
         if page == "home":
             _kind, forecast = await async_forecast(hass, weather) if weather else (None, [])
@@ -754,7 +769,8 @@ async def async_render(
         else:
             number = GRIDS[page.removesuffix(SECOND)]
             slots = panel_state["slots"].get(number, {})
-            screen.grid(slots, _part(page), not _before(panel, DIM_BAR_VERSION))
+            bars = [not _before(panel, version) for version in (DIM_BAR_VERSION, COVER_BAR_VERSION)]
+            screen.grid(slots, _part(page), *bars)
             title = panel_state["titles"].get(number, "") if number else "Knoppen" if language == "nl" else "Buttons"
             if on := sum(slot["state"] > 0 and not slot.get("centered") for slot in slots.values()):
                 title += f" · {on} {'aan' if language == 'nl' else 'on'}"

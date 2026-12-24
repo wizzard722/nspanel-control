@@ -1,4 +1,4 @@
-# 0041. What a person hides or moves on RoomControl's pages is stored by key
+# 0044. What a person hides or moves on RoomControl's pages is stored by key
 
 - Status: Accepted
 - Date: 2026-12-24

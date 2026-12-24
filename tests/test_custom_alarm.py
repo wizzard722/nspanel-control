@@ -6,11 +6,12 @@ from typing import Any
 
 import pytest
 from homeassistant.core import HomeAssistant, ServiceCall
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 
 from custom_components.nspanel_easy import custom_alarm as ca
+from custom_components.nspanel_easy import custom_coordinator
 from custom_components.nspanel_easy import custom_firmware as cf
 from custom_components.nspanel_easy.profiles import async_get_profile_store
 
@@ -28,6 +29,12 @@ def test_modes_and_colors() -> None:
     assert ca.modes("disarmed", 2) == ["arm_away"]
     assert ca.modes("armed_away", 3) == ["disarm"]
     assert ca.modes("arming", 3) == ["disarm"]
+    assert ca.modes("disarmed", 63) == ["arm_away", "arm_home", "arm_night", "arm_vacation"]  # 4 places
+    assert ca.modes("disarmed", 2 | 16) == ["arm_away", "arm_custom_bypass"]
+    assert ca.modes("unavailable", 3) == []
+    # The check key disarms: the arm modes stay while armed, not while something is going on
+    assert ca.modes("armed_away", 3, check=True) == ["arm_away", "arm_home"]
+    assert ca.modes("triggered", 3, check=True) == ["disarm"]
     assert ca.color("disarmed") == ca.GREEN
     assert ca.color("armed_home") == ca.RED
     assert ca.color("triggered") == ca.RED
@@ -47,6 +54,53 @@ def test_alarm_call() -> None:
     assert data["code_required"] is False
     assert data["key1"] == ""
     assert ca.alarm_call("House", "odd", {}, "en")[1]["state"] == "odd"
+
+
+def test_code_required() -> None:
+    code = {"code_format": "number"}
+    assert ca.code_required("disarmed", code)
+    assert not ca.code_required("disarmed", {**code, "code_arm_required": False})
+    assert ca.code_required("armed_away", {**code, "code_arm_required": False})
+    assert not ca.code_required("armed_away", {"code_arm_required": True})
+    assert not ca.code_required("unavailable", code)
+
+
+def test_info_call() -> None:
+    code = {"supported_features": 3, "code_format": "number"}
+    empty = {"icon": "", "info": "", "active": "", "ok": "", "error": ""}
+    assert ca.info_call("disarmed", code, "", "nl") == ("alarm_info", empty)
+    armed = ca.info_call("armed_away", code, "x", "nl")[1]
+    assert armed == {**empty, "icon": "x", "info": "Code om uit te schakelen", "active": "arm_away", "ok": "disarm"}
+    assert ca.alarm_call("House", "armed_away", code, "nl", has_info=True)[1]["key2"] == "arm_home"
+    # Without a code there is no check key: a button to disarm
+    assert ca.info_call("armed_away", {}, "", "nl")[1] == {**empty, "active": "arm_away"}
+    assert ca.alarm_call("House", "armed_away", {"supported_features": 3}, "nl", has_info=True)[1]["key1"] == "disarm"
+    assert ca.info_call("triggered", code, "", "en", "wrong_code")[1]["error"] == "Wrong code"
+    assert ca.info_call(None, {}, "", "en")[1] == empty
+
+
+@pytest.mark.parametrize(
+    ("mode", "state", "reached"),
+    [
+        ("disarm", "disarmed", True),
+        ("disarm", "armed_away", False),
+        ("disarm", None, False),
+        ("arm_away", "arming", True),
+        ("arm_away", "armed_away", True),
+        ("arm_away", "disarmed", False),
+        ("arm_custom_bypass", "armed_custom_bypass", True),
+    ],
+)
+def test_reached(mode: str, state: str | None, reached: bool) -> None:
+    assert ca.reached(mode, state) is reached
+
+
+def test_seconds_left() -> None:
+    call = ca.countdown_call("arming", {"custom_alarm_exit_s": 45}, "en")
+    assert (left := ca.seconds_left(call, 10.2)) is not None
+    assert left[1] == {**call[1], "seconds": 35}
+    assert ca.seconds_left(call, 60) is None
+    assert ca.seconds_left(("countdown_cancel", {}), 0) is None
 
 
 def test_countdown_call() -> None:
@@ -224,3 +278,64 @@ def custom_calls(hass: HomeAssistant) -> dict[str, list[ServiceCall]]:
     from .test_custom_firmware import CUSTOM_ACTIONS
 
     return {action: async_mock_service(hass, "esphome", f"{PREFIX}_{action}") for action in CUSTOM_ACTIONS}
+
+
+async def test_alarm_info_on_the_panel(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    panel_device: dr.DeviceEntry,
+    custom_calls: dict[str, list[ServiceCall]],
+    hass_storage_profiles: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from .conftest import PREFIX
+
+    monkeypatch.setattr(custom_coordinator, "ALARM_CHECK_S", 0)
+    calls = {a: async_mock_service(hass, "esphome", f"{PREFIX}_{a}") for a in (*ALARM_ACTIONS, "alarm_info")}
+    device = dr.async_get(hass).async_update_device(panel_device.id, model=cf.CUSTOM_MODEL, sw_version="0.13.16")
+    assert device is not None
+    alarm = "alarm_control_panel.house"
+    attrs = {"supported_features": 3, "code_format": "number"}
+    hass.states.async_set(alarm, "pending", attrs)
+    store = await async_get_profile_store(hass)
+    await store.async_update_settings("p1", {"custom_alarm_entity": alarm, "custom_alarm_entry_s": 60})
+    await _setup(hass, config_entry)
+    # The panel comes back during a countdown, or while the alarm goes off
+    assert 55 <= calls["countdown"][-1].data["seconds"] <= 60
+    assert not calls["alarm_open"]
+    coordinator = config_entry.runtime_data
+    hass.states.async_set(alarm, "triggered", attrs)
+    await hass.async_block_till_done()
+    opened, counted = len(calls["alarm_open"]), len(calls["countdown"])
+    await coordinator._send_config()
+    assert (len(calls["alarm_open"]), len(calls["countdown"])) == (opened + 1, counted)
+    # A button with the alarm opens its page
+    await coordinator._show_details(alarm, "home", "", "")
+    assert len(calls["alarm_open"]) == opened + 2
+
+    # Refused by Home Assistant: the panel says why
+    info = calls["alarm_info"]
+    for key, code, text in (
+        ("invalid_code", "1234", "Wrong code"),
+        ("code_arm_required", "", "Enter the code first"),
+        (None, "1234", "That did not work"),
+    ):
+        error = ServiceValidationError("no", translation_domain="alarm_control_panel", translation_key=key)
+        async_mock_service(hass, "alarm_control_panel", "alarm_disarm", raise_exception=error)
+        _event(hass, device.id, type="alarm", mode="disarm", code=code)
+        await hass.async_block_till_done()
+        assert info[-1].data["error"] == text
+    # Ignored without a word: the state did not change
+    async_mock_service(hass, "alarm_control_panel", "alarm_disarm")
+    sent = len(info)
+    _event(hass, device.id, type="alarm", mode="disarm", code="9876")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert [call.data["error"] for call in info[sent:]] == ["That did not work"]
+    assert not any("1234" in item["detail"] or "9876" in item["detail"] for item in coordinator.log)
+    # Accepted: no error, and the new state takes the old one away
+    hass.states.async_set(alarm, "disarmed", attrs)
+    sent = len(info)
+    _event(hass, device.id, type="alarm", mode="disarm", code="1234")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert [call.data["error"] for call in info[sent:]] == [""]
+    await hass.config_entries.async_unload(config_entry.entry_id)

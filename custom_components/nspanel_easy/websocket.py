@@ -505,7 +505,7 @@ async def _source(
 )
 @async_response
 async def ws_roomcontrol(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
-    """What RoomControl fills in on the panels with these settings, to hide or move (ADR 0041)."""
+    """What RoomControl fills in on the panels with these settings, to hide or move (ADR 0044)."""
     if not _may_read(hass, connection, msg) or (found := await _source(hass, connection, msg)) is None:
         return
     settings, users = found

@@ -15,9 +15,9 @@ chose the one that starts from an empty screen: tap a place, choose what goes th
 - The device model decides: a panel on the custom firmware gets the new screen, any other panel keeps the cards. A
   profile gets the new screen when all its panels are on the custom firmware, and a switch when it has both.
 - It is another view of the **same settings**. No key is added or moved for it, so existing profiles, the backup and the
-  drivers do not change, and going back to an older version loses nothing.
+  drivers do not change. Only an empty place (below) is new: older versions do not accept it.
 - The preview tells where the places are: `nspanel_easy/preview/render` answers `places` from the firmware's `layout.json`, so
-  the page has no positions of its own. A place that a newer firmware adds appears by itself.
+  the page has no positions of its own. The alarm and the QR code share one place on home, a half each.
 - An empty place between two buttons is `{}` in `button_pages[].buttons`. The values on home close up, as on the panel.
 - The person adds and removes pages. Alarm clocks, kitchen timer, stopwatch and media player are pages of their own. The
   thermostat opens from the top; the QR code and the alarm have a fixed place on home.

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v0.34.0b5 – Settings on the panel's own screen, curtains, alarm and fan, test version for firmware 0.13.22
+
+This is a pre-release to try with custom firmware 0.13.22. The Marketplace offers it only with the *Pre-release* switch
+of this repository on. Make a backup of Home Assistant first: going back to v0.33.0 is restoring it.
+*Upload display* works once firmware 0.13.22 is released; until then the panel updates its display by itself.
+
 **New**
 - Panels on the custom firmware get a settings screen of their own (ADR 0045). It starts from the panel's screen: tap an
   empty place and choose what goes there from the entities of the room, or drag a button to another place. You add, name
@@ -22,8 +28,9 @@
   and home can have a button that opens it.
 - Custom firmware: a button with the panel's alarm opens the alarm page. It opened a page without controls.
 - The alarm page offers *Bypass* when the alarm supports it and one of the 4 places is free.
-- Custom firmware: the preview and *Now on the panel* also draw the alarm page and its button (firmware 0.13.22), the details page and
-  the screensaver (firmware 0.13.18), with the picture or the weather that is chosen on the panel.
+- Custom firmware: the preview and *Now on the panel* also draw the alarm page and its button (firmware
+  0.13.22), the details page and the screensaver (firmware 0.13.18), with the picture or the weather that is chosen on
+  the panel.
 
 **Changed**
 - Custom firmware: a screensaver time that is not shorter than the time after which the screen goes off is refused when

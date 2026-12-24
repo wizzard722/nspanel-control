@@ -133,12 +133,13 @@ def test_settings_call() -> None:
     assert data["relay1_local"] is True
     assert data["relay2_local"] is True
     assert data["language"] == "en"
-    assert data["sleep_s"] == 60
+    assert data["sleep_s"] == data["home_after_s"] == 60
     assert data["unit_space"] is True
     settings = {
         "hardware": {"left": {"entity": "switch.nspanel_relay_1"}, "right": {"entity": "light.hal"}},
         cf.CONF_LANGUAGE: "nl",
         cf.CONF_SLEEP_S: 0,
+        cf.CONF_HOME_AFTER_S: 0,
         "decimal_separator": ",",
         "compact_unit_display": True,
     }
@@ -146,7 +147,7 @@ def test_settings_call() -> None:
     assert data["relay1_local"] is True
     assert data["relay2_local"] is False
     assert data["language"] == "nl"
-    assert data["sleep_s"] == 0
+    assert data["sleep_s"] == data["home_after_s"] == 0  # 0 (never) is kept
     assert data["decimal_separator"] == ","
     assert data["unit_space"] is False
 

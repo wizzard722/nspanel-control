@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Changed**
+- Custom firmware: a panel goes back to the home page by itself after 60 seconds without a touch, instead of never. The
+  time is in the *Custom firmware* card; a time that was set before stays, also 0 (never).
+
+## v0.32.0 – NSPanel Control
+
 **New**
 - **The screens of the mockups** on panels with custom firmware 0.12.0 (ADR 0035): tiles with a second line
   (*On · 80%*), home values with their name, today's range under the outdoor temperature, and a climate and a media

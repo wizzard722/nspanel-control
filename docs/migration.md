@@ -12,7 +12,7 @@ afterwards. Nothing changes in the panels' ESPHome firmware. You can go back at 
 
 ## 2. Install and add the panels
 
-1. Install **NSPanel Control** with HACS and restart Home Assistant.
+1. Install **NSPanel Control** from the Marketplace (see the [README](../README.md#installation)) and restart Home Assistant.
 2. Each panel is found automatically (Settings → Devices & services → *Discovered*). Add it; *New profile* is
    selected with the panel's name. You can also pick an existing profile or start from a ready-made one later.
 

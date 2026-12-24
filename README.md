@@ -51,7 +51,9 @@ The integration follows NSPanel Easy **v2026.12.0**, API version **4.0** (see `u
 
 Requirements: Home Assistant 2026.11 or newer, and the panel must already be in the ESPHome integration.
 
-1. HACS: add this repository as a custom repository (category *Integration*) and install **NSPanel Control**. Until it is in the HACS default list (see [docs/hacs-default.md](docs/hacs-default.md)), this step is needed.
+1. Go to **Settings → Marketplace** (formerly HACS), choose **Add from link**, add
+   `https://github.com/wizzard722/nspanel-control` and install **NSPanel Control**. The Marketplace asks for a GitHub
+   connection for this. Updates show up under **Settings → Updates**.
    Or copy `custom_components/nspanel_easy` to `config/custom_components/`, or unzip `nspanel_easy.zip` from the
    [latest release](https://github.com/wizzard722/nspanel-control/releases/latest) there.
 2. Restart Home Assistant.

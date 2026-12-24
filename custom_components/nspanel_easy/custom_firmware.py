@@ -266,7 +266,7 @@ def settings_call(settings: Mapping[str, Any], relays: Mapping[str, str] | None 
             "brightness": int(settings.get(CONF_BRIGHTNESS, 100) or 100),
             "relay1_local": relays_local["left"],
             "relay2_local": relays_local["right"],
-            "home_after_s": int(settings.get(CONF_HOME_AFTER_S, 0) or 0),
+            "home_after_s": int(settings.get(CONF_HOME_AFTER_S, 60) or 0),
             "decimal_separator": str(settings.get(CONF_DECIMAL_SEPARATOR) or "."),
             "temp_decimals": 1,
             "temp_unit": "°" if tiles else str(settings.get(CONF_TEMPERATURE_UNIT) or "°C"),

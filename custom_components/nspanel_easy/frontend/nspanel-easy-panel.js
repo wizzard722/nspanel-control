@@ -2386,7 +2386,7 @@ Object.assign(TEXTS.en, {
   f_custom_night_brightness: "Brightness at night",
   f_custom_night_from: "Night from (same as until = no night)",
   f_custom_night_to: "Night until",
-  f_custom_night_alarm: "Dim while the alarm is Armed home or Armed night (choose the alarm below). Firmware 0.12.4 and later: to the panel's own \"Display brightness dimmed\"; older: to the brightness at night",
+  f_custom_night_alarm: "Dim while the chosen alarm is Armed home or Armed night. Firmware 0.12.4 and later: to the panel's own \"Display brightness dimmed\"; older: to the brightness at night",
   f_custom_timer: "Kitchen timer page",
   f_custom_stopwatch: "Stopwatch page (firmware 0.13.0)",
   f_custom_wakeups: "Alarm clocks page: the RoomControl alarm clocks of the panel's room (firmware 0.13.0)",
@@ -2404,8 +2404,8 @@ Object.assign(TEXTS.en, {
   o_thermo_relay2: "Relay 2",
   f_custom_temp_offset: "Temperature sensor offset",
   f_custom_alarm_entity: "Alarm",
-  f_custom_alarm_button: "Button on the home page that opens the alarm page (firmware 0.13.22); needs the alarm chosen above",
-  f_custom_alarm_button_name: "Name on the button (Alarm when empty). With the QR button on too, the panel shows two small icons without names",
+  f_custom_alarm_button: "Button on the home page that opens the alarm page (firmware 0.13.22); needs a chosen alarm. With the QR button on too, the panel shows two small icons without names",
+  f_custom_alarm_button_name: "Name on the button (empty: Alarm)",
   f_custom_media_entity: "Media page: media player (firmware 0.12.0)",
   f_custom_alarm_exit_s: "Alarm exit delay (countdown)",
   f_custom_alarm_entry_s: "Alarm entry delay (countdown)",
@@ -2832,7 +2832,7 @@ Object.assign(TEXTS.nl, {
   f_custom_night_brightness: "Helderheid 's nachts",
   f_custom_night_from: "Nacht vanaf (gelijk aan tot = geen nacht)",
   f_custom_night_to: "Nacht tot",
-  f_custom_night_alarm: "Dimmen als het alarm op Armed Home of Armed Night staat (kies hieronder het alarm). Firmware vanaf 0.12.4: naar \"Display brightness dimmed\" van het paneel zelf; ouder: naar de helderheid 's nachts",
+  f_custom_night_alarm: "Dimmen als het gekozen alarm op Armed Home of Armed Night staat. Firmware vanaf 0.12.4: naar \"Display brightness dimmed\" van het paneel zelf; ouder: naar de helderheid 's nachts",
   f_custom_timer: "Kookwekkerpagina",
   f_custom_stopwatch: "Stopwatchpagina (firmware 0.13.0)",
   f_custom_wakeups: "Wekkerpagina: de RoomControl-wekkers van de kamer van het paneel (firmware 0.13.0)",
@@ -2850,8 +2850,8 @@ Object.assign(TEXTS.nl, {
   o_thermo_relay2: "Relais 2",
   f_custom_temp_offset: "Correctie temperatuursensor",
   f_custom_alarm_entity: "Alarm",
-  f_custom_alarm_button: "Knop op de startpagina die de alarmpagina opent (firmware 0.13.22); werkt met het alarm dat hierboven gekozen is",
-  f_custom_alarm_button_name: "Naam op de knop (leeg: Alarm). Staat de QR-knop ook aan, dan toont het paneel twee kleine iconen zonder naam",
+  f_custom_alarm_button: "Knop op de startpagina die de alarmpagina opent (firmware 0.13.22); werkt met een gekozen alarm. Staat de QR-knop ook aan, dan toont het paneel twee kleine iconen zonder naam",
+  f_custom_alarm_button_name: "Naam op de knop (leeg: Alarm)",
   f_custom_media_entity: "Mediapagina: mediaspeler (firmware 0.12.0)",
   f_custom_alarm_exit_s: "Vertraging bij inschakelen (aftellen)",
   f_custom_alarm_entry_s: "Vertraging bij binnenkomst (aftellen)",
@@ -3999,6 +3999,8 @@ class NSPanelEasyEditor extends HTMLElement {
       this.addEventListener("pointerdown", (ev) => this._dragStart(ev));
       this.addEventListener("pointermove", (ev) => this._dragMove(ev));
       this.addEventListener("pointerup", () => this._dragEnd(false));
+      // A finger on a button drags instead of scrolling; touch-action does nothing on parts of an SVG
+      this.addEventListener("touchmove", (ev) => this._drag && ev.cancelable && ev.preventDefault(), { passive: false });
       this.addEventListener("pointercancel", () => this._dragEnd(true));
       // Swipe over the preview to go to the next or previous page, as on the panel.
       this.addEventListener("pointerdown", (ev) => {
@@ -4418,14 +4420,14 @@ class NSPanelEasyEditor extends HTMLElement {
     for (const entity of Object.keys(states)) {
       const entry = this._hass.entities?.[entity];
       const domain = entity.split(".")[0];
-      if (domain === "lock" || entry?.hidden) continue; // no button that opens a door
+      if (domain === "lock" || entry?.hidden || entry?.platform === "nspanel_easy") continue; // no button that opens a door
       const area = this._areaOf(entity);
       if (words.length) {
         const text = `${this._name(entity)} ${entity} ${areaName(area)}`.toLowerCase();
         if (words.every((w) => text.includes(w))) add(areaName(area), entity);
         continue;
       }
-      if (!rooms.includes(area) || entry?.entity_category || entry?.platform === "nspanel_easy") continue;
+      if (!rooms.includes(area) || entry?.entity_category) continue;
       if (values) {
         if (domain === "sensor" || domain === "binary_sensor") add(this._t("x_g_values"), entity);
       } else if (X_DOMAINS[domain]) add(this._t(entry?.platform === "roomcontrol" ? "x_g_roomcontrol" : X_DOMAINS[domain]), entity);
@@ -5993,7 +5995,7 @@ const STYLE = `
   .x-place.empty rect { stroke: #8e98a8; stroke-width: 1.5; stroke-dasharray: 6 5; }
   .x-place.empty path { stroke: #8e98a8; stroke-width: 2.5; stroke-linecap: round; }
   .x-place.empty text { fill: #8e98a8; }
-  .x-place.full { cursor: grab; touch-action: none; user-select: none; }
+  .x-place.full { cursor: grab; user-select: none; }
   .x-place:hover rect { stroke: var(--primary-color); stroke-width: 2; }
   .x-place.on rect, .x-place.aim rect, .x-place:focus-visible rect { stroke: #35b9ea; stroke-width: 3; stroke-dasharray: none; }
   .x-place.on.empty path { stroke: #35b9ea; }

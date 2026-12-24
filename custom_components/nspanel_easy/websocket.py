@@ -18,7 +18,7 @@ from homeassistant.helpers import floor_registry as fr
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.loader import async_get_integration, async_get_loaded_integration
 
-from . import backup, custom_layout, custom_preview, ha_icons, templates, upstream
+from . import backup, custom_layout, custom_preview, ha_icons, old_profile, templates, upstream
 from . import custom_roompages as rp
 from . import esphome_config as esp
 from .blueprint_import import async_find
@@ -26,6 +26,7 @@ from .const import (
     API_VERSION,
     COMPAT_BLUEPRINT_VERSION,
     CONF_DEVICE_ID,
+    CONF_KEPT_PROFILE,
     CONF_OVERRIDES,
     CONF_PROFILE_ID,
     DOMAIN,
@@ -41,9 +42,10 @@ from .firmware import get_manager
 from .models import NSPanelConfigEntry
 from .page import CONF_ADMIN_ONLY, PAGE_SETTINGS
 from .preview import PAGES, async_get_preview_data, async_render, panel_entities
-from .profiles import async_get_profile_store
+from .profiles import ProfileStore, async_get_profile_store
 from .schema import EDITABLE_KEYS, GROUPS, SETTINGS_SCHEMA, editable
 from .settings import merge_settings
+from .utilities import CONF_UTILITIES
 
 # The pages of both firmwares; which ones are drawn depends on the panel.
 ALL_PAGES = list(dict.fromkeys([*PAGES, *custom_preview.PAGES]))
@@ -83,6 +85,7 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
     async_register_command(hass, ws_panel_get)
     async_register_command(hass, ws_panel_overrides)
     async_register_command(hass, ws_panel_set_profile)
+    async_register_command(hass, ws_panel_old_profile)
     async_register_command(hass, ws_roomcontrol)
     async_register_command(hass, ws_preview_render)
     async_register_command(hass, ws_panel_live)
@@ -433,7 +436,8 @@ async def ws_panel_get(hass: HomeAssistant, connection: ActiveConnection, msg: d
     if not _may_read(hass, connection, msg) or (entry := _loaded_entry(hass, connection, msg)) is None:
         return
     store = await async_get_profile_store(hass)
-    connection.send_result(msg["id"], _panel_settings(entry, store.get_settings(entry.data.get(CONF_PROFILE_ID))))
+    result = _panel_settings(entry, store.get_settings(entry.data.get(CONF_PROFILE_ID)))
+    connection.send_result(msg["id"], {**result, "old_profile": _old_profile(hass, store, entry)})
 
 
 @websocket_command(
@@ -493,6 +497,92 @@ async def ws_panel_set_profile(hass: HomeAssistant, connection: ActiveConnection
         await _mark_stale(entry)
         results[entry_id] = "ok"
     connection.send_result(msg["id"], {"results": results})
+
+
+def _is_custom(hass: HomeAssistant, entry: NSPanelConfigEntry) -> bool:
+    device = dr.async_get(hass).async_get(entry.data[CONF_DEVICE_ID])
+    return device is not None and is_custom_model(device.model)
+
+
+def _old_profile(hass: HomeAssistant, store: ProfileStore, entry: NSPanelConfigEntry) -> dict[str, Any] | None:
+    """The question about the profile of NSPanel Easy that a panel on the custom firmware still has (ADR 0049)."""
+    profile_id = entry.data.get(CONF_PROFILE_ID)
+    profile = store.profiles.get(profile_id or "")
+    if (
+        profile is None
+        or entry.data.get(CONF_KEPT_PROFILE) == profile_id
+        or not _is_custom(hass, entry)
+        or not old_profile.is_old(profile)
+    ):
+        return None
+    others = [e for e in _entries(hass) if e.data.get(CONF_PROFILE_ID) == profile_id and e is not entry]
+    lost = old_profile.lost(merge_settings(profile["settings"], entry.options.get(CONF_OVERRIDES)))
+    return {
+        "name": profile["name"],
+        "lost": [*lost, *["blueprint"] * ("blueprint" in profile)],
+        "custom": [_panel(hass, e)["name"] for e in others if _is_custom(hass, e)],
+        "easy": [_panel(hass, e)["name"] for e in others if not _is_custom(hass, e)],
+    }
+
+
+@websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/panel/old_profile",
+        vol.Required("entry_id"): str,
+        vol.Required("profile_id"): str,  # the profile the person was asked about
+        vol.Required("action"): vol.In(["replace", "keep"]),
+        vol.Optional("move_to"): str,
+    }
+)
+@require_admin
+@async_response
+async def ws_panel_old_profile(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    """Replace the NSPanel Easy profile of a panel that moved to the custom firmware, or keep it and stop asking.
+
+    Without "move_to" a new profile gets what works on the custom firmware, for all such panels with the old one; with
+    it only this panel moves. The old profile is deleted, unless another panel still uses it.
+    """
+    if (entry := _loaded_entry(hass, connection, msg)) is None:
+        return
+    store = await async_get_profile_store(hass)
+    old = msg["profile_id"]
+    move_to = msg.get("move_to")
+    if entry.data.get(CONF_PROFILE_ID) != old or _old_profile(hass, store, entry) is None:
+        connection.send_error(msg["id"], "changed", "The panel has another profile by now")
+        return
+    if move_to is not None and (move_to == old or move_to not in store.profiles):
+        connection.send_error(msg["id"], "not_found", "Profile not found")
+        return
+    users = [e for e in _entries(hass) if e.data.get(CONF_PROFILE_ID) == old]
+    if msg["action"] == "keep":
+        for user in users:
+            if _is_custom(hass, user):
+                hass.config_entries.async_update_entry(user, data={**user.data, CONF_KEPT_PROFILE: old})
+        connection.send_result(msg["id"], {"profile_id": old, "deleted": False})
+        return
+    movers = [e for e in users if _is_custom(hass, e)] if move_to is None else [entry]
+    deleted = len(movers) == len(users)
+    if move_to is None:
+        name = store.name(old) if deleted else str(_panel(hass, entry)["name"])[:64]
+        move_to = await store.async_create(name, old_profile.clean(store.get_settings(old)))
+        if deleted:
+            await store.async_set_areas(move_to, store.areas(old))
+    base = store.get_settings(move_to)
+    for mover in movers:
+        # An own utilities page stays when the profile has one: without it the panel would get the profile's
+        own = mover.options.get(CONF_OVERRIDES, {})
+        overrides = old_profile.clean(own)
+        if CONF_UTILITIES in own and CONF_UTILITIES in base:
+            overrides[CONF_UTILITIES] = own[CONF_UTILITIES]
+        hass.config_entries.async_update_entry(
+            mover,
+            data={**mover.data, CONF_PROFILE_ID: move_to},
+            options={**mover.options, CONF_OVERRIDES: overrides},
+        )
+        await _mark_stale(mover)
+    if deleted:
+        await store.async_delete(old)
+    connection.send_result(msg["id"], {"profile_id": move_to, "deleted": deleted})
 
 
 async def _source(

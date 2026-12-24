@@ -43,6 +43,7 @@ STORAGE_VERSION = 1
 CONF_DEVICE_ID = "device_id"
 CONF_PROFILE_ID = "profile_id"
 CONF_OVERRIDES = "overrides"
+CONF_KEPT_PROFILE = "kept_profile"  # the NSPanel Easy profile a person chose to keep on the custom firmware
 
 # Settings keys (profile and overrides share them)
 CONF_DATE_FORMAT = "date_format"

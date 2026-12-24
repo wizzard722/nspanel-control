@@ -2684,6 +2684,25 @@ Object.assign(TEXTS.en, {
   area_switch_title: "The panel gets the profile {profile}",
   area_switch: "{area} is a room of the profile {profile}. With this area the panel gets that profile, with its buttons and other settings. The panel keeps its own settings.",
   area_confirm: "Change area and profile",
+  old_title: "Delete the profile {name} of NSPanel Easy?",
+  old_new: "This panel now runs the custom firmware. A new profile replaces the old one, with everything that works on this firmware: buttons, chips, values, lists and names.",
+  old_other: "This panel now runs the custom firmware. It gets the profile {profile}, with its buttons and other settings, instead of those of {name}.",
+  old_lost: "This is lost: {what}.",
+  old_lost_utilities: "the empty utilities page",
+  old_lost_looks: "colours, letter sizes and icons of NSPanel Easy",
+  old_lost_climate: "settings of the climate page of NSPanel Easy",
+  old_lost_behavior: "waiting times and other fine-tuning of NSPanel Easy",
+  old_lost_blueprint: "the kept copy of the blueprint automation",
+  old_move: "These panels get the new profile too: {panels}.",
+  old_stays: "The profile {name} is not deleted, because it is still used by: {panels}.",
+  old_undo: "Deleting cannot be undone.",
+  old_to: "Profile for this panel",
+  old_to_new: "New profile, with what still works",
+  old_keep: "No, keep it",
+  old_delete: "Yes, delete the old profile",
+  old_switch: "Change the profile",
+  old_done: "Old profile deleted.",
+  old_kept: "The profile stays. You will not be asked again.",
   rc_follows: "RoomControl: follows the choice in the General tab.",
   rc_needs_area: "{parts}: these need an area, and this panel has none.",
   panel_floor: "Floor",
@@ -3148,6 +3167,25 @@ Object.assign(TEXTS.nl, {
   area_switch_title: "Het paneel krijgt het profiel {profile}",
   area_switch: "{area} is een ruimte van het profiel {profile}. Met deze ruimte krijgt het paneel dat profiel, met de knoppen en andere instellingen ervan. De eigen instellingen van het paneel blijven.",
   area_confirm: "Ruimte en profiel wijzigen",
+  old_title: "Profiel {name} van NSPanel Easy verwijderen?",
+  old_new: "Dit paneel draait nu op de eigen firmware. Er komt een nieuw profiel voor in de plaats, met alles wat op deze firmware werkt: knoppen, chips, waarden, lijsten en namen.",
+  old_other: "Dit paneel draait nu op de eigen firmware. Het krijgt het profiel {profile}, met de knoppen en andere instellingen daarvan, in plaats van die van {name}.",
+  old_lost: "Dit vervalt: {what}.",
+  old_lost_utilities: "de lege hulpmiddelenpagina",
+  old_lost_looks: "kleuren, lettergroottes en iconen van NSPanel Easy",
+  old_lost_climate: "instellingen van de klimaatpagina van NSPanel Easy",
+  old_lost_behavior: "wachttijden en andere fijnafstelling van NSPanel Easy",
+  old_lost_blueprint: "de bewaarde kopie van de blueprint-automatisering",
+  old_move: "Deze panelen krijgen het nieuwe profiel ook: {panels}.",
+  old_stays: "Het profiel {name} wordt niet verwijderd, want het is nog in gebruik bij: {panels}.",
+  old_undo: "Verwijderen kan niet ongedaan worden gemaakt.",
+  old_to: "Profiel voor dit paneel",
+  old_to_new: "Nieuw profiel, met wat nog werkt",
+  old_keep: "Nee, zo laten",
+  old_delete: "Ja, oud profiel verwijderen",
+  old_switch: "Profiel wijzigen",
+  old_done: "Oud profiel verwijderd.",
+  old_kept: "Het profiel blijft. Deze vraag komt niet terug.",
   rc_follows: "RoomControl: volgt de keuze op het tabblad Algemeen.",
   rc_needs_area: "{parts}: hiervoor is een ruimte nodig, en dit paneel heeft er geen.",
   panel_floor: "Etage",
@@ -3888,6 +3926,8 @@ class NSPanelEasyEditor extends HTMLElement {
     this._id = id;
     this._tab = tab || "settings";
     this._deleting = false;
+    this._old = null; // the question about the profile of NSPanel Easy (ADR 0049)
+    this._oldTo = "";
     this._area = null; // an area that waits for a yes, because the panel's profile changes with it
     this._diag = null;
     this._open = new Set();
@@ -3966,9 +4006,12 @@ class NSPanelEasyEditor extends HTMLElement {
         roomControlFollows = true;
         this._name_ = profile.name;
         this._areas_ = [...(profile.areas || [])];
+        const user = (this._main._panels || []).find((p) => p.custom && p.loaded && p.profile_id === this._id);
+        this._old = user ? { entry: user.entry_id, ...(await this._ws({ type: "nspanel_easy/panel/get", entry_id: user.entry_id })).old_profile } : null;
       } else {
         const data = await this._ws({ type: "nspanel_easy/panel/get", entry_id: this._id });
         this._data = data;
+        this._old = { entry: this._id, ...data.old_profile };
         this._base = clone(data.effective);
         roomControlFollows = (data.profile.custom_roomcontrol ?? null) === null;
         this._baseOwn = new Set(Object.keys(data.overrides));
@@ -4036,7 +4079,7 @@ class NSPanelEasyEditor extends HTMLElement {
         ${tabs.map(([id, key]) => `<button class="tab ${this._tab === id ? "active" : ""}" data-etab="${id}">${esc(this._t(key))}</button>`).join("")}
       </div>
       ${this.admin ? "" : `<p class="note">${esc(this._t("read_only"))}</p>`}
-      ${body}
+      ${["settings", "overview", "panels"].includes(this._tab) ? this._renderOld() : ""}${body}
       <div class="savebar ${this.dirty ? "show" : ""}">
         <span>${esc(this._t("unsaved"))}</span>${this._xScope()}
         <button class="link" data-eact="cancel">${esc(this._t("cancel"))}</button>
@@ -5663,6 +5706,50 @@ class NSPanelEasyEditor extends HTMLElement {
       </div></div>`;
   }
 
+  /** Moved from NSPanel Easy to the custom firmware: may the old profile go? */
+  _renderOld() {
+    const old = this._old;
+    if (!old?.name || !this.admin) return "";
+    const id = this._data.profile_id;
+    const others = (this._profiles || []).filter((pr) => pr.profile_id !== id);
+    const to = others.find((pr) => pr.profile_id === this._oldTo);
+    const stays = to ? [...old.easy, ...old.custom] : old.easy; // with a new profile the others on this firmware move along
+    const lines = [
+      this._t(to ? "old_other" : "old_new", { profile: to?.name, name: old.name }),
+      !to && old.lost.length ? this._t("old_lost", { what: old.lost.filter((k) => k !== "blueprint" || !stays.length).map((k) => this._t(`old_lost_${k}`)).join(", ") }) : "",
+      !to && old.custom.length ? this._t("old_move", { panels: old.custom.join(", ") }) : "",
+      stays.length ? this._t("old_stays", { name: old.name, panels: stays.join(", ") }) : this._t("old_undo"),
+    ];
+    return `
+      <div class="confirm"><b>${esc(this._t("old_title", { name: old.name }))}</b>
+        ${lines.filter(Boolean).map((line) => `<p>${esc(line)}</p>`).join("")}
+        ${others.length ? `<label>${esc(this._t("old_to"))} <select id="eoldto"><option value="">${esc(this._t("old_to_new"))}</option>
+          ${others.map((pr) => `<option value="${esc(pr.profile_id)}" ${pr === to ? "selected" : ""}>${esc(pr.name)}</option>`).join("")}</select></label>` : ""}
+        <div class="actions"><button class="link" data-eact="old-keep">${esc(this._t("old_keep"))}</button>
+          <button class="primary ${stays.length ? "" : "danger"}" data-eact="old-replace">${esc(this._t(stays.length ? "old_switch" : "old_delete"))}</button></div></div>`;
+  }
+
+  async _answerOld(action) {
+    if (this.dirty) {
+      this._main._toast(this._t("unsaved_first"));
+      return;
+    }
+    const msg = { type: "nspanel_easy/panel/old_profile", entry_id: this._old.entry, profile_id: this._data.profile_id, action };
+    if (action === "replace" && this._oldTo) msg.move_to = this._oldTo;
+    try {
+      const { profile_id, deleted } = await this._ws(msg);
+      this._main._toast(this._t(action === "keep" ? "old_kept" : deleted ? "old_done" : "profile_changed"));
+      if (this._mode === "profile" && profile_id !== this._id) {
+        this._main._openView("profile", profile_id);
+        return;
+      }
+      this._oldTo = "";
+      await this._load();
+    } catch (err) {
+      this._main._toast(this._t("save_failed", { error: err?.message || err?.code || err }));
+    }
+  }
+
   /** The area of the panel's device in Home Assistant; RoomControl's pages and the room's profile follow it. */
   _renderArea(p) {
     const chosen = this._area ?? p.area_id ?? "";
@@ -5765,6 +5852,9 @@ class NSPanelEasyEditor extends HTMLElement {
     } else if (el.dataset.eact === "room-remove") {
       this._areas_ = (this._areas_ || []).filter((a) => a !== el.dataset.area);
       this._render();
+    } else if (el.dataset.eact === "old-keep" || el.dataset.eact === "old-replace") {
+      el.disabled = true; // one answer
+      this._answerOld(el.dataset.eact.slice(4)).finally(() => (el.disabled = false));
     } else if (el.dataset.eact === "area-cancel") {
       this._area = null;
       this._render();
@@ -5825,6 +5915,11 @@ class NSPanelEasyEditor extends HTMLElement {
   async _onChange(ev) {
     if (ev.target.dataset?.xc) {
       this._xInput(ev.target, false);
+      return;
+    }
+    if (ev.target.id === "eoldto") {
+      this._oldTo = ev.target.value;
+      this._render();
       return;
     }
     if (ev.target.id === "eroom") {

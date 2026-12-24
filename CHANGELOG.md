@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Moved a panel from NSPanel Easy to the custom firmware?** Its settings now ask whether the old profile may go. A new
+  profile takes over what works on the custom firmware, such as buttons, chips, values and names; the question says what
+  is lost. A profile that another panel still uses is never deleted, and *No, keep it* is remembered (ADR 0049).
+
 ## v1.0.2 – Every setting on one place
 
 For panels with the [custom firmware](https://github.com/wizzard722/nspanel-custom-firmware); the firmware stays 1.0.1.

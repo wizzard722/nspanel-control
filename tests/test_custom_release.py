@@ -125,4 +125,6 @@ async def test_display_upload_command(
 
 def test_fits() -> None:
     assert cr.fits("0.11.0 (ESPHome 2026.12.0)", "v0.11.0") and cr.fits("0.1.0", "main")
+    # Each build has its own number, and only the display file of the same build is offered (firmware ADR 0037)
+    assert cr.fits("0.12.2 (ESPHome 2026.12.0)", "v0.12.2") and not cr.fits("0.12.1", "v0.12.2")
     assert not any(cr.fits(version, "v0.11.0") for version in ("0.10.0", "0.12.0 (ESPHome 2026.12.0)", "dev", None))

@@ -440,7 +440,7 @@ const screenSvg = (r, live = false) => {
       : it.box
         ? `${rect(it, it.box)}${
             // The bar of a dimmed lamp: the same rounded shape, cut off above the bar
-            it.bar ? rect(it, it.bar_color, `style="clip-path:inset(${it.h - it.bar}px 0 0 0)"`) : ""
+            it.bar ? rect(it, it.bar_color, `style="clip-path:inset(${it.bar_top ? `0 0 ${it.h - it.bar}px 0` : `${it.h - it.bar}px 0 0 0`})"`) : ""
           }${it.border ? rect(it, "none", `stroke="${esc(it.border)}"`) : ""}`
         : "";
     let content = "";

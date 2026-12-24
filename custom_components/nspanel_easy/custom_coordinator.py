@@ -26,6 +26,7 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
 from . import custom_alarm as ca
+from . import custom_covers as cc
 from . import custom_details as cd
 from . import custom_firmware as cf
 from . import custom_preview, custom_release, ha_icons, screen
@@ -67,7 +68,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         self._state_unsub: Callable[[], None] | None = None
         self._slots: dict[str, list[tuple[int, int]]] = {}
         self._slot_icons: dict[tuple[int, int], str] = {}  # as last sent
-        self._slot_dims: dict[tuple[int, int], int] = {}  # as last sent
+        self._slot_slides: dict[tuple[str, int, int], dict[str, Any]] = {}  # as last sent
         self._dim_wanted: dict[str, int] = {}  # lamp being dimmed -> the brightness asked for last
         self._config_version = 0
         self._icons: ha_icons.Icons | None = None
@@ -257,6 +258,8 @@ class CustomPanelCoordinator(NSPanelCoordinator):
                 await self._handle_button_click(click)
         elif event_type == "dim":
             await self._dim(data)
+        elif event_type == "cover":
+            await self._move_cover(data)
         elif event_type == "page":
             self.current_page = str(data.get("page") or "")
             if self._details and self.current_page != self._own_page(self._details[0], DETAILS_PAGE):
@@ -346,7 +349,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         if self._has_action("slot_relay"):
             for action, data in cf.slot_relay_calls(cfg, relays):
                 await self._call(action, data, 0)
-        await self._send_dims(cfg, force=True)
+        await self._send_slides(cfg, force=True)
         if tiles:
             await self._send_tile_texts(cfg)
             for entity, domain in ((cs.ring_climate(cfg, relays), "climate"), (cs.media_entity(cfg), "media_player")):
@@ -442,17 +445,31 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         for action, data in calls:
             await self._call(action, data, 0)
 
-    # ----- sliding over a button dims its lamp (ADR 0039) -----
+    # ----- sliding over a button dims its lamp or moves its cover (ADR 0039, 0043) -----
 
-    async def _send_dims(self, cfg: Mapping[str, Any], *, force: bool = False) -> None:
-        """Which buttons dim, and the brightness to start from; only what changed, unless forced."""
-        if not self._has_action("slot_dim"):
-            return
-        for action, data in cf.slot_dim_calls(cfg, self._state, self._get_attr):
-            place = (data["page"], data["slot"])
-            if force or self._slot_dims.get(place) != data["brightness"]:
-                self._slot_dims[place] = data["brightness"]
+    async def _send_slides(self, cfg: Mapping[str, Any], *, force: bool = False) -> None:
+        """The brightness or position of every button, and whether it slides; only what changed, unless forced."""
+        calls = cf.slot_dim_calls(cfg, self._state, self._get_attr) if self._has_action("slot_dim") else []
+        calls += cc.slot_calls(cfg, self._get_attr) if self._has_action(cc.SLOT_ACTION) else []
+        for action, data in calls:
+            place = (action, data["page"], data["slot"])
+            if force or self._slot_slides.get(place) != data:
+                self._slot_slides[place] = data
                 await self._call(action, data, 0)
+
+    async def _move_cover(self, data: Mapping[str, Any]) -> None:
+        """A slide over the button of a cover; the panel sends it once, when the finger rests."""
+        try:
+            place = (int(data.get("page", -1)), int(data.get("slot", 0)))
+        except (TypeError, ValueError):
+            return
+        button = next((b for page, slot, b in cf.used_slots(self.settings) if (page, slot) == place), {})
+        item = cc.set_position(data.get("value"))
+        if item is None or not cc.slides(button, self._get_attr):
+            return
+        entity = str(button["entity"])
+        if await self._press(entity, item):
+            self._record("button", f"{item.service} {entity} {item.data['position']}%")
 
     async def _dim(self, data: Mapping[str, Any]) -> None:
         """A slide over a button. One call at a time per lamp, then the newest value, so a slow lamp keeps up."""
@@ -484,14 +501,21 @@ class CustomPanelCoordinator(NSPanelCoordinator):
 
     def _own_page(self, entity: str, default: str) -> str:
         """The number of the page that shows the details of an entity."""
-        return OWN_PAGES.get(entity.split(".")[0], default) if self._has_tiles() else default
+        domain = entity.split(".")[0]
+        if domain == "cover":
+            return cc.COVER_PAGE if self._has_action(cc.PAGE_ACTION) else default
+        return OWN_PAGES.get(domain, default) if self._has_tiles() else default
 
     def _own_page_call(
         self, entity: str, domain: str, name: str = "", show: bool = False
     ) -> tuple[str, dict[str, Any]]:
-        """The climate or media page of an entity ("" = take it out of the page ring)."""
+        """The climate or media page of an entity ("" = take it out of the page ring), or the page of a cover."""
         cfg = self.settings
         state = self.hass.states.get(entity) if entity else None
+        if domain == "cover":
+            value, attributes = (state.state, state.attributes) if state else ("unavailable", {})
+            title = name or self._friendly_name(entity) or entity
+            return cc.page_call(entity, title, value, self._format(entity), attributes, show)
         return cs.page_call(
             entity,
             domain,
@@ -627,7 +651,9 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         if state is None:
             return
         item: cd.Button | None
-        if self._own_page(entity, ""):
+        if state.domain == "cover" and self._own_page(entity, ""):
+            item = cc.tap(data, state.attributes)
+        elif self._own_page(entity, ""):
             item = cs.tap(state.domain, data, state.attributes)
         elif data.get("action") == "set":
             item = cd.slider_tap(state.domain, state.state, state.attributes, data.get("value"))
@@ -635,15 +661,18 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         else:
             slider = self._has_action("details_slider")
             item = cd.button_at(cd.buttons(state.domain, state.state, state.attributes, slider), data.get("index"))
-        if item is None:
-            return
+        if item is not None and await self._press(entity, item):
+            self._record("button", f"{item.service} {entity} (details)")
+
+    async def _press(self, entity: str, item: cd.Button) -> bool:
+        """Carry out what a touch means; False when Home Assistant refused."""
         domain, service = item.service.split(".")
         try:
             await self.hass.services.async_call(domain, service, {"entity_id": entity, **item.data}, blocking=True)
         except HomeAssistantError as err:
             self._record("action_failed", f"{item.service} {entity}: {err}", error=True)
-            return
-        self._record("button", f"{item.service} {entity} (details)")
+            return False
+        return True
 
     @callback
     def _stop_details_tracking(self) -> None:
@@ -1097,7 +1126,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
                     await self._call("slot", data, 0)
                 else:
                     await self._call("slot_state", {"page": page, "slot": slot, "state": data["state"]}, 0)
-            await self._send_dims(self.settings)
+            await self._send_slides(self.settings)
         if tiles:
             await self._send_tile_texts(self.settings, entity)
             for ring_entity in self._ring_entities(self.settings).get(entity, []):

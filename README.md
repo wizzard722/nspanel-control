@@ -345,8 +345,7 @@ What the integration does for it:
   screen off, clock screensaver, back to home, kitchen timer, stopwatch, alarm clocks, thermostat relay and
   temperature offset, media player, alarm entity with exit and entry delay.
 - **Dimming**: slide up or down over the button of a lamp that can dim (ADR 0039). A slide over any other button works as
-  everywhere on the page. A button that asks for a confirmation does not dim. It needs a firmware release that has the
-  action `slot_dim`.
+  everywhere on the page. A button that asks for a confirmation does not dim. It needs firmware 0.13.11.
 - **Alarm**: the panel's keypad arms and disarms the chosen alarm; the code goes straight to the alarm and is never
   stored or logged. Arming and entry show a countdown.
 - **Messages**: `nspanel_easy.notify` (below) with priority, sound, an action button and the

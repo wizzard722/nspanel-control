@@ -12,7 +12,7 @@ down already opens the settings and the thermostat (firmware ADR 0046), so the p
 
 - The action `slot_dim` (`page`, `slot`, `brightness`) tells the panel per button whether it dims: -1 = no, 0 to 100 =
   yes, from this brightness. It goes out for every slot with the configuration, and for a slot when it changes. Only a
-  panel that has the action gets it.
+  panel that has the action (firmware 0.13.11) gets it.
 - A button dims when its own entity is a light whose colour modes support brightness. That covers light groups and
   RoomControl's room lights. A state entity of its own does not matter: the slide works on what the button switches.
 - A button that asks for a confirmation does not dim, because a slide would skip the question.
@@ -23,5 +23,6 @@ down already opens the settings and the thermostat (firmware ADR 0046), so the p
 ## Consequences
 
 - No setting: a slide that starts on any other button does what it did.
-- The lamp reports its brightness while the finger still slides. The panel must not let that move its own number.
+- The lamp reports its brightness while the finger still slides. The panel keeps its own number until 2.5 s after the
+  last step.
 - Without Home Assistant the button does not dim.

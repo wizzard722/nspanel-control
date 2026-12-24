@@ -5,8 +5,7 @@
 **New**
 - Custom firmware: slide up over the button of a lamp to make it brighter, down to dim it (ADR 0039). It works for every
   light that can dim, light groups and RoomControl's room lights too, on the home buttons and the button pages. A button
-  that asks for a confirmation does not dim. It needs a firmware release that has the action `slot_dim`; older firmware
-  ignores it.
+  that asks for a confirmation does not dim. It needs firmware 0.13.11; older firmware ignores it.
 - The preview and *Now on the panel* show the Bluetooth icon of firmware 0.13.7 beside the Wi-Fi icon when Home Assistant
   uses the panel as a Bluetooth proxy. The chips then move one place to the left, as on the panel.
 

@@ -20,7 +20,8 @@ event `cover` (firmware ADR 0052).
 - A long press opens the page of the cover. It has only the buttons the cover supports.
 - A cover that only knows open or closed has no position (-1): no bar and no percentage.
 - Without these actions the details page stays.
-- The preview draws the covered part as a bar from the top edge of the button, `max(4, (height * covered + 50) / 100)`.
+- The preview draws the covered part of the button in grey: from the top edge, `max(4, (height * covered + 50) / 100)`
+  pixels high, or for curtains from both sides, each `max(4, (width * covered + 100) / 200)` wide. Nothing when open.
 
 ## Consequences
 

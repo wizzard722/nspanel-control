@@ -438,17 +438,20 @@ class _Screen:
                 if tile[1] + tile[3] - height < place["y"] + place["h"]:  # the accent is hard to read on the bar
                     icon_color = color["text"]
             level, shape = slot.get("cover", (cc.NO_POSITION, ""))
-            covers = cover_bars and not gone and level != cc.NO_POSITION and cc.covered(level, shape) > 0
-            if covers:  # hangs from the top edge
-                height = max(DIM_BAR_MIN, (tile[3] * cc.covered(level, shape) + 50) // 100)
-                self.items[-1] |= {"bar": height, "bar_color": rgb565_hex(fabric), "bar_top": True}
-                if not on and tile[1] + height > self.comps[f"g{number}i"]["y"]:
+            part_covered = 0 if level == cc.NO_POSITION or gone or not cover_bars else cc.covered(level, shape)
+            if part_covered:
+                if shape == "curtain":  # the width of each side
+                    size, side = (tile[2] * part_covered + 100) // 200, "sides"
+                else:
+                    size, side = (tile[3] * part_covered + 50) // 100, "top"
+                self.items[-1] |= {"bar": max(DIM_BAR_MIN, size), "bar_color": rgb565_hex(fabric), "bar_from": side}
+                if not on:
                     icon_color = color["text"]
             icon, label, info = "jmk" if slot.get("centered") else "ins"
             self.text(f"g{number}{icon}", slot["icon"], dimmed if gone else icon_color)
             self.text(f"g{number}{label}", slot["label"], dimmed if gone else color["text"])
             info_color = _mix(color["accent"], color["text"], 85 if bar else 50) if on else color["muted"]
-            if covers:
+            if part_covered:
                 info_color = _mix(color["text"], color["muted"], 35)
             self.text(f"g{number}{info}", slot.get("info", ""), info_color)
 

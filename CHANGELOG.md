@@ -13,7 +13,7 @@
   and home can have a button that opens it.
 - Custom firmware: a button with the panel's alarm opens the alarm page. It opened a page without controls.
 - The alarm page offers *Bypass* when the alarm supports it and one of the 4 places is free.
-- Custom firmware: the preview and *Now on the panel* also draw the alarm page (firmware 0.13.16), the details page and
+- Custom firmware: the preview and *Now on the panel* also draw the alarm page and its button (firmware 0.13.22), the details page and
   the screensaver (firmware 0.13.18), with the picture or the weather that is chosen on the panel.
 
 **Changed**
@@ -21,7 +21,7 @@
   saving, because the screensaver would never show.
 - The alarm page shows no keypad while the alarm is off and can be armed without a code, and no modes while the alarm is
   unavailable.
-- Custom firmware panels get the display file of firmware release v0.13.21.
+- Custom firmware panels get the display file of firmware release v0.13.22.
 
 ## v0.34.0b4 – A bar for the brightness of a lamp, test version for firmware 0.13.14
 

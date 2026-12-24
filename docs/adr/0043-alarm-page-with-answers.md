@@ -32,5 +32,6 @@ was refused, and lost a running countdown when the panel or Home Assistant resta
 - The panel has 4 mode buttons: *Bypass* only shows when the alarm has fewer than 4 other modes. In the bar *Disarm*
   takes one, so an alarm with all other modes loses *Vacation* there.
 - From one armed mode to another the panel asks for a code that is not always needed.
-- The preview draws the alarm page from firmware 0.13.16. Its keys and modes do nothing there: a tap opens the alarm in
-  Home Assistant, so no code passes through the page.
+- The preview draws the alarm page and the button from firmware 0.13.22. The modes do nothing there: a tap opens the alarm
+  in Home Assistant, so no code passes through the page. The panel does not say when its keypad is open: *Now on the panel*
+  then shows the page behind it.

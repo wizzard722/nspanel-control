@@ -613,42 +613,58 @@ async def test_background_picture(hass: HomeAssistant, aioclient_mock: AiohttpCl
 
 async def test_alarm_page(hass: HomeAssistant, layout: None) -> None:
     settings = {"custom_alarm_entity": "alarm_control_panel.a", "custom_language": "nl"}
-    attributes = {"friendly_name": "Huis", "code_format": "number", "supported_features": 7}
+    attributes = {"friendly_name": "Huis", "code_format": "number", "supported_features": 3}
+    red = cp.rgb565_hex(0xF8A2)
+
+    async def bar() -> list[tuple[int, int, str, str]]:
+        """Per mode: place, width, colour behind it and label."""
+        items = (await cp.async_render(hass, settings, "alarm", NOW))["items"]
+        texts = {item["name"]: item["text"] for item in items if "text" in item}
+        boxes = {item["name"]: item["box"] for item in items if "box" in item}
+        return [
+            (item["x"], item["w"], boxes.get(item["name"], ""), texts[item["name"]])
+            for item in items
+            if item["name"].startswith("mode") and "text" in item
+        ]
+
     hass.states.async_set("alarm_control_panel.a", "armed_away", attributes)
     result = await cp.async_render(hass, settings, "alarm", NOW)
     assert all(item["entity"] == "alarm_control_panel.a" for item in result["items"])
     items = await _items(hass, settings, "alarm")
-    red = cp.rgb565_hex(0xF8A2)
-    assert (items["t_top"]["text"], items["t_astate"]["text"]) == ("Huis", "Afwezig")
-    assert (items["shield"]["box"], items["i_astate"]["icon"]) == (red, "mdi:shield")
-    assert items["t_ainfo"]["text"] == "Code om uit te schakelen"
-    # Armed: only a way to turn it off, which the check does too
-    assert (items["mode1"]["text"], items["mode1"]["size"], "mode2" in items) == ("Uit", 20, False)
-    assert len([item for item in result["items"] if item["name"] == "code"]) == 8  # 4 open places, never a digit typed
-    assert (items["t_k1"]["text"], items["t_kdel"]["icon"], items["t_kok"]["box"]) == ("1", "mdi:backspace", ACCENT)
-    # A key does nothing here: the page opens the alarm in Home Assistant
-    assert cp.remote_component("alarm", "t_k1") is None
-    # Off, and armed without a code: no keypad
-    hass.states.async_set("alarm_control_panel.a", "disarmed", {**attributes, "code_arm_required": False})
-    assert not {"t_k1", "t_kok", "code"} & set(await _items(hass, settings, "alarm"))
-    # With a code but three modes the check does nothing
-    hass.states.async_set("alarm_control_panel.a", "disarmed", attributes)
-    items = await _items(hass, settings, "alarm")
-    assert "t_k0" in items and "t_kok" not in items
-    # The last of an odd number of modes is wide
-    assert [(items[f"mode{n}"]["text"], items[f"mode{n}"]["box"]) for n in (1, 2, 3)] == [
-        *(("Afwezig", TILE), ("Thuis", TILE), ("Nacht", TILE)),
-    ]
-    boxes = [i for i in (await cp.async_render(hass, settings, "alarm", NOW))["items"] if "box" in i]
-    assert [(i["x"], i["y"], i["w"]) for i in boxes if i["name"].startswith("mode")] == [
-        *((12, 212, 110), (130, 212, 110), (12, 260, 228)),
-    ]
+    assert (items["t_top"]["text"], items["t_astate"]["text"], "t_ainfo" in items) == ("Huis", "Afwezig", False)
+    assert (items["i_astate"]["icon"], items["i_astate"]["color"]) == ("mdi:shield", red)
+    assert [items[f"mode{n}"]["icon"] for n in (1, 2, 3)] == ["mdi:shield-off", "mdi:lock", "mdi:home"]
+    # The mode that is on has the colour of the state
+    assert await bar() == [(18, 137, "", "Uit"), (159, 137, red, "Afwezig"), (300, 137, "", "Thuis")]
+    hass.states.async_set("alarm_control_panel.a", "triggered", attributes)
+    assert {box for _x, _w, box, _label in await bar()} == {""}
+    assert (await _items(hass, settings, "alarm"))["t_ainfo"]["text"] == "Code om uit te schakelen"
+    hass.states.async_set("alarm_control_panel.a", "unavailable")
+    assert "modes" not in await _items(hass, settings, "alarm")
+    assert cp.remote_component("alarm", "mode1") is None  # nothing is armed from here
     assert cp.live_pages(settings)[-1] == cp.editor_pages(settings)[-1] == "alarm"
-    assert cp.live_pages(settings, {"firmware": (0, 13, 15)}) == ["home"]
-    # With its button on home the page is not one of the sideways pages (firmware 0.13.22)
-    button = {**settings, "custom_alarm_button": True}
-    assert cp.live_pages(button) == ["home"] and "alarm" in cp.editor_pages(button)
-    assert cp.live_pages(button, {"firmware": (0, 13, 21)}) == ["home", "alarm"]
+    assert cp.live_pages(settings, {"firmware": (0, 13, 21)}) == ["home"]  # it looked different
+
+
+async def test_alarm_button(hass: HomeAssistant, layout: None) -> None:
+    hass.states.async_set("alarm_control_panel.a", "disarmed", {"icon": "mdi:home"})
+    settings: dict[str, Any] = {"custom_alarm_entity": "alarm_control_panel.a", "custom_alarm_button": True}
+    items = await _items(hass, settings)
+    assert (items["alarm"]["x"], items["alarm"]["w"], items["alarm_label"]["text"]) == (298, 134, "Alarm")
+    # The icon and the colour of the alarm; a tap opens its page, which is not one of the sideways pages then
+    assert (items["alarm_icon"]["icon"], items["alarm_icon"]["color"]) == ("mdi:home", cp.rgb565_hex(0x07E8))
+    assert items["alarm"]["entity"] == "alarm_control_panel.a" and "dots" not in items
+    assert cp.remote_component("home", "alarm_icon") == "page:alarm"
+    assert cp.live_pages(settings) == ["home"] and "alarm" in cp.editor_pages(settings)
+    old = await _items(hass, settings, firmware=(0, 13, 21))
+    assert "alarm" not in old and "dots" in old
+    # With the button for the QR code: both are an icon in half the place
+    settings["qrcode"] = {"title": "Guests", "value": "WIFI:S:guest;;", "home_button": True}
+    items = await _items(hass, settings)
+    assert [(items[n]["x"], items[n]["w"], items[f"{n}_icon"]["x"]) for n in ("alarm", "qr")] == [
+        *((298, 63, 312), (369, 63, 383)),
+    ]
+    assert not {"alarm_label", "qr_label"} & set(items)
 
 
 async def test_details_page(hass: HomeAssistant, layout: None) -> None:

@@ -186,7 +186,7 @@ def alarm_call(title: str, state: str | None, attributes: Mapping[str, Any], lan
 
 def button_call(settings: Mapping[str, Any]) -> Call:
     """The button on home that opens the alarm page; the panel gives it the icon and the colour of the alarm."""
-    label = str(settings.get(CONF_BUTTON_NAME) or "") or "Alarm"
+    label = str(settings.get(CONF_BUTTON_NAME) or "").strip() or "Alarm"
     enabled = bool(settings.get(CONF_BUTTON) and alarm_entity(settings))
     return (BUTTON_ACTION, {"enabled": enabled, "icon": "", "color": -1, "label": label})
 

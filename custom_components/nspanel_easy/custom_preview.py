@@ -98,8 +98,9 @@ PAGE_NAMES = {
 # layout.json has no text alignment (the generator's "xcen").
 # shortcut: these follow tools/gen_pages.py by hand, drop them once layout.json has it.
 _RIGHT = re.compile(r"t_temp_out|t_status|t_hr\dv|t_mlen|t_mvol|t_stime|t_dsv")
-_CENTER = re.compile(r"g\d[jmk]|t_h(label|set|now)|t_t[hms][02]?|t_tc\d|t_sstate|b_w\w+|d\dl|t_k\w+")
-_LEFT_ICON = re.compile(r"g\di|qr_icon")
+_CENTER = re.compile(r"g\d[jmk]|t_h(label|set|now)|t_t[hms][02]?|t_tc\d|t_sstate|b_w\w+|d\dl")
+_LEFT_ICON = re.compile(r"g\di|(qr|alarm)_icon")
+PARTS = ("icon", "label")  # of a button for a page on home
 _BOLD = ("Inter20", "Inter26", "Inter44", "Inter60", "Inter110")  # drawn semi-bold (the firmware's make_fonts.py)
 _ROLE_KEYS = {
     "bg": "background",
@@ -123,7 +124,13 @@ _WAKEUP_TEXTS = {
     "en": {"title": "Alarm clocks", "new": "New alarm clock", "on": "On", "off": "Off"},
 }
 ART_COLOR = 0x7D7C  # the note on the media page, and the glass on the page of a cover
-ALARM_ERROR = 0xF800
+ALARM_ICONS = {
+    "disarm": "mdi:shield-off",
+    "arm_away": "mdi:lock",
+    "arm_home": "mdi:home",
+    "arm_night": "mdi:weather-night",
+    "arm_vacation": "mdi:airplane",
+}
 
 DAYS = {
     "nl": ("maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"),
@@ -148,8 +155,8 @@ HUNDREDTHS_VERSION = (0, 13, 12)  # the stopwatch shows them
 DIM_BAR_VERSION = SMALL_BLUETOOTH_VERSION = (0, 13, 14)  # the bar in the button of a lamp; the icon as small as Wi-Fi
 COVER_BAR_VERSION = (0, 13, 15)  # the covered part in the button of a cover (ADR 0044)
 # These pages looked different before; without an entry a page is drawn for all firmware
-PAGE_VERSIONS = {"alarm": (0, 13, 16), SCREENSAVER: (0, 13, 18)}
-ALARM_BUTTON_VERSION = (0, 13, 22)  # the alarm page leaves the page ring while home has its button
+PAGE_VERSIONS = {"alarm": (0, 13, 22), SCREENSAVER: (0, 13, 18)}
+ALARM_BUTTON_VERSION = (0, 13, 22)  # on home; the alarm page then leaves the page ring
 SLIDER_VERSION = (0, 13, 17)  # on the details page (ADR 0042)
 # The domains with something to show on the details page, the one for the preview of the settings first
 DETAIL_DOMAINS = ("fan", "light", "select", "lock")
@@ -232,9 +239,12 @@ def _qr_button(settings: Mapping[str, Any], panel: Mapping[str, Any] | None, cod
     )
 
 
+def _alarm_button(settings: Mapping[str, Any], panel: Mapping[str, Any] | None) -> bool:
+    return bool(ca.button_call(settings)[1]["enabled"]) and not _before(panel, ALARM_BUTTON_VERSION)
+
+
 def _alarm_in_ring(settings: Mapping[str, Any], panel: Mapping[str, Any] | None) -> bool:
-    button = ca.button_call(settings)[1]["enabled"] and not _before(panel, ALARM_BUTTON_VERSION)
-    return bool(ca.alarm_entity(settings)) and not button
+    return bool(ca.alarm_entity(settings)) and not _alarm_button(settings, panel)
 
 
 def button_page(page: str) -> str:
@@ -335,6 +345,7 @@ def remote_component(page: str, name: str) -> str | None:
             "t_hwl": "hw_bt_left",
             "t_hwr": "hw_bt_right",
             **dict.fromkeys(("qr", "qr_icon", "qr_label"), "page:qrcode"),
+            **dict.fromkeys(("alarm", "alarm_icon", "alarm_label"), "page:alarm"),
         }.get(name)
     if page.removesuffix(SECOND) in GRIDS and (match := re.fullmatch(r"g(\d)[a-z]?", name)):
         return f"button0{int(match[1]) + _part(page) * TILES}"
@@ -475,10 +486,21 @@ class _Screen:
                 self.box(name, [comp[key] for key in "xywh"], 0, color["accent" if on else "bg"])
         return [tile[0] for tile in tiles]
 
-    def qr_button(self, icon: str, label: str) -> None:
-        self.box("qr", self.tiles["qr"], 8, self.color["tile"], self.color["nav"])  # type: ignore[arg-type]
-        self.text("qr_icon", icon or icon_char("mdi:qrcode"))
-        self.text("qr_label", label)
+    def home_buttons(self, buttons: Sequence[tuple[str, str, int, str]]) -> None:
+        """The buttons for the alarm and the QR code page: one with its name, or both as an icon in half the place."""
+        place: Any = self.tiles["qr"]  # one tile, not a list of them
+        x, y, w, h = place
+        for name, icon, color, label in buttons:
+            if both := len(buttons) > 1:
+                w = 63
+            self.box(name, (x, y, w, h), 8, self.color["tile"], self.color["nav"])
+            self.comps |= {f"{name}_{part}": {**self.comps[f"qr_{part}"], "name": f"{name}_{part}"} for part in PARTS}
+            if both:
+                self.comps[f"{name}_icon"] |= {"x": x + 14, "y": y + 13, "w": 34, "h": 34}
+                x += 71
+            self.text(f"{name}_icon", icon, color)
+            if not both:
+                self.text(f"{name}_label", label)
 
     def grid(self, slots: Mapping[int, dict[str, Any]], part: int, dim_bars: bool, cover_bars: bool) -> None:
         color = self.color
@@ -630,35 +652,27 @@ class _Screen:
             self.bar("volume", 247, 272, 160, data["volume"] * 8 // 5, color["secondary"])
 
     def alarm(self, data: Mapping[str, Any], more: Mapping[str, Any]) -> None:
-        """The state, the modes and the keypad. No digits: what is typed never leaves the panel before a mode does."""
+        """The state, and the bar with the modes: an icon over a label, the current one in the colour of the state."""
         color, state = self.color, data["color"]
-        self.box("shield", (14, 38, 53, 53), 26.5, state)
-        self.text("i_astate", more["icon"] or icon_char("mdi:shield-outline"), self.text_on(state))
+        self.box("shield", (16, 64, 81, 81), 40.5, state)
+        self.box("shield", (19, 67, 75, 75), 37.5, color["bg"])
+        self.text("i_astate", more["icon"] or icon_char("mdi:shield-outline"), state)
         self.text("t_astate", data["state"])
-        self.text("t_ainfo", more["error"] or more["info"], ALARM_ERROR if more["error"] else color["secondary"])
-        for x in range(19, 115, 24) if data["code_required"] else ():
-            self.box("code", (x - 7, 174, 15, 15), 7.5, color["muted"])
-            self.box("code", (x - 5, 176, 11, 11), 5.5, color["bg"])
+        self.text("t_ainfo", more["info"], color["secondary"])
         modes = [(key, data[f"mode{n}"]) for n in range(1, ca.MODES + 1) if (key := data[f"key{n}"])]
-        for n, (key, label) in enumerate(modes):
-            fill = state if key == more["active"] else color["tile"]
-            wide = n % 2 == 0 and n == len(modes) - 1
-            place = (12 + n % 2 * 118, 260 - 48 * ((len(modes) + 1) // 2 - 1 - n // 2), 228 if wide else 110, 40)
-            self.box(f"mode{n + 1}", place, 19, fill)
-            text = {"x": place[0] + 8, "y": place[1] + 7, "w": place[2] - 16, "h": 26, "align": "center"}
-            text |= {"size": 20, "bold": True} if len(modes) == 1 else {"size": 16}
-            text_color = self.text_on(fill) if key == more["active"] else color["text"]
-            self.items.append({"name": f"mode{n + 1}", **text, "text": label, "color": rgb565_hex(text_color)})
-        if not data["code_required"]:
+        if not modes:
             return
-        for n, key in enumerate((*"123456789", "del", "0", "ok")):
-            if key == "ok" and not more["ok"] and len(modes) != 1:  # not clear what it does
-                continue
-            name, role = f"t_k{key}", "accent" if key == "ok" else "tile"
-            if key != "del":
-                self.box(name, (250 + n % 3 * 66, 52 + n // 3 * 64, 58, 56), 25, color[role])
-            text_color = color[{"del": "muted", "ok": "on_accent"}.get(key, "text")]
-            self.text(name, self.comps[name]["txt"], text_color)
+        self.box("modes", (12, 184, 432, 116), 14, color["tile"])
+        width = 424 // len(modes)
+        for n, (key, label) in enumerate(modes):
+            x, name, active = 16 + n * width, f"mode{n + 1}", key == more["active"]
+            if active:
+                self.box(name, (x, 188, width, 108), 11, state)
+            paint = rgb565_hex(self.text_on(state) if active else color["text"])
+            icon = {"name": name, "x": x + width // 2 - 17, "y": 206, "w": 34, "h": 34, "size": 32, "align": "center"}
+            self.items.append({**icon, "color": paint, "icon": ALARM_ICONS.get(key, "mdi:shield-outline")})
+            place = {"name": name, "x": x + 2, "y": 252, "w": width - 4, "h": 24, "align": "center"}
+            self.items.append({**place, "color": paint, "text": label, "size": 16 if len(modes) > 3 else 19})
 
     def details(self, calls: Sequence[cf.Call]) -> None:
         """The page of details_show, its buttons and its slider."""
@@ -815,6 +829,7 @@ def _links(
     links = {name: {"card": "datetime"} for name in ("t_time", "t_date")}
     links["i_weather"] = {"card": "home", "entity": entity["weather"]}
     links |= {name: {"card": "qrcode"} for name in ("qr", "qr_icon", "qr_label")}
+    links |= {name: {"card": "custom", "entity": entity["alarm"]} for name in ("alarm", "alarm_icon", "alarm_label")}
     links["t_temp_out"] = {"card": "home", "entity": entity["outdoor"]}
     links["t_status"] = {"card": "home", "entity": entity["weather"]}
     for number, value in enumerate(tiles, start=1):
@@ -883,7 +898,7 @@ async def async_render(
     bluetooth = panel.get("bluetooth") and not _before(panel, BLUETOOTH_ICON_VERSION)
     outdoor = str(settings.get("outdoor_temp_entity") or "") or weather
     indoor = str(settings.get("indoor_temp_entity") or "") or str(panel.get("temperature") or "")
-    links_to = {"weather": weather, "outdoor": outdoor, "indoor": indoor}
+    links_to = {"weather": weather, "outdoor": outdoor, "indoor": indoor, "alarm": ca.alarm_entity(settings)}
 
     if page in (TIMER, STOPWATCH):
         screen = _Screen(layout, page, theme)
@@ -934,8 +949,8 @@ async def async_render(
         screen = _Screen(layout, page, theme)
         if page == "alarm":
             title = friendly_name(entity) or entity
-            data = ca.alarm_call(title, value, attributes, language)[1]
-            screen.alarm(data, ca.info_call(value, attributes, icon, language)[1])
+            data = ca.alarm_call(title, value, attributes, language, True)[1]
+            screen.alarm(data, ca.info_call(value, attributes, icon, language, bar=True)[1])
         elif page == COVER:
             screen.cover(cc.page_call(entity, title, value, fmt(entity), attributes, True)[1], language == "nl")
         else:
@@ -1004,9 +1019,16 @@ async def async_render(
                 if not _before(panel, SMALL_BLUETOOTH_VERSION):
                     screen.comps["c1"] = screen.comps["i_bt"]
             tiles = screen.home(panel_state, own, "Binnen" if language == "nl" else "Indoor", (left, right))
+            openers = []
+            if _alarm_button(settings, panel):
+                paint = ca.color(get_state(links_to["alarm"]) or "unavailable")
+                icon = icon_char(get_icon(links_to["alarm"], "")) or icon_char("mdi:shield-outline")
+                openers.append(("alarm", icon, paint, ca.button_call(settings)[1]["label"]))
             if _qr_button(settings, panel, code):
                 button = cf.qrcode_button_call(settings)[1]
-                screen.qr_button(button["icon"], button["label"])
+                icon = button["icon"] or icon_char("mdi:qrcode")
+                openers.append(("qr", icon, screen.color["text"], button["label"]))
+            screen.home_buttons(openers)
             screen.top(panel_state["texts"].get("room", ""), total, shown, len(panel_state["chips"]))
         else:
             number = GRIDS[page.removesuffix(SECOND)]

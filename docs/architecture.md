@@ -42,6 +42,7 @@ firmware and changes nothing there.
 | `preview.py` | Live preview: what each component of a page shows, from `data/preview.json` (ADR 0012) |
 | `preview_pages.py` | Live preview of the pages filled by firmware actions: plays those actions on the TFT layout (ADR 0030) |
 | `preview_details.py` | Live preview of the details pages, drawn from the entity's state (ADR 0030) |
+| `ha_icons.py` | The icon Home Assistant shows for an entity, for the custom firmware (ADR 0023) |
 | `custom_preview.py` | Live preview of the custom firmware: its `layout.json` filled with the actions sent to it (ADR 0032) |
 | `schema.py` | What the page may save: validation of settings and the setting keys per card |
 | `hardware.py` | Hardware buttons, relay chips and the home page's own buttons (ADR 0014) |

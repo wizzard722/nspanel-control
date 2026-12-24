@@ -179,6 +179,7 @@ def test_grid_and_slot_calls() -> None:
     assert ("grid_page", {"page": 1, "title": "Living"}) in calls
     assert cf.slot_entities(settings) == {
         "light.hal": [(0, 1)],
+        "light.a": [(1, 1)],
         "binary_sensor.a": [(1, 1)],
         "switch.c": [(3, 1)],
     }

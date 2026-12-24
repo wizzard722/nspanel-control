@@ -290,14 +290,15 @@ def slot_calls(
 
 
 def slot_entities(settings: Mapping[str, Any]) -> dict[str, list[tuple[int, int]]]:
-    """Entity whose state a slot shows -> the slots (page, slot) that show it."""
+    """Entity whose state or icon a slot shows -> the slots (page, slot) that show it."""
     result: dict[str, list[tuple[int, int]]] = {}
 
     def add(button: Any, page: int, slot: int) -> None:
         if not isinstance(button, Mapping) or not is_entity(button.get("entity")):
             return
-        entity = str(button["state_entity"]) if is_entity(button.get("state_entity")) else str(button["entity"])
-        result.setdefault(entity, []).append((page, slot))
+        for entity in {str(button["entity"]), str(button.get("state_entity") or "")}:
+            if is_entity(entity):
+                result.setdefault(entity, []).append((page, slot))
 
     home = settings.get(CONF_HOME_BUTTONS) or []
     for index, button in enumerate(home[:CUSTOM_HOME_SLOTS]):

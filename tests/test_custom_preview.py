@@ -87,7 +87,9 @@ async def test_home(hass: HomeAssistant, layout: None) -> None:
 
 
 async def test_icons_without_an_own_icon(hass: HomeAssistant, layout: None) -> None:
-    """Entities without an icon attribute get the icon of their kind, not "!" or "?"."""
+    """Entities without an icon attribute get the one Home Assistant shows, not "!" or "?"."""
+    for domain in ("light", "switch"):
+        hass.config.components.add(domain)
     hass.states.async_set("switch.airco", "on")
     hass.states.async_set("light.bureau", "on")
     hass.states.async_set("light.odd", "on", {"icon": "mdi:not-in-the-font"})
@@ -97,9 +99,9 @@ async def test_icons_without_an_own_icon(hass: HomeAssistant, layout: None) -> N
         "button_pages": [{"buttons": [{"entity": "light.bureau"}, {"entity": "light.odd"}]}],
     }
     home = await _items(hass, settings)
-    assert (home["c1"]["icon"], home["v1i"]["icon"]) == ("mdi:light-switch", "mdi:lightbulb")
+    assert (home["c1"]["icon"], home["v1i"]["icon"]) == ("mdi:toggle-switch-variant", "mdi:lightbulb")
     grid = await _items(hass, settings, "buttonpage01")
-    assert (grid["gs1i"]["icon"], grid["gs2i"]["icon"]) == ("mdi:lightbulb", "mdi:help-circle-outline")
+    assert (grid["gs1i"]["icon"], grid["gs2i"]["icon"]) == ("mdi:lightbulb", "mdi:lightbulb")
 
 
 async def test_home_bars_theme_and_grid_button(hass: HomeAssistant, layout: None) -> None:

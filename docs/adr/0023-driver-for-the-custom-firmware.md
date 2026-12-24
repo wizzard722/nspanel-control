@@ -66,3 +66,6 @@ integration speaks only the NSPanel Easy contract.
   components and exports the firmware's `layout/overrides.json`.
 - Later features of the custom firmware (alarm, timers, ...) need driver work here, with tests.
 - The sidebar page draws the custom firmware's own screen ([ADR 0032](0032-preview-of-the-custom-firmware.md)).
+- Icons (2026-12-24): an item without an icon of its own shows the one Home Assistant shows for the entity. The icon is
+  only in the state when it was set on the entity, so `ha_icons.py` also reads the integrations' `icons.json`, like the
+  frontend. An icon can follow the state; the slot is then sent again.

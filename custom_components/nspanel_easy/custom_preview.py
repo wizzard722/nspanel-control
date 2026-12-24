@@ -26,8 +26,9 @@ from . import home_values as hv
 from .const import BUTTON_PAGES, CONF_CHIPS, CONF_HOME_VALUES
 from .custom_layout import LayoutError, async_layout
 from .custom_release import CUSTOM_REF
+from .ha_icons import async_load, ha_icon
 from .hardware import CONF_HOME_BUTTONS
-from .preview import async_get_preview_data, entity_icon, housing_color
+from .preview import async_get_preview_data, housing_color
 from .preview_pages import glyph_icon, rgb565_hex
 from .settings import is_entity, resolve_weather
 from .utilities import enabled as utilities_enabled
@@ -201,6 +202,7 @@ async def async_render(
     """
     layout = await _async_layout(hass)
     size = await async_get_preview_data(hass)
+    icon_sets = await async_load(hass)
     panel = panel or {}
     now = now or dt_util.now()
     entities: set[str] = set()
@@ -217,7 +219,7 @@ async def async_render(
 
     def get_icon(entity: str, own: str) -> str:
         entities.add(entity)
-        return entity_icon(hass.states.get(entity), size["icon_rules"], own)
+        return ha_icon(hass, entity, own, icon_sets)
 
     def friendly_name(entity: str) -> str:
         state = hass.states.get(entity)

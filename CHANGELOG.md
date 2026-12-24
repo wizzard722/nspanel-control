@@ -16,7 +16,8 @@
 
 **Fixed**
 - Custom firmware: a chip, button or home value without an icon of its own showed "!", "?" or "i", on the panel and in
-  the preview. It now gets the icon of its kind of entity (a light, a switch, an open cover), as on NSPanel Easy.
+  the preview. Items without an icon of their own, also on the entity pages, now get the icon Home
+  Assistant itself shows for the entity.
 
 ## v0.31.0 – Preview of the custom firmware
 

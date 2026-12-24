@@ -21,7 +21,7 @@ from homeassistant.util import dt as dt_util
 from . import custom_alarm as ca
 from . import custom_details as cd
 from . import custom_firmware as cf
-from . import custom_preview, custom_release, screen
+from . import custom_preview, custom_release, ha_icons, screen
 from . import custom_roomcontrol as rc
 from . import home_values as hv
 from . import settings as s
@@ -31,7 +31,7 @@ from .const import DOMAIN
 from .coordinator import NSPanelCoordinator
 from .entity_pages import UNAVAILABLE, format_value
 from .hardware import ON_STATES, icon_char
-from .preview import async_get_preview_data, entity_icon, panel_entities
+from .preview import panel_entities
 from .services import EVENT_MESSAGE_CLOSED
 from .utilities import rgb565
 
@@ -50,7 +50,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         self._slots: dict[str, list[tuple[int, int]]] = {}
         self._slot_icons: dict[tuple[int, int], str] = {}  # as last sent
         self._config_version = 0
-        self._icon_rules: Any = {}
+        self._icons: ha_icons.Icons | None = None
         self._rows: dict[str, list[tuple[int, int, Mapping[str, Any]]]] = {}
         self._details: tuple[str, str] | None = None  # entity and own icon of the details page shown
         self._details_unsub: Callable[[], None] | None = None
@@ -160,7 +160,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         weather = s.resolve_weather(cfg, sorted(self.hass.states.async_entity_ids("weather")))
         self._config_version += 1
         relays = panel_entities(self.hass, self.device_id, cfg)
-        self._icon_rules = (await async_get_preview_data(self.hass))["icon_rules"]
+        self._icons = await ha_icons.async_load(self.hass)
         calls = cf.config_calls(
             cfg,
             weather,
@@ -212,8 +212,8 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         )
 
     async def _show_details(self, entity_id: str, back: str, name: str, icon: str) -> None:
-        if not self._icon_rules:
-            self._icon_rules = (await async_get_preview_data(self.hass))["icon_rules"]
+        if self._icons is None:
+            self._icons = await ha_icons.async_load(self.hass)
         glyph, color, text, line, items = self._details_view(entity_id, icon)
         title = name or self._friendly_name(entity_id) or entity_id
         for action, data in cd.show_calls(entity_id, title, glyph, color, text, line, items, self._language()):
@@ -334,8 +334,8 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         return cf.value_text(number, unit, 1 if decimals is None else decimals, self.settings)
 
     async def _open_custom_graph(self, entity: str, value: Mapping[str, Any]) -> None:
-        if not self._icon_rules:
-            self._icon_rules = (await async_get_preview_data(self.hass))["icon_rules"]
+        if self._icons is None:
+            self._icons = await ha_icons.async_load(self.hass)
         start, end = hv.period(dt_util.now())
         history = await hv.async_history(self.hass, entity, start, end) or []
         t = cf.theme(self.settings)
@@ -367,7 +367,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             self._graph_unsub = None
 
     def _icon(self, entity: str, own: str) -> str:
-        return entity_icon(self.hass.states.get(entity), self._icon_rules, own)
+        return ha_icons.ha_icon(self.hass, entity, own, self._icons) if self._icons else own
 
     def _format(self, entity: str) -> str:
         text = format_value(self.hass, self.hass.states.get(entity), bool(self.settings.get("compact_unit_display")))
@@ -487,7 +487,6 @@ class CustomPanelCoordinator(NSPanelCoordinator):
                 self._ringing.add(entity)
         if entity in self._wake and self._state(entity) in ON_STATES:
             await self._call("wake", {}, 0)  # wake on motion (firmware ADR 0031)
-        state = cf.slot_state(entity, self._state)
         if slots := self._slots.get(entity):
             calls = cf.slot_calls(self.settings, self._state, self._icon, self._friendly_name)
             sent = {(data["page"], data["slot"]): data for action, data in calls if action == "slot"}
@@ -498,7 +497,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
                     self._slot_icons[page, slot] = data["icon"]
                     await self._call("slot", data, 0)
                 else:
-                    await self._call("slot_state", {"page": page, "slot": slot, "state": state}, 0)
+                    await self._call("slot_state", {"page": page, "slot": slot, "state": data["state"]}, 0)
         if home_text:
             for action, data in cf.home_text_calls(self.settings, weather, self._state, self._get_attr):
                 await self._call(action, data, 0)

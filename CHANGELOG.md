@@ -6,6 +6,10 @@
 - Custom firmware: a switch in the *Custom firmware* card puts the stopwatch page on the panel. It needs firmware
   0.13.0, which is not released yet; older firmware ignores it.
 
+**Changed**
+- Custom firmware: dimming with the alarm uses the panel's own action for it when the firmware has it (the next firmware
+  release), so it leaves the panel's brightness entity alone. Older firmware dims as before.
+
 **Fixed**
 - *Now on the panel* follows a kitchen timer whose time is set on the panel, with firmware 0.13.0.
 

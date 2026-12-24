@@ -201,6 +201,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             relays,
             self._decimals,
             self._room(),
+            bool(ca.dims(cfg, self._state)) and not self._has_action("night_now"),
         )
         for action, data in calls[:-1]:  # config_done last, after the pages
             await self._call(action, data, 0)
@@ -214,13 +215,19 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         if alarm := ca.alarm_entity(cfg):
             await self._call(*self._alarm_call(alarm), 0)
         stopwatch = cf.stopwatch_call(cfg)
-        if self.hass.services.has_service("esphome", self._service(stopwatch[0])):
+        if self._has_action(stopwatch[0]):
             await self._call(*stopwatch, 0)
+        if self._has_action("night_now") and (dimmed := ca.dims(cfg, self._state)) is not None:
+            await self._call("night_now", {"enabled": dimmed}, 0)
         await self._call(*calls[-1], 0)
         self._track_states(cfg, weather)
         self.last_settings_sent = datetime.now(UTC)
         self._record("settings_sent", f"{len(calls)} actions")
         self._notify()
+
+    def _has_action(self, action: str) -> bool:
+        """Whether the panel's firmware is new enough for an action."""
+        return self.hass.services.has_service("esphome", self._service(action))
 
     # ----- details page (firmware ADR 0028) -----
 
@@ -545,9 +552,12 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         if entity == ca.alarm_entity(cfg):
             await self._call(*self._alarm_call(entity), 0)
             # An unavailable alarm keeps the brightness, so a restart at night does not light up the room.
-            if cfg.get(ca.CONF_NIGHT_ALARM) and self._state(entity) not in (None, *cf.UNAVAILABLE):
-                relays = panel_entities(self.hass, self.device_id, cfg)
-                await self._call(*cf.settings_call(cfg, relays, self._state), 0)
+            if cfg.get(ca.CONF_NIGHT_ALARM) and (dimmed := ca.dims(cfg, self._state)) is not None:
+                if self._has_action("night_now"):
+                    await self._call("night_now", {"enabled": dimmed}, 0)
+                else:
+                    relays = panel_entities(self.hass, self.device_id, cfg)
+                    await self._call(*cf.settings_call(cfg, relays, dimmed), 0)
             if (countdown := ca.countdown_call(self._state(entity), cfg, self._language())) is not None:
                 await self._call(*countdown, 0)
             if self._state(entity) == "triggered":

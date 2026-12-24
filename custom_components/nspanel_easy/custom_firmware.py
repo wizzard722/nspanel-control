@@ -10,7 +10,6 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from . import custom_alarm as ca
 from . import utilities as ut
 from .const import (
     BUTTON_PAGES,
@@ -239,13 +238,11 @@ def _night_brightness(settings: Mapping[str, Any]) -> int:
     return int(settings.get(CONF_NIGHT_BRIGHTNESS, 20) or 20)
 
 
-def settings_call(
-    settings: Mapping[str, Any], relays: Mapping[str, str] | None = None, get_state: StateGetter = lambda _e: None
-) -> Call:
+def settings_call(settings: Mapping[str, Any], relays: Mapping[str, str] | None = None, dimmed: bool = False) -> Call:
     """The settings action. A hardware button switches its relay itself when it has no entity or its own relay.
 
-    While the alarm dims the screen, the day brightness is the night brightness: a `night` window cannot cover all 24
-    hours (the firmware limits it to 23:59, exclusive).
+    dimmed: the alarm dims the screen of a panel without `night_now`. Its day brightness is then the night brightness,
+    because a `night` window cannot cover all 24 hours (the firmware limits it to 23:59, exclusive).
     """
     hw = hardware_settings(settings)
     relays = relays or {}
@@ -261,7 +258,7 @@ def settings_call(
             "date_format": str(settings.get("date_format") or "%A %e %B"),
             "language": str(settings.get(CONF_LANGUAGE) or "en"),
             "sleep_s": int(settings.get(CONF_SLEEP_S, 60) or 0),
-            "brightness": _night_brightness(settings) if ca.dims(settings, get_state) else day,
+            "brightness": _night_brightness(settings) if dimmed else day,
             "relay1_local": relays_local["left"],
             "relay2_local": relays_local["right"],
             "home_after_s": int(settings.get(CONF_HOME_AFTER_S, 60) or 0),
@@ -791,10 +788,11 @@ def config_calls(
     relays: Mapping[str, str] | None = None,
     get_decimals: DecimalsGetter | None = None,
     room: str = "",
+    dimmed: bool = False,
 ) -> list[Call]:
     """Everything the panel needs after it starts, ending with config_done."""
     return [
-        settings_call(settings, relays, get_state),
+        settings_call(settings, relays, dimmed),
         theme_call(settings),
         ("grid_pages", {"count": grid_page_count(settings)}),
         *slot_calls(settings, get_state, get_icon, friendly_name),

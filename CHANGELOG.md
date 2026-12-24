@@ -24,8 +24,8 @@
   taking over a room, the air conditioners and *All safe* appear once RoomControl offers them, which no release does
   yet.
 - Five themes with a background picture for the custom firmware (ADR 0038): canal houses at night, polder at sunset,
-  horizon, contour lines, and dunes for the white panel. The pictures need a firmware that has them, which is not
-  released yet; older firmware shows only the colours.
+  horizon, contour lines, and dunes for the white panel. The picture is on home and the button pages. It needs
+  firmware 0.13.2, which is not released yet; older firmware shows only the colours.
 - Custom firmware: a tap on a select shows its options.
 - With custom firmware 0.13.1, which is not released yet, buttons for the panel's own relays keep working without Home
   Assistant, and an open details or graph page gets its values again after a restart of Home Assistant.

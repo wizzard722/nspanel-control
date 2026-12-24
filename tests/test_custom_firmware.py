@@ -114,6 +114,7 @@ def test_background_themes() -> None:
         assert cf.theme({cf.CONF_THEME: name}) == {"name": name, **cf.THEMES[name]}
         assert cf.theme_call({cf.CONF_THEME: {"base": name, "accent": [1, 2, 3]}})[1]["name"] == name
         assert (pictures / f"background-{name}.png").is_file()
+    assert cf.theme({cf.CONF_THEME: {"base": "sand", "name": "horizon"}})["name"] == "sand"
 
 
 def test_custom_settings_schema() -> None:

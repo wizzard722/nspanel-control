@@ -426,6 +426,10 @@ const tone = (panels) => {
 const rect = (it, fill, more = "") =>
   `<rect x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${it.radius || 0}" fill="${esc(fill)}" ${more} />`;
 
+/** What to cut off a tile (top, right, bottom, left) to keep its bar: from the bottom, the top or both sides. */
+const barClips = ({ bar, bar_from: from, w, h }) =>
+  from === "sides" ? [`0 ${w - bar}px 0 0`, `0 0 0 ${w - bar}px`] : [from === "top" ? `0 0 ${h - bar}px 0` : `${h - bar}px 0 0 0`];
+
 /** One 480x320 screen; it scales with its container (SVG viewBox). */
 const screenSvg = (r, live = false) => {
   const parts = r.items.map((it) => {
@@ -439,8 +443,8 @@ const screenSvg = (r, live = false) => {
       ? `<svg x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" viewBox="${it.x} ${it.y} ${it.w} ${it.h}"><image href="${esc(it.crop)}" width="${r.width}" height="${r.height}" /></svg>`
       : it.box
         ? `${rect(it, it.box)}${
-            // The bar of a dimmed lamp: the same rounded shape, cut off above the bar
-            it.bar ? rect(it, it.bar_color, `style="clip-path:inset(${it.bar_top ? `0 0 ${it.h - it.bar}px 0` : `${it.h - it.bar}px 0 0 0`})"`) : ""
+            // The bar of a dimmed lamp, or what a curtain or screen covers: the same rounded shape, cut off at the bar
+            it.bar ? barClips(it).map((clip) => rect(it, it.bar_color, `style="clip-path:inset(${clip})"`)).join("") : ""
           }${it.border ? rect(it, "none", `stroke="${esc(it.border)}"`) : ""}`
         : "";
     let content = "";

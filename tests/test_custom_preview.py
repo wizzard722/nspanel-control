@@ -188,8 +188,11 @@ async def test_cover_bar(hass: HomeAssistant, layout: None) -> None:
     settings: dict[str, Any] = {"button_pages": [{"buttons": [{"entity": f"cover.{name}"} for name in names]}]}
     items = await _items(hass, settings, "buttonpage01")
     # What is covered hangs from the top: nothing when open, but an awning covers when it is out
-    assert [items[f"g{n}"].get("bar") for n in range(1, 6)] == [79, 131, None, 131, None]
-    assert items["g1"]["bar_top"] is True
+    assert [items[f"g{n}"].get("bar") for n in range(1, 6)] == [79, items["g2"]["w"] // 2, None, 131, None]
+    # Curtains close from both sides
+    assert [items[f"g{n}"].get("bar_from") for n in range(1, 6)] == ["top", "sides", None, "top", None]
+    hass.states.async_set("cover.shut", "open", {"current_position": 99, "device_class": "curtain"})
+    assert (await _items(hass, settings, "buttonpage01"))["g2"]["bar"] == 4
     assert items["g2i"]["color"] == TEXT  # the colour of "off" is hard to read on it
     assert items["g1i"]["color"] == ACCENT
     old = await _items(hass, settings, "buttonpage01", firmware=(0, 13, 14))

@@ -44,6 +44,7 @@ CONF_NIGHT_BRIGHTNESS = "custom_night_brightness"
 CONF_NIGHT_FROM = "custom_night_from"  # "HH:MM"; equal to custom_night_to (or unset) = no night brightness
 CONF_NIGHT_TO = "custom_night_to"
 CONF_TIMER = "custom_timer"  # kitchen timer page in the page ring
+CONF_STOPWATCH = "custom_stopwatch"  # stopwatch page in the page ring (firmware 0.13.0)
 CONF_THERMOSTAT_RELAY = "custom_thermostat_relay"  # 0 = no thermostat on the panel, 1 or 2 = its relay
 CONF_TEMP_OFFSET = "custom_temp_offset"
 CONF_IDLE_S = "custom_idle_s"  # clock screensaver after this many seconds without a touch (0 = off)
@@ -768,6 +769,11 @@ def feature_calls(settings: Mapping[str, Any]) -> list[Call]:
         ("thermostat", {"relay": relay if relay in (1, 2) else 0}),
         ("calibration", {"offset": max(-10.0, min(offset or 0.0, 10.0))}),
     ]
+
+
+def stopwatch_call(settings: Mapping[str, Any]) -> Call:
+    """The stopwatch page (firmware ADR 0044); firmware before 0.13.0 does not have this action."""
+    return ("stopwatch_page", {"enabled": bool(settings.get(CONF_STOPWATCH))})
 
 
 def screensaver_call(settings: Mapping[str, Any]) -> Call:

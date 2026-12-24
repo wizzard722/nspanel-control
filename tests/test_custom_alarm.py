@@ -167,6 +167,16 @@ async def test_alarm_follows_its_entity_and_takes_modes(
     assert not any("1234" in item["detail"] for item in coordinator.log)
     assert any(item["kind"] == "timer" and "finished" in item["detail"] for item in coordinator.log)
 
+    # The stopwatch page needs firmware 0.13.0: the action is only called when the panel has it
+    assert not any("stopwatch" in item["detail"] for item in coordinator.log)
+    stopwatch = async_mock_service(hass, "esphome", f"{PREFIX}_stopwatch_page")
+    await store.async_update_settings("p1", {"custom_stopwatch": True})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert stopwatch[-1].data == {"enabled": True}
+    _event(hass, device.id, type="stopwatch", state="stopped", seconds="12")
+    await hass.async_block_till_done()
+    assert (coordinator.log[0]["kind"], coordinator.log[0]["detail"]) == ("stopwatch", "stopped 12")
+
     # A wrong code: the alarm refuses, the panel shows the state again
     hass.services.async_remove("alarm_control_panel", "alarm_disarm")
     async_mock_service(hass, "alarm_control_panel", "alarm_disarm", raise_exception=HomeAssistantError("code"))

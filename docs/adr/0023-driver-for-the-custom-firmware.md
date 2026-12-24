@@ -58,6 +58,9 @@ integration speaks only the NSPanel Easy contract.
   armed), `arming`/`pending` start `countdown` with `custom_alarm_exit_s`/`custom_alarm_entry_s` and other states
   cancel it, `triggered` opens the alarm page. An `alarm` event calls the alarm's service with the code; the code is
   never stored or logged (`custom_alarm.py`).
+- Stopwatch (firmware ADR 0044): `custom_stopwatch` maps to `stopwatch_page`, only called when the panel has that action
+  (firmware 0.13.0); its events are logged. On the timer and stopwatch page the panel keeps the hardware buttons to
+  itself and sends no `hw_button`, so their own function needs no exception here.
 - Messages (firmware ADR 0036, integration ADR 0026): `nspanel_easy.notify` maps to `notify` with level, priority,
   timeout, sound, action button and id; `notify_closed` becomes `nspanel_easy_message_closed`.
 - RoomControl alarm clocks (ADR 0027): stop by a long press on the clock's slot or the Stop button of the ringing

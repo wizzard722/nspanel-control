@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+**New**
+- Custom firmware: a switch in the *Custom firmware* card puts the stopwatch page on the panel. It needs firmware
+  0.13.0, which is not released yet; older firmware ignores it.
+
+**Fixed**
+- *Now on the panel* follows a kitchen timer whose time is set on the panel, with firmware 0.13.0.
+
 ## v0.33.0 – Dim with the alarm
 
 **New**

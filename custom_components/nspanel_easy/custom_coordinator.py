@@ -146,9 +146,10 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             await self._detail_tap(data)
         elif event_type == "alarm":
             await self._alarm_mode(data)
-        elif event_type == "timer":
-            self._record("timer", f"{data.get('state') or ''} {data.get('seconds') or ''}".strip())
-            self._timer_changed(data)
+        elif event_type in ("timer", "stopwatch"):
+            self._record(event_type, f"{data.get('state') or ''} {data.get('seconds') or ''}".strip())
+            if event_type == "timer":
+                self._timer_changed(data)
         elif event_type == "notify_closed":
             await self._message_closed(data)
             self._record("notification", f"{data.get('notify_id') or ''} {data.get('reason') or ''}".strip())
@@ -168,7 +169,10 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             seconds = max(0, int(data.get("seconds") or 0))
         except (TypeError, ValueError):
             return
-        self._timer = (str(data.get("state") or ""), seconds, dt_util.utcnow())
+        state = str(data.get("state") or "")
+        if state == "changed":  # the time was set on the panel, which can be while it runs (firmware ADR 0044)
+            state = "" if not seconds else "started" if self._timer and self._timer[0] == "started" else "paused"
+        self._timer = (state, seconds, dt_util.utcnow())
 
     @property
     def kitchen_timer(self) -> tuple[str, int]:
@@ -209,6 +213,9 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             await self._call(action, data, 0)
         if alarm := ca.alarm_entity(cfg):
             await self._call(*self._alarm_call(alarm), 0)
+        stopwatch = cf.stopwatch_call(cfg)
+        if self.hass.services.has_service("esphome", self._service(stopwatch[0])):
+            await self._call(*stopwatch, 0)
         await self._call(*calls[-1], 0)
         self._track_states(cfg, weather)
         self.last_settings_sent = datetime.now(UTC)

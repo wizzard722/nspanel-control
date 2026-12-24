@@ -57,6 +57,7 @@ PAGE_NAMES = {
     "36": "countdown",
     "37": "thermostat",
     "38": "diagnostics",
+    "41": "stopwatch",
 }
 
 # layout.json has no text alignment (the generator's "xcen"), and before 0.10.0 no text colour role ("fg").

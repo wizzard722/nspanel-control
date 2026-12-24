@@ -384,14 +384,16 @@ class NSPanelCoordinator:
     def _panel_device_ids(self) -> list[str]:
         return [device.id for device in dr.async_get(self.hass).devices.values() if device.model in DEVICE_MODELS]
 
+    def _service(self, action: str) -> str:
+        """ESPHome names a device's actions with "-" in its name as "_" (nspanel-dev -> esphome.nspanel_dev_...)."""
+        return f"{(self._prefix or '').replace('-', '_')}_{action}"
+
     async def _call(self, action: str, data: dict[str, Any], delay_ms: int | None = None) -> None:
         prefix = self._prefix
         if not prefix:
             return
         try:
-            # ESPHome names a device's actions with "-" in its name as "_" (nspanel-dev -> esphome.nspanel_dev_...)
-            service = f"{prefix.replace('-', '_')}_{action}"
-            await self.hass.services.async_call("esphome", service, data, blocking=True)
+            await self.hass.services.async_call("esphome", self._service(action), data, blocking=True)
         except HomeAssistantError as err:
             _LOGGER.warning("NSPanel %s: action %s failed: %s", prefix, action, err)
             self._record("action_failed", f"{action}: {err}", error=True)

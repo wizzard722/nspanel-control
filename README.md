@@ -338,7 +338,7 @@ What the integration does for it:
   graph behind each home value.
 - **Custom firmware card** in the editor: theme by name (`default-dark`, `graphite`, and for the white panel
   `linen`, `frost`, `sage`, `light`, `light-blue`, `sand`) or own colours, language, brightness by day and night,
-  screen off, clock screensaver, back to home, kitchen timer, thermostat relay and temperature offset, alarm
+  screen off, clock screensaver, back to home, kitchen timer, stopwatch, thermostat relay and temperature offset, alarm
   entity with exit and entry delay.
 - **Alarm**: the panel's keypad arms and disarms the chosen alarm; the code goes straight to the alarm and is never
   stored or logged. Arming and entry show a countdown.

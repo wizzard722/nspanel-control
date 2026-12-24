@@ -15,7 +15,7 @@ from .settings import is_entity
 CONF_ALARM = "custom_alarm_entity"
 CONF_EXIT_S = "custom_alarm_exit_s"  # seconds of the countdown while arming
 CONF_ENTRY_S = "custom_alarm_entry_s"  # seconds of the countdown while pending (after a trigger)
-CONF_NIGHT_ALARM = "custom_night_alarm"  # night brightness while the alarm is armed home or night
+CONF_NIGHT_ALARM = "custom_night_alarm"  # dim while the alarm is armed home or night
 DEFAULT_DELAY_S = 30
 MODES = 4
 
@@ -88,10 +88,13 @@ def alarm_entity(settings: Mapping[str, Any]) -> str:
     return str(entity) if is_entity(entity) and str(entity).startswith("alarm_control_panel.") else ""
 
 
-def dims(settings: Mapping[str, Any], get_state: Callable[[str], str | None]) -> bool:
-    """Whether the alarm asks for the night brightness now, whatever the time."""
+def dims(settings: Mapping[str, Any], get_state: Callable[[str], str | None]) -> bool | None:
+    """Whether the alarm dims the screen now, whatever the time; None while its state is not known."""
     entity = alarm_entity(settings) if settings.get(CONF_NIGHT_ALARM) else ""
-    return bool(entity) and get_state(entity) in ("armed_home", "armed_night")
+    if not entity:
+        return False
+    state = get_state(entity)
+    return None if state in (None, "unavailable", "unknown") else state in ("armed_home", "armed_night")
 
 
 def _language(language: str) -> str:

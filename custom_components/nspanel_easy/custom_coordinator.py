@@ -236,6 +236,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             self._decimals,
             self._room(),
             self._format if tiles else None,
+            bool(ca.dims(cfg, self._state)) and not self._has_action("night_now"),
         )
         for action, data in calls[:-1]:  # config_done last, after the pages
             await self._call(action, data, 0)
@@ -253,8 +254,10 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         if alarm := ca.alarm_entity(cfg):
             await self._call(*self._alarm_call(alarm), 0)
         stopwatch = cf.stopwatch_call(cfg)
-        if self.hass.services.has_service("esphome", self._service(stopwatch[0])):
+        if self._has_action(stopwatch[0]):
             await self._call(*stopwatch, 0)
+        if self._has_action("night_now") and (dimmed := ca.dims(cfg, self._state)) is not None:
+            await self._call("night_now", {"enabled": dimmed}, 0)
         await self._send_wakeups(force=True)
         await self._call(*calls[-1], 0)
         self._track_states(cfg, weather)
@@ -266,7 +269,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
 
     def _has_tiles(self) -> bool:
         """Firmware 0.12.0 and newer; older panels keep getting what they know."""
-        return self.hass.services.has_service("esphome", self._service(cs.FEATURE_ACTION))
+        return self._has_action(cs.FEATURE_ACTION)
 
     async def _send_tile_texts(self, cfg: Mapping[str, Any], entity: str = "") -> None:
         """The second lines of the tiles (of one entity, or all) and the names of the home values."""
@@ -300,6 +303,10 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             name,
             show,
         )
+
+    def _has_action(self, action: str) -> bool:
+        """Whether the panel's firmware is new enough for an action."""
+        return self.hass.services.has_service("esphome", self._service(action))
 
     # ----- details page (firmware ADR 0028) -----
 
@@ -480,7 +487,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
 
     async def _push_wakeups(self, force: bool) -> None:
         """The alarm clocks page, when it changed; `force` when the panel can show something else than was sent."""
-        if not self.hass.services.has_service("esphome", self._service("wakeups")):
+        if not self._has_action("wakeups"):
             return  # firmware before 0.13.0
         room = await self._alarm_clocks() if self.settings.get(cw.CONF_WAKEUPS) else None
         calls = cw.list_calls(room, self._language())
@@ -784,9 +791,12 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         if entity == ca.alarm_entity(cfg):
             await self._call(*self._alarm_call(entity), 0)
             # An unavailable alarm keeps the brightness, so a restart at night does not light up the room.
-            if cfg.get(ca.CONF_NIGHT_ALARM) and self._state(entity) not in (None, *cf.UNAVAILABLE):
-                relays = panel_entities(self.hass, self.device_id, cfg)
-                await self._call(*cf.settings_call(cfg, relays, self._state, self._has_tiles()), 0)
+            if cfg.get(ca.CONF_NIGHT_ALARM) and (dimmed := ca.dims(cfg, self._state)) is not None:
+                if self._has_action("night_now"):
+                    await self._call("night_now", {"enabled": dimmed}, 0)
+                else:
+                    relays = panel_entities(self.hass, self.device_id, cfg)
+                    await self._call(*cf.settings_call(cfg, relays, dimmed, self._has_tiles()), 0)
             if (countdown := ca.countdown_call(self._state(entity), cfg, self._language())) is not None:
                 await self._call(*countdown, 0)
             if self._state(entity) == "triggered":

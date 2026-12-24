@@ -79,17 +79,20 @@ def test_feature_calls() -> None:
 def test_dims() -> None:
     house = {"custom_alarm_entity": "alarm_control_panel.house"}
     on = {**house, "custom_night_alarm": True, "custom_brightness": 90, "custom_night_brightness": 15}
-    for settings, state, brightness in (
-        (on, "armed_home", 15),
-        (on, "armed_night", 15),
-        (on, "armed_away", 90),
-        (on, "disarmed", 90),
-        (on, "triggered", 90),
-        (on, None, 90),
-        ({**on, "custom_night_alarm": False}, "armed_home", 90),
-        ({**on, "custom_alarm_entity": ""}, "armed_home", 90),
+    for settings, state, dimmed in (
+        (on, "armed_home", True),
+        (on, "armed_night", True),
+        (on, "armed_away", False),
+        (on, "disarmed", False),
+        (on, "triggered", False),
+        (on, "unavailable", None),
+        (on, None, None),
+        ({**on, "custom_night_alarm": False}, "armed_home", False),
+        ({**on, "custom_alarm_entity": ""}, "armed_home", False),
     ):
-        assert cf.settings_call(settings, None, lambda _e, s=state: s)[1]["brightness"] == brightness
+        assert ca.dims(settings, lambda _e, s=state: s) is dimmed
+    assert cf.settings_call(on, None, True)[1]["brightness"] == 15
+    assert cf.settings_call(on)[1]["brightness"] == 90
 
 
 async def test_screen_dims_while_armed_home(
@@ -118,6 +121,29 @@ async def test_screen_dims_while_armed_home(
         hass.states.async_set(alarm, state)
         await hass.async_block_till_done()
         assert custom_calls["settings"][-1].data["brightness"] == brightness
+
+    # Firmware with night_now: the brightness in settings stays the day's, also while the alarm is armed
+    night_now = async_mock_service(hass, "esphome", f"{PREFIX}_night_now")
+    hass.states.async_set(alarm, "armed_night")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert [c.data for c in night_now] == [{"enabled": True}]
+    assert custom_calls["settings"][-1].data["brightness"] == 100
+    await store.async_update_settings("p1", {"custom_brightness": 80})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert custom_calls["settings"][-1].data["brightness"] == 80
+    assert [c.data["enabled"] for c in night_now] == [True, True]
+    hass.states.async_set(alarm, "unavailable")
+    await store.async_update_settings("p1", {"custom_brightness": 70})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert custom_calls["settings"][-1].data["brightness"] == 70
+    assert len(night_now) == 2  # the panel keeps what it has
+    hass.states.async_set(alarm, "disarmed")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert night_now[-1].data == {"enabled": False}
+    hass.states.async_set(alarm, "armed_home")
+    await store.async_update_settings("p1", {"custom_night_alarm": False})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert night_now[-1].data == {"enabled": False}
 
 
 ALARM_ACTIONS = ("alarm", "alarm_open", "countdown", "countdown_cancel", "timer_page", "thermostat", "calibration")

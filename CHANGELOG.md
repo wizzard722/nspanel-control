@@ -25,6 +25,11 @@
 - Custom firmware: the default theme is `graphite`, the dark colours of the mockups, instead of dark blue. A panel
   without a theme of its own changes colour; *Dark blue* can still be picked.
 
+**Changed**
+- Custom firmware: from firmware 0.12.4, which is not released yet, dimming with the alarm uses the panel's own entity
+  *Display brightness dimmed* instead of the night brightness of the profile, and leaves *Display brightness* alone.
+  Older firmware still dims to the night brightness. The night times use the night brightness on all firmware.
+
 **Fixed**
 - A ringing RoomControl alarm clock now also shows its message when Home Assistant has no area for the room's
   RoomControl device, and when the clock was added after the panel got its configuration.

@@ -586,6 +586,9 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         if (url := custom_release.tft_url(self.hass)) is None:
             return "no_url"
         if await custom_release.async_fetch(self.hass, custom_release.CUSTOM_REF) is None:
+            self._record(
+                "display", f"no file for {custom_release.CUSTOM_REF}: not released yet, or no internet", error=True
+            )
             return "download_failed"
         await self._call("upload_tft", {"url": url}, 0)
         self._record("display", f"upload {custom_release.CUSTOM_REF}")

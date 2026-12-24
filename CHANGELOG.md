@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## v0.34.0b1 – Test version for firmware 0.13.2
+
+This is a pre-release to try with custom firmware 0.13.2. The Marketplace offers it only with the *Pre-release* switch
+of this repository on. Make a backup of Home Assistant first: going back to v0.33.0 is restoring it.
 
 **New**
 - **The screens of the mockups** on panels with custom firmware 0.12.0 (ADR 0035): tiles with a second line
@@ -10,25 +13,24 @@
 - The preview and *Now on the panel* draw those screens: home, the home buttons, the button pages, climate and media,
   with the cross that goes back to home.
 - A home value and a climate page value can have a name of their own (custom firmware).
-- Custom firmware panels get the display file of firmware release v0.13.0; the HMI editor follows its layout.
+- Custom firmware panels get the display file of firmware release v0.13.2; the HMI editor follows its layout.
 - The mockups are in `docs/mockups/`, and the preview and *Now on the panel* draw the housing like them: the real
   sizes, with the two flat buttons (ADR 0033).
 - Custom firmware: a switch in the *Custom firmware* card puts the stopwatch page on the panel. It needs firmware
-  0.13.0, which is not released yet; older firmware ignores it.
+  0.13.0; older firmware ignores it.
 - Custom firmware: a switch in the *Custom firmware* card puts the RoomControl alarm clocks of the panel's room on the
   panel (ADR 0036): switch them on or off, change time, days, light, music and curtains, or add one. It needs firmware
-  0.13.0 and a RoomControl with alarm clock actions, which are both not released yet.
+  0.13.0 and RoomControl 5.14.0.
 - **RoomControl fills free pages by itself** on panels with the custom firmware (ADR 0037): the panel's room, the modes
   of the house, the room's thermostat, and air conditioners, energy and a message when there is smoke. Choose it once for all panels in the
   *General* tab; a profile or panel can differ. Your own pages stay as they are. *Coming up*, *Everything in order?*,
-  taking over a room, the air conditioners and *All safe* appear once RoomControl offers them, which no release does
-  yet.
+  taking over a room, the air conditioners and *All safe* need RoomControl 5.14.0.
 - Five themes with a background picture for the custom firmware (ADR 0038): canal houses at night, polder at sunset,
   horizon, contour lines, and dunes for the white panel. The picture is on home and the button pages. It needs
-  firmware 0.13.2, which is not released yet; older firmware shows only the colours.
+  firmware 0.13.2; older firmware shows only the colours.
 - A closed door or locked lock on home gets a darker green on light themes, where the old one was hard to read.
 - Custom firmware: a tap on a select shows its options.
-- With custom firmware 0.13.1, which is not released yet, buttons for the panel's own relays keep working without Home
+- With custom firmware 0.13.1, buttons for the panel's own relays keep working without Home
   Assistant, and an open details or graph page gets its values again after a restart of Home Assistant.
 - The preview and *Now on the panel* draw the kitchen timer of firmware 0.13.0, with wheels for hours, minutes and
   seconds, the stopwatch and the list of alarm clocks. A tap there on *On* or *Off* switches a clock.
@@ -36,11 +38,11 @@
 **Changed**
 - Custom firmware: the default theme is `graphite`, the dark colours of the mockups, instead of dark blue. A panel
   without a theme of its own changes colour; *Dark blue* can still be picked.
-
-**Changed**
-- Custom firmware: from firmware 0.12.4, which is not released yet, dimming with the alarm uses the panel's own entity
+- Custom firmware: from firmware 0.12.4, dimming with the alarm uses the panel's own entity
   *Display brightness dimmed* instead of the night brightness of the profile, and leaves *Display brightness* alone.
   Older firmware still dims to the night brightness. The night times use the night brightness on all firmware.
+- *Upload display* says so when the display file cannot be downloaded, for example because that firmware is not
+  released yet.
 
 **Fixed**
 - A custom firmware panel that was offline, or that connects after Home Assistant started, gets its current states again,

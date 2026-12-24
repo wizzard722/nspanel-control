@@ -8,7 +8,7 @@
  * and the profile, panel, preview and diagnostics commands listed in the README.
  */
 
-const VERSION = "0.33.0";
+const VERSION = "0.34.0b1";
 // What a panel with the custom firmware can show of RoomControl (custom_roompages.py), and the general choice.
 const ROOMCONTROL_PARTS = ["room", "house", "climate", "energy", "upcoming", "departure", "smoke"];
 let roomControlDefault = [];
@@ -142,6 +142,7 @@ const TEXTS = {
     display_hint: "Custom firmware: put the display file on the panels, served by Home Assistant.",
     display_started: "Display upload started on {ok} of {n} panel(s) (NSPanel Easy panels use their own button).",
     display_mismatch: "{n} refused: the display file is for firmware {tag}, and with other firmware the screen can stay dark. Install firmware {tag} first; if the panel's firmware is newer, update this integration.",
+    display_download: "{n} not started: the display file of firmware {tag} could not be downloaded from GitHub. It may not be released yet, or Home Assistant has no internet.",
     build_title: "Firmware",
     build_hint: "Builds the firmware in the ESPHome Device Builder and installs it on the panel over Wi-Fi, with progress. The panel restarts afterwards.",
     build_log: "Last lines of output",
@@ -319,6 +320,7 @@ const TEXTS = {
     display_hint: "Eigen firmware: zet het schermbestand op de panelen, geleverd door Home Assistant.",
     display_started: "Scherm-upload gestart op {ok} van {n} paneel/panelen (NSPanel Easy-panelen hebben een eigen knop).",
     display_mismatch: "{n} geweigerd: het schermbestand hoort bij firmware {tag}, en met andere firmware kan het scherm donker blijven. Installeer eerst firmware {tag}; is de firmware van het paneel nieuwer, werk dan deze integratie bij.",
+    display_download: "{n} niet gestart: het schermbestand van firmware {tag} kon niet van GitHub gehaald worden. Misschien is het nog niet uitgebracht, of heeft Home Assistant geen internet.",
     build_title: "Firmware",
     build_hint: "Bouwt de firmware in de ESPHome Device Builder en installeert die via wifi op het paneel, met voortgang. Het paneel herstart daarna.",
     build_log: "Laatste regels van de uitvoer",
@@ -643,9 +645,11 @@ class NSPanelEasyPanel extends HTMLElement {
       const { results, release } = await this._hass.connection.sendMessagePromise({ type: "nspanel_easy/panel/display/upload", entry_ids: entryIds });
       this._results = results;
       const count = (result) => Object.values(results).filter((r) => r === result).length;
-      const refused = count("firmware_mismatch");
-      const started = this._t("display_started", { ok: count("started"), n: entryIds.length });
-      this._toast(refused ? `${started} ${this._t("display_mismatch", { n: refused, tag: release })}` : started);
+      const lines = [this._t("display_started", { ok: count("started"), n: entryIds.length })];
+      for (const [result, key] of [["firmware_mismatch", "display_mismatch"], ["download_failed", "display_download"]]) {
+        if (count(result)) lines.push(this._t(key, { n: count(result), tag: release }));
+      }
+      this._toast(lines.join(" "));
       this._renderBody();
     } catch (err) {
       this._toast(this._t("save_failed", { error: err?.message || err?.code || err }));

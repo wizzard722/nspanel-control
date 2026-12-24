@@ -2,6 +2,8 @@ name: Release
 
 # A release is made for the version in manifest.json when it has no release yet.
 # Bump the version and add its section to CHANGELOG.md on main to release.
+# A version with a "b" (0.34.0b1) becomes a pre-release: run this workflow by hand on the branch it is on, main stays
+# as it is. The Marketplace offers it only with the repository's Pre-release switch on.
 # The section's heading ("## vX.Y.Z – Short name") is the release title, as in RoomControl.
 on:
   push:
@@ -47,4 +49,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
-        run: gh release create "$TAG" nspanel_easy.zip --target "$GITHUB_SHA" --title "$(cat title.txt)" --notes-file notes.md
+        run: |
+          pre=""; case "$TAG" in *b*) pre="--prerelease" ;; esac
+          gh release create "$TAG" nspanel_easy.zip --target "$GITHUB_SHA" --title "$(cat title.txt)" --notes-file notes.md $pre

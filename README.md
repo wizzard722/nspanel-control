@@ -105,7 +105,7 @@ integration entry only points there. Settings belong to a profile; a panel can h
 | | Own thermostat regulates on the reference | The panel's thermostat (Climate add-on) uses the reference directly. |
 | | Relay 1/2 entity, Own thermostat entity | Only when the panel's entities were renamed and are not recognised. |
 | Tapping a button | A tap | *Switch*, or *open the details page when there is something to adjust*. A long press always opens the details page. |
-| QR code | Title, Fixed value, Entity, Button on the home page | The QR code page; the entity's value goes before the fixed value. The button (custom firmware 0.13.6) shows the title next to a QR icon and opens the page; from firmware 0.13.8 the page is then no longer one of the swipe pages. |
+| QR code | Title, Fixed value, Entity, Button on the home page | The QR code page; the entity's value goes before the fixed value. The button (custom firmware 0.13.6) shows the title next to a QR icon and opens the page; from firmware 0.13.9 the page is then no longer one of the swipe pages. |
 | Utilities page | Icon on the home page, title, icon, cursor width | The utilities (energy) page and its icon on the home page. |
 | Utilities: grid, home, group 1–6 | Label, icon, value 1 and 2, colour, flow direction | Each group shows two values; the flow line moves with the sign of its reference sensor. |
 | Screensaver | Time while sleeping, font size, colours | What the panel shows while it sleeps. |
@@ -346,6 +346,8 @@ What the integration does for it:
   language, brightness by day and night,
   screen off, clock screensaver, back to home, kitchen timer, stopwatch, alarm clocks, thermostat relay and
   temperature offset, media player, alarm entity with exit and entry delay.
+- **Dimming**: slide up or down over the button of a lamp that can dim (ADR 0039). A slide over any other button works as
+  everywhere on the page. A button that asks for a confirmation does not dim. It needs firmware 0.13.11.
 - **Alarm**: the panel's keypad arms and disarms the chosen alarm; the code goes straight to the alarm and is never
   stored or logged. Arming and entry show a countdown.
 - **Messages**: `nspanel_easy.notify` (below) with priority, sound, an action button and the

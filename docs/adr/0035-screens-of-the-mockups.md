@@ -28,7 +28,7 @@ new actions to fill them: `slot_info`, `home_value_label`, `climate` and `media`
   stopped stopwatch; its event has whole seconds, so the drawing does too.
 - 2026-12-24, firmware 0.13.6: the climate page is no longer one of the sideways pages; a swipe down opens it and a
   swipe up closes it. Older panels keep it between the sideways pages.
-- 2026-12-24, firmware 0.13.8: with its button on home, the QR code page is not one of the sideways pages either. The
+- 2026-12-24, firmware 0.13.9: with its button on home, the QR code page is not one of the sideways pages either. The
   preview tells such changes apart by the firmware version of the panel.
 - `graphite` has the colours that are compiled into the display.
 

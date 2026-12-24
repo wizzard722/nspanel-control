@@ -6,6 +6,10 @@
 - Custom firmware: a button on the home page that opens the QR code, with a QR icon and the title of the code. Switch it
   on in the *QR code* card. It needs firmware 0.13.5; older firmware ignores it.
 
+**Changed**
+- The preview and *Now on the panel* follow firmware 0.13.5: swiping sideways no longer passes the thermostat. Swipe
+  down for it and up to go back. Panels on older firmware keep it between the other pages.
+
 ## v0.34.0b1 – Test version for firmware 0.13.2
 
 This is a pre-release to try with custom firmware 0.13.2. The Marketplace offers it only with the *Pre-release* switch

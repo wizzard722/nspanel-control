@@ -37,13 +37,16 @@ const WEATHER_PAGES = ["weather01", "weather02", "weather03", "weather04", "weat
 // The preview's page buttons: the swipe pages, then the pages opened from the home page.
 const PV_TABS = [...PV_PAGES, "weather01", "climate", "utilities", "qrcode", "screensaver"];
 /** The page a swipe goes to: weather pages swipe among themselves, the others like the panel's main pages. */
-const swipeTarget = (current, step, pages) => {
+const swipeTarget = (current, step, all, pull) => {
+  const pages = all?.filter((page) => page !== pull); // a swipe down opens that one
   // "pages": the pages drawn for a panel with the custom firmware; from another page a swipe goes home.
   if (pages && !pages.includes(current)) return pages[0];
   const ring = pages || (WEATHER_PAGES.includes(current) ? WEATHER_PAGES : PV_PAGES);
   const index = Math.max(ring.indexOf(current), 0);
   return ring.includes(current) ? ring[(index + step + ring.length) % ring.length] : current;
 };
+/** The page after a swipe up or down on the custom firmware, or null: down opens "pull", up closes it again. */
+const pullTarget = (current, down, pull, from) => (!pull || down === (current === pull) ? null : down ? pull : from || "home");
 const SWIPE_MIN = 40; // px
 const HOLD_MS = 600; // a press this long is a hold (long click), as on the panel
 
@@ -819,7 +822,20 @@ class NSPanelEasyPanel extends HTMLElement {
     const live = this._live;
     if (!live?.data?.online) return;
     const current = live.page || live.data.render?.page || live.data.page || "home";
-    live.page = swipeTarget(current, step, live.data.pages);
+    live.page = swipeTarget(current, step, live.data.pages, live.data.pull);
+    live.note = "";
+    this._loadLive();
+  }
+
+  /** Swipe up or down on the drawn screen: the climate page. */
+  _livePull(down) {
+    const live = this._live;
+    if (!live?.data?.online) return;
+    const current = live.page || live.data.render?.page || live.data.page || "home";
+    const page = pullTarget(current, down, live.data.pull, live.from);
+    if (!page) return;
+    live.from = current;
+    live.page = page;
     live.note = "";
     this._loadLive();
   }
@@ -889,7 +905,7 @@ class NSPanelEasyPanel extends HTMLElement {
       screen = `<div class="pv-screen live-off"><ha-icon icon="mdi:monitor-off"></ha-icon></div>`;
       note = d.error === "layout"
         ? this._t("live_layout")
-        : this._t(d.page === "screensaver" ? "live_sleeping" : "live_unsupported", { page: this._pageName(d.page || "") });
+        : this._t(!live.page && d.page === "screensaver" ? "live_sleeping" : "live_unsupported", { page: this._pageName(live.page || d.page || "") });
     } else if (d) {
       screen = screenSvg(d.render, true);
       note = live.page
@@ -984,6 +1000,10 @@ class NSPanelEasyPanel extends HTMLElement {
       const dy = ev.clientY - press.y;
       if (Math.abs(dx) >= SWIPE_MIN && Math.abs(dx) > Math.abs(dy)) {
         this._liveSwipe(dx < 0 ? 1 : -1);
+        return;
+      }
+      if (Math.abs(dy) >= SWIPE_MIN) {
+        this._livePull(dy > 0);
         return;
       }
       if (Math.abs(dx) > 10 || Math.abs(dy) > 10) return;
@@ -3685,6 +3705,14 @@ class NSPanelEasyEditor extends HTMLElement {
         if (!start) return;
         const dx = ev.clientX - start.x;
         const dy = ev.clientY - start.y;
+        if (Math.abs(dy) >= SWIPE_MIN && Math.abs(dy) > Math.abs(dx)) {
+          const page = pullTarget(this._pvPage, dy > 0, this._pv.now?.pull, this._pvFrom);
+          if (!page) return;
+          this._swiped = true;
+          this._pvFrom = this._pvPage;
+          this._setPvPage(page);
+          return;
+        }
         if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < Math.abs(dy)) return;
         this._swiped = true; // not a tap: the click that follows opens nothing
         this._swipePage(dx < 0 ? 1 : -1);
@@ -3694,7 +3722,7 @@ class NSPanelEasyEditor extends HTMLElement {
 
   /** Next (+1) or previous (-1) page, wrapping around like the panel. */
   _swipePage(step) {
-    this._setPvPage(swipeTarget(this._pvPage, step, this._pv.now?.pages));
+    this._setPvPage(swipeTarget(this._pvPage, step, this._pv.now?.pages, this._pv.now?.pull));
   }
 
   _setPvPage(page) {

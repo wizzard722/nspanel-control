@@ -33,6 +33,12 @@
     59
    ]
   ],
+  "qr": [
+   298,
+   179,
+   134,
+   59
+  ],
   "grid": [
    [
     12,
@@ -449,6 +455,34 @@
      "txt": ""
     },
     {
+     "name": "qr_icon",
+     "type": "text",
+     "x": 302,
+     "y": 192,
+     "w": 34,
+     "h": 34,
+     "font": "Icons32",
+     "touch": false,
+     "bco": "#080c10",
+     "bg": "bg",
+     "fg": "text",
+     "txt": ""
+    },
+    {
+     "name": "qr_label",
+     "type": "text",
+     "x": 338,
+     "y": 197,
+     "w": 90,
+     "h": 24,
+     "font": "Inter20",
+     "touch": false,
+     "bco": "#080c10",
+     "bg": "bg",
+     "fg": "text",
+     "txt": ""
+    },
+    {
      "name": "t_hwl",
      "type": "text",
      "x": 14,
@@ -620,6 +654,20 @@
      "name": "m_v5",
      "type": "hotspot",
      "x": 156,
+     "y": 179,
+     "w": 134,
+     "h": 59,
+     "font": null,
+     "touch": true,
+     "bco": null,
+     "bg": null,
+     "fg": null,
+     "txt": ""
+    },
+    {
+     "name": "m_qr",
+     "type": "hotspot",
+     "x": 298,
      "y": 179,
      "w": 134,
      "h": 59,

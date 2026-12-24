@@ -89,7 +89,7 @@ PAGE_NAMES = {
 # shortcut: these follow tools/gen_pages.py by hand, drop them once layout.json has it.
 _RIGHT = re.compile(r"t_temp_out|t_status|t_hr\dv|t_mlen|t_mvol")
 _CENTER = re.compile(r"g\d[jmk]|t_h(label|set|now)|t_t[hms][02]?|t_tc\d|t_s(time|state)|b_w\w+")
-_LEFT_ICON = re.compile(r"g\di")
+_LEFT_ICON = re.compile(r"g\di|qr_icon")
 _BOLD = ("Inter20", "Inter26", "Inter44", "Inter60", "Inter110")  # drawn semi-bold (the firmware's make_fonts.py)
 _ROLE_KEYS = {
     "bg": "background",
@@ -112,9 +112,6 @@ _WAKEUP_TEXTS = {
     "nl": {"title": "Wekkers", "new": "Nieuwe wekker", "on": "Aan", "off": "Uit"},
     "en": {"title": "Alarm clocks", "new": "New alarm clock", "on": "On", "off": "Off"},
 }
-# The QR code button on home, on the tile place that the values never use.
-# shortcut: placed by hand, take it from layout.json once the pinned firmware has the button (0.13.5).
-QR_BUTTON = (298, 179, 134, 59)
 ART_COLOR = 0x7D7C  # the note on the media page
 
 DAYS = {
@@ -170,7 +167,10 @@ def _part(page: str) -> int:
 
 
 def live_pages(settings: Mapping[str, Any], panel: Mapping[str, Any] | None = None) -> list[str]:
-    """The drawn pages in the page ring that the panel has with these settings."""
+    """The drawn pages in the page ring that the panel has with these settings.
+
+    The climate page is only in it on firmware before 0.13.5 (the panel's "climate_in_ring"); see pull_page.
+    """
     used = {(page, (slot - 1) // TILES) for page, slot, _button in cf.used_slots(settings)}
     pages = ["home"]
     for page, number in GRIDS.items():
@@ -185,20 +185,27 @@ def live_pages(settings: Mapping[str, Any], panel: Mapping[str, Any] | None = No
     clocks = (panel or {}).get(WAKEUPS, [])  # None: RoomControl does not know the panel's room
     if settings.get(cw.CONF_WAKEUPS) and clocks is not None:
         pages += WAKEUP_PAGES[: max(1, -(-len(clocks) // WAKEUP_ROWS))]
-    if cs.ring_climate(settings, panel or {}):
+    if (panel or {}).get("climate_in_ring") and cs.ring_climate(settings, panel or {}):
         pages.append("climate")
     if cs.media_entity(settings):
         pages.append("media")
     return pages
 
 
+def pull_page(settings: Mapping[str, Any], panel: Mapping[str, Any]) -> str | None:
+    """The page a swipe down opens, when it is not one of the sideways pages (firmware 0.13.5)."""
+    return "climate" if not panel.get("climate_in_ring") and cs.ring_climate(settings, panel) else None
+
+
 def editor_pages(settings: Mapping[str, Any]) -> list[str]:
     """The pages to choose from in the editor: also the button pages that are still empty."""
     live = live_pages(settings)
-    return [page for page in PAGES if page in live or page in BUTTON_PAGES]
+    return [page for page in PAGES if page in live or page in BUTTON_PAGES or page == pull_page(settings, {})]
 
 
-def _ring(settings: Mapping[str, Any], drawn: list[str], weather: str, qrcode_value: str) -> list[str]:
+def _ring(
+    settings: Mapping[str, Any], drawn: list[str], weather: str, qrcode_value: str, climate: bool = False
+) -> list[str]:
     """Every page in the page ring, in the panel's order, also those that are not drawn: they count for the dots."""
     buttons = [page for page in drawn if page == "home" or page.removesuffix(SECOND) in GRIDS]
     return [
@@ -207,7 +214,7 @@ def _ring(settings: Mapping[str, Any], drawn: list[str], weather: str, qrcode_va
         *["weather"] * bool(weather),
         *["utilities"] * bool(utilities_enabled(settings)),
         *[page for page in drawn if page in (TIMER, STOPWATCH, *WAKEUP_PAGES)],
-        *["thermostat"] * bool(settings.get(cf.CONF_THERMOSTAT_RELAY)),
+        *["thermostat"] * bool(climate and settings.get(cf.CONF_THERMOSTAT_RELAY)),
         *[page for page in drawn if page in ("climate", "media")],
         *["alarm"] * bool(ca.alarm_entity(settings)),
         *["qrcode"] * bool(cf.qrcode_call(settings, qrcode_value)[1]["value"]),
@@ -227,7 +234,11 @@ def remote_component(page: str, name: str) -> str | None:
     if name == "t_top":
         return None if page == "home" else "page:home"
     if page == "home":
-        return {"t_hwl": "hw_bt_left", "t_hwr": "hw_bt_right", "qr": "page:qrcode"}.get(name)
+        return {
+            "t_hwl": "hw_bt_left",
+            "t_hwr": "hw_bt_right",
+            **dict.fromkeys(("qr", "qr_icon", "qr_label"), "page:qrcode"),
+        }.get(name)
     if page.removesuffix(SECOND) in GRIDS and (match := re.fullmatch(r"g(\d)[a-z]?", name)):
         return f"button0{int(match[1]) + _part(page) * TILES}"
     return None
@@ -358,11 +369,9 @@ class _Screen:
         return [tile[0] for tile in tiles]
 
     def qr_button(self, icon: str, label: str) -> None:
-        x, y, w, h = QR_BUTTON
-        self.box("qr", QR_BUTTON, 8, self.color["tile"], self.color["nav"])
-        text = {"name": "qr", "y": y, "h": h, "color": rgb565_hex(self.color["text"]), "align": "left"}
-        self.items.append({**text, "x": x + 8, "w": 32, "size": 32, "icon": glyph_icon(icon) or "mdi:qrcode"})
-        self.items.append({**text, "x": x + 45, "w": w - 51, "size": 20, "text": label, "bold": True})
+        self.box("qr", self.tiles["qr"], 8, self.color["tile"], self.color["nav"])  # type: ignore[arg-type]
+        self.text("qr_icon", icon or icon_char("mdi:qrcode"))
+        self.text("qr_label", label)
 
     def grid(self, slots: Mapping[int, dict[str, Any]], part: int) -> None:
         color = self.color
@@ -532,7 +541,7 @@ def _links(
         return links
     links = {name: {"card": "datetime"} for name in ("t_time", "t_date")}
     links["i_weather"] = {"card": "home", "entity": entity["weather"]}
-    links["qr"] = {"card": "qrcode"}
+    links |= {name: {"card": "qrcode"} for name in ("qr", "qr_icon", "qr_label")}
     links["t_temp_out"] = {"card": "home", "entity": entity["outdoor"]}
     links["t_status"] = {"card": "home", "entity": entity["weather"]}
     for number, value in enumerate(tiles, start=1):
@@ -594,7 +603,8 @@ async def async_render(
     theme = cf.theme(settings)
     language = str(settings.get(cf.CONF_LANGUAGE) or "en")
     qrcode = cf.qrcode_entity(settings)
-    ring = _ring(settings, live_pages(settings, panel), weather, (get_state(qrcode) or "") if qrcode else "")
+    code = (get_state(qrcode) or "") if qrcode else ""
+    ring = _ring(settings, live_pages(settings, panel), weather, code, bool(panel.get("climate_in_ring")))
     shown = ring.index(page) if page in ring else -1
     total = len(ring)
     tiles: list[int] = []
@@ -671,7 +681,7 @@ async def async_render(
             )
             tiles = screen.home(panel_state, own, "Binnen" if language == "nl" else "Indoor", (left, right))
             button = cf.qrcode_button_call(settings)[1]
-            if button["enabled"] and "qrcode" in ring:
+            if button["enabled"] and "qrcode" in ring and not panel.get("climate_in_ring"):
                 screen.qr_button(button["icon"], button["label"])
             screen.top(panel_state["texts"].get("room", ""), total, shown, len(panel_state["chips"]))
         else:

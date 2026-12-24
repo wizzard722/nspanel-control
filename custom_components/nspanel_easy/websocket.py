@@ -525,6 +525,7 @@ async def ws_preview_render(hass: HomeAssistant, connection: ActiveConnection, m
         )
         if isinstance(coordinator := getattr(source, "runtime_data", None), CustomPanelCoordinator):
             own["wakeups"] = coordinator.wakeups or []
+            own["climate_in_ring"] = coordinator.climate_in_ring
         page = msg["page"] if msg["page"] in custom_preview.editor_pages(settings) else "home"
         try:
             render = await custom_preview.async_render(hass, settings, page, panel=own)
@@ -532,7 +533,8 @@ async def ws_preview_render(hass: HomeAssistant, connection: ActiveConnection, m
             connection.send_error(msg["id"], "unavailable", str(err))
             return
         pages = custom_preview.editor_pages(settings)
-        connection.send_result(msg["id"], {**render, "firmware": firmware, "firmwares": firmwares, "pages": pages})
+        shown = {"firmware": firmware, "firmwares": firmwares, "pages": pages}
+        connection.send_result(msg["id"], {**render, **shown, "pull": custom_preview.pull_page(settings, own)})
         return
     data = await async_get_preview_data(hass)
     panel: dict[str, Any] = {}
@@ -563,9 +565,11 @@ async def _custom_live(
     panel["room"] = _room(hass, entry)
     if isinstance(entry.runtime_data, CustomPanelCoordinator):
         panel["wakeups"] = entry.runtime_data.wakeups
+        panel["climate_in_ring"] = entry.runtime_data.climate_in_ring
     result["pages"] = custom_preview.live_pages(settings, panel)
+    result["pull"] = custom_preview.pull_page(settings, panel)
     opened = str(getattr(entry.runtime_data, "details_entity", None) or "")  # a page opened from a tile
-    if page == "climate" and page not in result["pages"] and not opened.startswith("climate."):
+    if page == "climate" and page not in (*result["pages"], result["pull"]) and not opened.startswith("climate."):
         page = result["page"] = "thermostat"  # the thermostat on the panel itself has the same number
     if (shown := asked or page or "home") in custom_preview.PAGES:
         if isinstance(entry.runtime_data, CustomPanelCoordinator):

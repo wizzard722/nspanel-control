@@ -553,6 +553,7 @@ async def _custom_live(
     if (shown := asked or page or "home") in custom_preview.PAGES:
         if isinstance(entry.runtime_data, CustomPanelCoordinator):
             panel["timer"] = entry.runtime_data.kitchen_timer
+            panel["stopwatch"] = entry.runtime_data.stopwatch
         if shown == page:
             panel["entity"] = opened
         try:

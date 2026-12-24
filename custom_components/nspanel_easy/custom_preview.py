@@ -2,8 +2,8 @@
 
 The places, fonts, theme roles and tiles come from the firmware's own ``layout/layout.json``; what is on the screen
 comes from the actions the integration sends to such a panel (``custom_firmware`` and ``custom_screens``), replayed
-here the way the firmware draws them (its ``draw_home``, ``draw_grid``, ``draw_timer``, ``draw_climate`` and
-``draw_media``).
+here the way the firmware draws them (its ``draw_home``, ``draw_grid``, ``draw_timer``, ``draw_stopwatch``,
+``draw_climate`` and ``draw_media``).
 """
 
 from __future__ import annotations
@@ -45,7 +45,9 @@ GRIDS = {"homebuttons": 0, **{page: number for number, page in enumerate(BUTTON_
 SECOND = "-2"
 TILES = 6
 TIMER = "timer"  # the kitchen timer page (firmware ADR 0032)
-PAGES = ("home", *(page + part for page in GRIDS for part in ("", SECOND)), TIMER, "climate", "media")  # those drawn
+STOPWATCH = "stopwatch"  # firmware ADR 0044
+# The pages that are drawn, in the order of the page ring
+PAGES = ("home", *(page + part for page in GRIDS for part in ("", SECOND)), TIMER, STOPWATCH, "climate", "media")
 
 # Page numbers in the firmware's page event (its docs/api.md) -> the integration's page names.
 PAGE_NAMES = {
@@ -67,13 +69,13 @@ PAGE_NAMES = {
     "37": "climate",
     "38": "diagnostics",
     "39": "media",
-    "41": "stopwatch",
+    "41": STOPWATCH,
 }
 
 # layout.json has no text alignment (the generator's "xcen").
 # shortcut: these follow tools/gen_pages.py by hand, drop them once layout.json has it.
 _RIGHT = re.compile(r"t_temp_out|t_status|t_hr\dv|t_mlen|t_mvol")
-_CENTER = re.compile(r"g\d[jmk]|t_h(label|set|now)|t_tleft|t_tstate|b_t\d")
+_CENTER = re.compile(r"g\d[jmk]|t_h(label|set|now)|t_t[hms][02]?|t_tc\d|t_s(time|state)")
 _LEFT_ICON = re.compile(r"g\di")
 _BOLD = ("Inter20", "Inter26", "Inter44", "Inter60", "Inter110")  # drawn semi-bold (the firmware's make_fonts.py)
 _ROLE_KEYS = {
@@ -86,8 +88,12 @@ _ROLE_KEYS = {
     "pressed": "tile_pressed",
 }
 _TIMER_TEXTS = {
-    "nl": {"title": "Kookwekker", "finished": "Tijd is om", "started": "Loopt", "paused": "Gepauzeerd"},
-    "en": {"title": "Timer", "finished": "Time is up", "started": "Running", "paused": "Paused"},
+    "nl": {"title": "Kookwekker", "finished": "Tijd is om", "started": "Kookwekker loopt"},
+    "en": {"title": "Timer", "finished": "Time is up", "started": "Timer running"},
+}
+_STOPWATCH_TEXTS = {
+    "nl": {"started": "Loopt", "stopped": "Gestopt"},
+    "en": {"started": "Running", "stopped": "Stopped"},
 }
 ART_COLOR = 0x7D7C  # the note on the media page
 
@@ -154,6 +160,8 @@ def live_pages(settings: Mapping[str, Any], panel: Mapping[str, str] | None = No
             pages.append(page + SECOND)
     if settings.get(cf.CONF_TIMER):
         pages.append(TIMER)
+    if settings.get(cf.CONF_STOPWATCH):
+        pages.append(STOPWATCH)
     if cs.ring_climate(settings, panel or {}):
         pages.append("climate")
     if cs.media_entity(settings):
@@ -167,19 +175,20 @@ def editor_pages(settings: Mapping[str, Any]) -> list[str]:
     return [page for page in PAGES if page in live or page in BUTTON_PAGES]
 
 
-def _other_pages(settings: Mapping[str, Any], qrcode_value: str) -> int:
-    """How many pages the ring has that are not drawn here: they count for the page dots."""
-    return cf.entity_page_count(settings) + sum(
-        map(
-            bool,
-            (
-                utilities_enabled(settings),
-                settings.get(cf.CONF_THERMOSTAT_RELAY),
-                ca.alarm_entity(settings),
-                cf.qrcode_call(settings, qrcode_value)[1]["value"],
-            ),
-        )
-    )
+def _ring(settings: Mapping[str, Any], drawn: list[str], weather: str, qrcode_value: str) -> list[str]:
+    """Every page in the page ring, in the panel's order, also those that are not drawn: they count for the dots."""
+    buttons = [page for page in drawn if page == "home" or page.removesuffix(SECOND) in GRIDS]
+    return [
+        *buttons,
+        *["entities"] * cf.entity_page_count(settings),
+        *["weather"] * bool(weather),
+        *["utilities"] * bool(utilities_enabled(settings)),
+        *[page for page in drawn if page in (TIMER, STOPWATCH)],
+        *["thermostat"] * bool(settings.get(cf.CONF_THERMOSTAT_RELAY)),
+        *[page for page in drawn if page in ("climate", "media")],
+        *["alarm"] * bool(ca.alarm_entity(settings)),
+        *["qrcode"] * bool(cf.qrcode_call(settings, qrcode_value)[1]["value"]),
+    ]
 
 
 def clock_text(seconds: int) -> str:
@@ -188,15 +197,10 @@ def clock_text(seconds: int) -> str:
     return f"{minutes // 60}:{minutes % 60:02}:{rest:02}" if seconds >= 3600 else f"{minutes:02}:{rest:02}"
 
 
-def remote_component(page: str, name: str, ring: Sequence[str] = ()) -> str | None:
-    """The component a tap on a drawn part clicks, as preview.remote_component does for NSPanel Easy.
-
-    "ring": the panel's live_pages(), for the timer page's own previous and next buttons.
-    """
-    if name in ("b_thome", "i_close"):
+def remote_component(page: str, name: str) -> str | None:
+    """The component a tap on a drawn part clicks, as preview.remote_component does for NSPanel Easy."""
+    if name == "i_close":
         return "page:home"
-    if name in ("b_tprev", "b_tnext") and page in ring:
-        return f"page:{ring[(ring.index(page) + (1 if name == 'b_tnext' else -1)) % len(ring)]}"
     if name == "t_top":
         return None if page == "home" else "page:home"
     if page == "home":
@@ -334,19 +338,29 @@ class _Screen:
             info_color = _mix(color["accent"], color["text"], 50) if on else color["muted"]
             self.text(f"g{number}{info}", slot.get("info", ""), info_color)
 
-    def timer(self, state: str, left: int, texts: Mapping[str, str]) -> None:
-        """The timer page still has its own buttons and title, and no top bar."""
-        shown = {
-            "t_ttitle": texts["title"],
-            "t_tleft": clock_text(left),
-            "t_tstate": texts.get(state, ""),
-            "b_tstart": icon_char("mdi:pause" if state == "started" else "mdi:play"),
-        }
+    def keys(self, shown: Mapping[str, str], accent: Sequence[str] = ()) -> None:
+        """A page with keys of the display itself: their boxes, and the texts of the layout or those in "shown"."""
         for name, comp in self.comps.items():
+            if name == "i_close":  # drawn with the top bar
+                continue
             if (role := comp.get("bg") or "bg") != "bg":
                 self.box(name, [comp[key] for key in "xywh"], 0, self.color[role])
-            accent = name == "t_tleft" and state == "finished"
-            self.text(name, shown.get(name, comp.get("txt") or ""), self.color["accent"] if accent else None)
+            self.text(name, shown.get(name, comp.get("txt") or ""), self.color["accent"] if name in accent else None)
+
+    def timer(self, state: str, left: int) -> None:
+        """Hours, minutes and seconds as wheels; the numbers above and below only show while it stands still."""
+        shown = {"b_tstart": icon_char("mdi:pause" if state == "started" else "mdi:play")}
+        for name, value, size in (("t_th", left // 3600, 24), ("t_tm", left // 60 % 60, 60), ("t_ts", left % 60, 60)):
+            shown[name] = f"{value:02}"
+            if state not in ("started", "finished"):
+                shown[f"{name}0"] = f"{(value - 1) % size:02}"
+                shown[f"{name}2"] = f"{(value + 1) % size:02}"
+        self.keys(shown, ("t_th", "t_tm", "t_ts") if state == "finished" else ())
+
+    def stopwatch(self, state: str, seconds: int, texts: Mapping[str, str]) -> None:
+        """The panel also shows tenths while it stands still; its event has whole seconds."""
+        play = icon_char("mdi:pause" if state == "started" else "mdi:play")
+        self.keys({"t_stime": clock_text(seconds), "t_sstate": texts.get(state, ""), "b_sstart": play})
 
     def climate(self, data: Mapping[str, Any], dutch: bool, separator: str) -> None:
         color, has_target = self.color, data["high"] > data["low"]
@@ -444,8 +458,8 @@ def _links(
 
     "tiles": the values on home; "entity": the weather, outdoor, indoor, climate and media entity.
     """
-    if page == TIMER:
-        return {name: {"card": "custom"} for name in ("t_ttitle", "t_tleft", "t_tstate")}
+    if page in (TIMER, STOPWATCH):
+        return {"": {"card": "custom"}}
     if page in ("climate", "media"):
         return {"": {"card": "page_values" if page == "climate" else "custom", "entity": entity[page]}}
     if page != "home":
@@ -477,8 +491,8 @@ async def async_render(
 ) -> dict[str, Any]:
     """What a panel with the custom firmware shows on one of PAGES, in the form preview.render() answers.
 
-    "panel" holds the panel's own entities (preview.panel_entities), its "room", its "timer" (state and
-    seconds left), and the "entity" of an opened climate or media page. Raises LayoutError.
+    "panel" holds the panel's own entities (preview.panel_entities), its "room", its "timer" and
+    "stopwatch" (state and seconds), and the "entity" of an opened climate or media page. Raises LayoutError.
     """
     layout = await _async_layout(hass)
     size = await async_get_preview_data(hass)
@@ -518,20 +532,25 @@ async def async_render(
     theme = cf.theme(settings)
     language = str(settings.get(cf.CONF_LANGUAGE) or "en")
     qrcode = cf.qrcode_entity(settings)
-    ring = live_pages(settings, panel)
-    others = _other_pages(settings, (get_state(qrcode) or "") if qrcode else "")
-    # The pages that are not drawn come between the buttons and the climate page
-    shown = ring.index(page) + (others if page in ("climate", "media") else 0) if page in ring else -1
-    total = len(ring) + others
+    ring = _ring(settings, live_pages(settings, panel), weather, (get_state(qrcode) or "") if qrcode else "")
+    shown = ring.index(page) if page in ring else -1
+    total = len(ring)
     tiles: list[int] = []
     outdoor = str(settings.get("outdoor_temp_entity") or "") or weather
     indoor = str(settings.get("indoor_temp_entity") or "") or str(panel.get("temperature") or "")
     links_to = {"weather": weather, "outdoor": outdoor, "indoor": indoor, "climate": "", "media": ""}
 
-    if page == TIMER:
-        screen = _Screen(layout, "timer", theme)
-        timer_state, seconds = panel.get("timer") or ("", 0)
-        screen.timer(timer_state, seconds, _TIMER_TEXTS.get(language, _TIMER_TEXTS["en"]))
+    if page in (TIMER, STOPWATCH):
+        screen = _Screen(layout, page, theme)
+        clock_state, seconds = panel.get(page) or ("", 0)
+        if page == TIMER:
+            screen.timer(clock_state, seconds)
+            texts = _TIMER_TEXTS.get(language, _TIMER_TEXTS["en"])
+            title = texts.get(clock_state, texts["title"])
+        else:
+            screen.stopwatch(clock_state, seconds, _STOPWATCH_TEXTS.get(language, _STOPWATCH_TEXTS["en"]))
+            title = "Stopwatch"
+        screen.top(title, total, shown)
     elif page in ("climate", "media"):
         domain = "media_player" if page == "media" else "climate"
         entity = str(panel.get("entity") or "")

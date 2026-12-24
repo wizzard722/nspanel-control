@@ -66,6 +66,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         self._ringing: set[str] = set()
         self._graph_unsub: Callable[[], None] | None = None
         self._timer: tuple[str, int, datetime] | None = None  # state, seconds left, and when the panel said so
+        self._stopwatch: tuple[str, int, datetime] | None = None  # the same, with the seconds measured
 
     async def async_start(self) -> None:
         self._unsubs.append(self.hass.bus.async_listen(cf.CUSTOM_EVENT, self._handle_event, self._event_filter))
@@ -130,7 +131,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         if not self._compatible(data):
             return
         if event_type == "boot":
-            self._timer = None
+            self._timer = self._stopwatch = None
         if event_type in ("boot", "config_request"):
             async with self._lock:
                 await self._send_config()
@@ -153,8 +154,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             await self._alarm_mode(data)
         elif event_type in ("timer", "stopwatch"):
             self._record(event_type, f"{data.get('state') or ''} {data.get('seconds') or ''}".strip())
-            if event_type == "timer":
-                self._timer_changed(data)
+            self._clock_changed(event_type, data)
         elif event_type == "notify_closed":
             await self._message_closed(data)
             self._record("notification", f"{data.get('notify_id') or ''} {data.get('reason') or ''}".strip())
@@ -169,7 +169,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             )
 
     @callback
-    def _timer_changed(self, data: Mapping[str, Any]) -> None:
+    def _clock_changed(self, kind: str, data: Mapping[str, Any]) -> None:
         try:
             seconds = max(0, int(data.get("seconds") or 0))
         except (TypeError, ValueError):
@@ -177,7 +177,10 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         state = str(data.get("state") or "")
         if state == "changed":  # the time was set on the panel, which can be while it runs (firmware ADR 0044)
             state = "" if not seconds else "started" if self._timer and self._timer[0] == "started" else "paused"
-        self._timer = (state, seconds, dt_util.utcnow())
+        if kind == "timer":
+            self._timer = (state, seconds, dt_util.utcnow())
+        else:
+            self._stopwatch = (state, seconds, dt_util.utcnow())
 
     @property
     def kitchen_timer(self) -> tuple[str, int]:
@@ -188,6 +191,14 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         if state == "started":
             seconds = max(0, seconds - int((dt_util.utcnow() - since).total_seconds()))
         return (state, seconds)
+
+    @property
+    def stopwatch(self) -> tuple[str, int]:
+        """The state and the seconds measured; the panel counts by itself (firmware ADR 0044)."""
+        if self._stopwatch is None:
+            return ("", 0)
+        state, seconds, since = self._stopwatch
+        return (state, seconds + (int((dt_util.utcnow() - since).total_seconds()) if state == "started" else 0))
 
     async def _send_config(self) -> None:
         cfg = self.settings
@@ -534,8 +545,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         return self._details[0] if self._details else None
 
     def _remote_component(self, page: str, name: str) -> str | None:
-        relays = panel_entities(self.hass, self.device_id, self.settings)
-        return custom_preview.remote_component(page, name, custom_preview.live_pages(self.settings, relays))
+        return custom_preview.remote_component(page, name)
 
     def _remote_page(self, page: str) -> str:
         return custom_preview.button_page(page)

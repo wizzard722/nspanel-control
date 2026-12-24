@@ -23,12 +23,15 @@ new actions to fill them: `slot_info`, `home_value_label`, `climate` and `media`
 - A home value of a closed door or window, or a locked lock, is green, unless it has a text colour of its own.
 - The preview draws home, the home buttons, the button pages, climate and media from the same actions. The panel
   shows 6 buttons at a time, so buttons 7 and 8 have a second page, named `<page>-2`.
+- 2026-12-24, firmware 0.13.0 (its ADR 0042 and 0044): the timer page shows hours, minutes and seconds as wheels, and
+  `custom_stopwatch` adds a stopwatch page. The coordinator counts along from their events. The panel shows tenths on a
+  stopped stopwatch; its event has whole seconds, so the drawing does too.
 - `graphite` has the colours that are compiled into the display.
 
 ## Consequences
 
-- `CUSTOM_REF` is v0.12.0: **release that firmware first**. Until then the preview has no layout and *Upload
+- `CUSTOM_REF` is v0.13.0: **release that firmware first**. Until then the preview has no layout and *Upload
   display* has no file.
-- The preview draws only the layout of 0.12.0. A panel on older firmware looks different from its preview.
+- The preview draws only the layout of 0.13.0. A panel on older firmware looks different from its preview.
 - The preview cannot tell the panel's own thermostat from the climate page when a profile has both: the panel reports
   one page number for them.

@@ -15,8 +15,8 @@
   sizes, with the two flat buttons (ADR 0033).
 - Custom firmware: a switch in the *Custom firmware* card puts the stopwatch page on the panel. It needs firmware
   0.13.0, which is not released yet; older firmware ignores it.
-- The preview and *Now on the panel* draw the kitchen timer of firmware 0.13.0, with hours, minutes and seconds, and the
-  stopwatch.
+- The preview and *Now on the panel* draw the kitchen timer of firmware 0.13.0, with wheels for hours, minutes and
+  seconds, and the stopwatch.
 
 **Changed**
 - Custom firmware: the default theme is `graphite`, the dark colours of the mockups, instead of dark blue. A panel

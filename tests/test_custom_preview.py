@@ -27,7 +27,7 @@ from custom_components.nspanel_easy.utilities import rgb565
 from .conftest import PREFIX
 
 URL = LAYOUT_URL.format(ref=CUSTOM_REF)
-# The firmware's layout.json (0.12.0), the pages that are drawn.
+# The firmware's layout.json (0.13.0), the pages that are drawn.
 LAYOUT: dict[str, Any] = json.loads((Path(__file__).parent / "fixtures" / "custom_layout.json").read_text())
 NOW = datetime(2026, 12, 23, 23, 26)
 DARK = cf.THEMES[cf.DEFAULT_THEME]
@@ -93,8 +93,8 @@ async def test_home(hass: HomeAssistant, layout: None) -> None:
     assert (items["c1"]["icon"], items["c1"]["card"]) == ("mdi:lamp", "chips")
     assert "c2" not in items
     assert "i_close" not in items and items["i_wifi"]["x"] == 420
-    # One page: no dots
-    assert "dots" not in items
+    # Home and the weather page
+    assert "dots" in items
 
 
 async def test_home_theme_bars_and_dots(hass: HomeAssistant, layout: None) -> None:
@@ -196,14 +196,12 @@ def test_localize() -> None:
         ("buttonpage02", "t_top", "page:home"),
         ("buttonpage01", "dots", None),
         ("climate", "i_close", "page:home"),
-        ("timer", "b_tnext", "page:home"),
-        ("timer", "b_tprev", "page:buttonpage01"),
-        ("timer", "b_thome", "page:home"),
+        ("timer", "i_close", "page:home"),
         ("timer", "b_tstart", None),
     ],
 )
 def test_remote_component(page: str, name: str, expected: str | None) -> None:
-    assert cp.remote_component(page, name, ["home", "buttonpage01", "timer"]) == expected
+    assert cp.remote_component(page, name) == expected
 
 
 async def test_icons_without_an_own_icon(hass: HomeAssistant, layout: None) -> None:
@@ -223,24 +221,63 @@ async def test_icons_without_an_own_icon(hass: HomeAssistant, layout: None) -> N
     assert (grid["g1i"]["icon"], grid["g2i"]["icon"]) == ("mdi:lightbulb", "mdi:lightbulb")
 
 
+def _digits(items: dict[str, Any]) -> str:
+    return ":".join(items[name]["text"] for name in ("t_th", "t_tm", "t_ts"))
+
+
 async def test_timer(hass: HomeAssistant, layout: None) -> None:
     settings = {"custom_timer": True, "custom_language": "nl"}
     assert cp.live_pages(settings) == ["home", "timer"]
     idle = await _items(hass, settings, "timer")
-    assert (idle["t_ttitle"]["text"], idle["t_tleft"]["text"], idle["t_ttitle"]["card"]) == (
-        "Kookwekker",
-        "00:00",
-        "custom",
-    )
-    assert (idle["b_t1"]["text"], idle["b_t1"]["align"], idle["b_t1"]["box"]) == ("-1 min", "center", TILE)
-    assert (idle["b_tstart"]["icon"], "t_tstate" in idle) == ("mdi:play", False)
+    assert (idle["t_top"]["text"], _digits(idle), idle["t_tc1"]["text"]) == ("Kookwekker", "00:00:00", ":")
+    assert (idle["t_th"]["card"], idle["t_th"]["align"], idle["t_th"]["color"]) == ("custom", "center", TEXT)
+    # Standing still: the numbers above and below, each wheel goes round on its own
+    assert [idle[f"t_t{n}"]["text"] for n in ("h0", "m0", "s2")] == ["23", "59", "01"]
+    assert (idle["t_th0"]["color"], idle["t_th0"]["align"]) == (MUTED, "center")
+    assert idle["b_tstart"]["icon"] == "mdi:play"
+    assert "dots" in idle and "m_bg" not in idle
     running = await _items(hass, settings, "timer", timer=("started", 3725))
-    assert (running["t_tleft"]["text"], running["t_tstate"]["text"]) == ("1:02:05", "Loopt")
-    assert running["b_tstart"]["icon"] == "mdi:pause"
+    assert (_digits(running), running["t_top"]["text"]) == ("01:02:05", "Kookwekker loopt")
+    assert running["b_tstart"]["icon"] == "mdi:pause" and not {"t_th0", "t_ts2"} & set(running)
     paused = await _items(hass, {}, "timer", timer=("paused", 65))
-    assert (paused["t_tleft"]["text"], paused["t_tstate"]["text"]) == ("01:05", "Paused")
+    assert (_digits(paused), paused["t_top"]["text"], paused["t_tm2"]["text"]) == ("00:01:05", "Timer", "02")
     done = await _items(hass, {}, "timer", timer=("finished", 0))
-    assert (done["t_tleft"]["color"], done["t_tstate"]["text"]) == (ACCENT, "Time is up")
+    assert (done["t_th"]["color"], done["t_tc1"]["color"], done["t_top"]["text"]) == (ACCENT, TEXT, "Time is up")
+    assert "t_th0" not in done
+
+
+async def test_stopwatch(hass: HomeAssistant, layout: None) -> None:
+    settings = {"custom_timer": True, "custom_stopwatch": True, "custom_language": "nl"}
+    assert cp.live_pages(settings) == ["home", "timer", "stopwatch"]
+    result = await cp.async_render(hass, settings, "stopwatch", NOW)
+    assert [i["name"] for i in result["items"]].count("dots") == 3
+    assert [i["name"] for i in result["items"]].count("i_close") == 1
+    idle = {item["name"]: item for item in result["items"]}
+    assert (idle["t_top"]["text"], idle["t_stime"]["text"], idle["t_stime"]["align"]) == (
+        "Stopwatch",
+        "00:00",
+        "center",
+    )
+    assert (idle["b_sstart"]["icon"], "t_sstate" in idle) == ("mdi:play", False)
+    running = await _items(hass, settings, "stopwatch", stopwatch=("started", 3725))
+    assert (running["t_stime"]["text"], running["t_sstate"]["text"]) == ("1:02:05", "Loopt")
+    assert running["b_sstart"]["icon"] == "mdi:pause"
+    stopped = await _items(hass, {}, "stopwatch", stopwatch=("stopped", 12))
+    assert (stopped["t_stime"]["text"], stopped["t_sstate"]["text"]) == ("00:12", "Stopped")
+
+
+async def test_dots_follow_the_ring(hass: HomeAssistant, layout: None) -> None:
+    """The timer comes after the weather, and before the climate page and the alarm, as on the panel."""
+    hass.states.async_set("weather.home", "cloudy")
+    hass.states.async_set("climate.a", "heat")
+    settings = {"custom_timer": True, "climate_entity": "climate.a", "custom_alarm_entity": "alarm_control_panel.a"}
+
+    async def shown(page: str) -> int:
+        dots = [i["box"] for i in (await cp.async_render(hass, settings, page, NOW))["items"] if i["name"] == "dots"]
+        assert len(dots) == 5
+        return dots.index(ACCENT)
+
+    assert [await shown(page) for page in ("home", "timer", "climate")] == [0, 2, 3]
 
 
 async def test_live_and_tap(
@@ -270,9 +307,9 @@ async def test_live_and_tap(
     async def page(number: str) -> None:
         await event(type="page", page=number)
 
-    async def timer() -> tuple[str, str | None]:
+    async def timer() -> tuple[str, str]:
         items = {i["name"]: i for i in (await ask("live"))["render"]["items"]}
-        return items["t_tleft"]["text"], items.get("t_tstate", {}).get("text")
+        return _digits(items), items["t_top"]["text"]
 
     # The panel reports numbers; the page gets names, and a picture also after a page change.
     for number, name in (("0", "home"), ("1", "buttonpage01")):
@@ -284,36 +321,49 @@ async def test_live_and_tap(
     assert {i["name"]: i for i in home["items"]}["t_top"]["text"] == "Zolder"
     await page("34")
     assert (await ask("live"))["page"] == "timer"
-    assert await timer() == ("00:00", None)
+    assert await timer() == ("00:00:00", "Timer")
     # The panel counts by itself: the drawing counts along from the last event
     await event(type="timer", state="started", seconds="300")
     freezer.tick(10)
-    assert await timer() == ("04:50", "Running")
+    assert await timer() == ("00:04:50", "Timer running")
     freezer.tick(400)
-    assert await timer() == ("00:00", "Running")
+    assert await timer() == ("00:00:00", "Timer running")
     await event(type="timer", state="paused", seconds="120")
     await event(type="timer", state="paused", seconds="?")
     freezer.tick(10)
-    assert await timer() == ("02:00", "Paused")
+    assert await timer() == ("00:02:00", "Timer")
     # Set on the panel, standing still and running (firmware 0.13.0)
     await event(type="timer", state="changed", seconds="3720")
     freezer.tick(10)
-    assert await timer() == ("1:02:00", "Paused")
+    assert await timer() == ("01:02:00", "Timer")
     await event(type="timer", state="started", seconds="3720")
     await event(type="timer", state="changed", seconds="7320")
     freezer.tick(10)
-    assert await timer() == ("2:01:50", "Running")
+    assert await timer() == ("02:01:50", "Timer running")
     await event(type="timer", state="changed", seconds="0")
-    assert await timer() == ("00:00", None)
+    assert await timer() == ("00:00:00", "Timer")
     # Leaving the page silences a finished timer, a restart forgets a running one
     await event(type="timer", state="finished", seconds="0")
-    assert await timer() == ("00:00", "Time is up")
+    assert await timer() == ("00:00:00", "Time is up")
     await page("0")
     await page("34")
-    assert await timer() == ("00:00", None)
+    assert await timer() == ("00:00:00", "Timer")
     await event(type="timer", state="started", seconds="300")
     await event(type="boot")
-    assert await timer() == ("00:00", None)
+    assert await timer() == ("00:00:00", "Timer")
+    await page("41")
+
+    async def stopwatch() -> str:
+        items = {i["name"]: i for i in (await ask("live"))["render"]["items"]}
+        return str(items["t_stime"]["text"])
+
+    assert await stopwatch() == "00:00"
+    await event(type="stopwatch", state="started", seconds="5")
+    freezer.tick(60)
+    assert await stopwatch() == "01:05"
+    await event(type="stopwatch", state="stopped", seconds="65")
+    freezer.tick(60)
+    assert await stopwatch() == "01:05"
     # Other pages are named, not drawn
     await page("30")
     result = await ask("live")

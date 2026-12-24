@@ -8,7 +8,7 @@
  * and the profile, panel, preview and diagnostics commands listed in the README.
  */
 
-const VERSION = "0.34.0b1";
+const VERSION = "0.34.0b2";
 // What a panel with the custom firmware can show of RoomControl (custom_roompages.py), and the general choice.
 const ROOMCONTROL_PARTS = ["room", "house", "climate", "energy", "upcoming", "departure", "smoke"];
 let roomControlDefault = [];
@@ -45,7 +45,7 @@ const swipeTarget = (current, step, all, pull) => {
   const index = Math.max(ring.indexOf(current), 0);
   return ring.includes(current) ? ring[(index + step + ring.length) % ring.length] : current;
 };
-/** The page after a swipe up or down on the custom firmware, or null: down opens "pull", up closes it again. */
+/** The page after a swipe up or down on the custom firmware, or null: down opens "pull", up or sideways goes back. */
 const pullTarget = (current, down, pull, from) => (!pull || down === (current === pull) ? null : down ? pull : from || "home");
 const SWIPE_MIN = 40; // px
 const HOLD_MS = 600; // a press this long is a hold (long click), as on the panel
@@ -822,7 +822,7 @@ class NSPanelEasyPanel extends HTMLElement {
     const live = this._live;
     if (!live?.data?.online) return;
     const current = live.page || live.data.render?.page || live.data.page || "home";
-    live.page = swipeTarget(current, step, live.data.pages, live.data.pull);
+    live.page = pullTarget(current, false, live.data.pull, live.from) || swipeTarget(current, step, live.data.pages, live.data.pull);
     live.note = "";
     this._loadLive();
   }
@@ -2470,7 +2470,7 @@ Object.assign(TEXTS.en, {
   f_qr_title: "Title",
   f_qr_value: "Fixed value (text or URL)",
   f_qr_entity: "Entity (its value goes first)",
-  f_qr_home_button: "Button on the home page, with the title (custom firmware 0.13.5)",
+  f_qr_home_button: "Button on the home page, with the title (custom firmware 0.13.6)",
   s_entities: "{n} entities",
   s_entities_one: "{n} entity",
   s_no_entities: "No entities",
@@ -2802,7 +2802,7 @@ Object.assign(TEXTS.nl, {
   f_qr_title: "Titel",
   f_qr_value: "Vaste waarde (tekst of URL)",
   f_qr_entity: "Entiteit (de waarde daarvan gaat voor)",
-  f_qr_home_button: "Knop op de startpagina, met de titel (eigen firmware 0.13.5)",
+  f_qr_home_button: "Knop op de startpagina, met de titel (eigen firmware 0.13.6)",
   s_entities: "{n} entiteiten",
   s_entities_one: "{n} entiteit",
   s_no_entities: "Geen entiteiten",
@@ -3722,7 +3722,8 @@ class NSPanelEasyEditor extends HTMLElement {
 
   /** Next (+1) or previous (-1) page, wrapping around like the panel. */
   _swipePage(step) {
-    this._setPvPage(swipeTarget(this._pvPage, step, this._pv.now?.pages, this._pv.now?.pull));
+    const { pages, pull } = this._pv.now || {};
+    this._setPvPage(pullTarget(this._pvPage, false, pull, this._pvFrom) || swipeTarget(this._pvPage, step, pages, pull));
   }
 
   _setPvPage(page) {

@@ -160,7 +160,7 @@ async def test_qr_button(hass: HomeAssistant, layout: None) -> None:
     box, icon, label = (item for item in result["items"] if item["name"].startswith("qr"))
     assert (box["x"], box["y"], box["box"], box["border"], box["card"]) == (298, 179, TILE, NAV, "qrcode")
     assert (icon["icon"], label["text"]) == ("mdi:qrcode", "Guests")
-    assert "qr" not in await _items(hass, {"qrcode": qrcode}, climate_in_ring=True)  # firmware before 0.13.5
+    assert "qr" not in await _items(hass, {"qrcode": qrcode}, climate_in_ring=True)  # firmware before 0.13.6
     assert cp.remote_component("home", "qr") == "page:qrcode"
     # Without a code, or switched off: no button
     assert "qr" not in await _items(hass, {"qrcode": {**qrcode, "value": ""}})
@@ -174,7 +174,7 @@ async def test_climate_and_media(hass: HomeAssistant, layout: None) -> None:
     media = {"media_title": "Song", "media_duration": 3900, "media_position": 65, "volume_level": 0.5}
     hass.states.async_set("media_player.a", "playing", media)
     settings = {"climate_entity": "climate.a", "custom_media_entity": "media_player.a", "custom_timer": True}
-    # Firmware 0.13.5: a swipe down opens the climate page; before, it was one of the sideways pages
+    # Firmware 0.13.6: a swipe down opens the climate page; before, it was one of the sideways pages
     old = {"climate_in_ring": True}
     assert (cp.live_pages(settings), cp.pull_page(settings, {})) == (["home", "timer", "media"], "climate")
     assert (cp.live_pages(settings, old), cp.pull_page(settings, old)) == (["home", "timer", "climate", "media"], None)
@@ -320,7 +320,7 @@ async def test_dots_follow_the_ring(hass: HomeAssistant, layout: None) -> None:
         return dots.index(ACCENT), len(dots)
 
     assert [await shown(page) for page in ("home", "timer", "climate")] == [(0, 5), (2, 5), (3, 5)]
-    assert await shown("timer", old=False) == (2, 4)  # firmware 0.13.5: not the climate page
+    assert await shown("timer", old=False) == (2, 4)  # firmware 0.13.6: not the climate page
 
 
 async def test_live_and_tap(

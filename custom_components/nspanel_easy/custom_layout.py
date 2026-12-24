@@ -23,8 +23,8 @@ from .hardware import icon_char
 _LOGGER = logging.getLogger(__name__)
 
 LAYOUT_URL = "https://raw.githubusercontent.com/wizzard722/nspanel-custom-firmware/{ref}/layout/layout.json"
-# shortcut: the commit of firmware 0.13.5, which has no tag yet; back to CUSTOM_REF once v0.13.5 is released.
-LAYOUT_REF = "36dcd4019bf7e5a728c44b23ec847fd40850c8df"
+# shortcut: the commit of firmware 0.13.6, which has no tag yet; back to CUSTOM_REF once v0.13.6 is released.
+LAYOUT_REF = "e139aa074b17e76ebef5d34657c0eaeab72e4c98"
 STORE_KEY = "nspanel_easy.custom_layout"
 LAYOUT_CACHE: HassKey[dict[str, Any]] = HassKey("nspanel_easy_custom_layout")
 EDITABLE = ("x", "y", "w", "h", "font", "bg", "fg", "icon")

@@ -169,7 +169,7 @@ def _part(page: str) -> int:
 def live_pages(settings: Mapping[str, Any], panel: Mapping[str, Any] | None = None) -> list[str]:
     """The drawn pages in the page ring that the panel has with these settings.
 
-    The climate page is only in it on firmware before 0.13.5 (the panel's "climate_in_ring"); see pull_page.
+    The climate page is only in it on firmware before 0.13.6 (the panel's "climate_in_ring"); see pull_page.
     """
     used = {(page, (slot - 1) // TILES) for page, slot, _button in cf.used_slots(settings)}
     pages = ["home"]
@@ -193,7 +193,7 @@ def live_pages(settings: Mapping[str, Any], panel: Mapping[str, Any] | None = No
 
 
 def pull_page(settings: Mapping[str, Any], panel: Mapping[str, Any]) -> str | None:
-    """The page a swipe down opens, when it is not one of the sideways pages (firmware 0.13.5)."""
+    """The page a swipe down opens, when it is not one of the sideways pages (firmware 0.13.6)."""
     return "climate" if not panel.get("climate_in_ring") and cs.ring_climate(settings, panel) else None
 
 

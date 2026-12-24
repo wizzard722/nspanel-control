@@ -11,7 +11,7 @@ NSPanel Control was called *NSPanel Easy* until v0.31.0. The domain is still `ns
 entities and automations keep working (ADR 0034). *NSPanel Easy* now only means Edward Firmo's firmware and blueprint.
 
 > Status: NSPanel Easy panels: the home page, chips, button and entity pages, details, climate, weather,
-> QR code, hardware buttons, screensaver, date/time and icons work. Custom firmware panels (v0.13.2): all pages and
+> QR code, hardware buttons, screensaver, date/time and icons work. Custom firmware panels (v0.13.6): all pages and
 > features are built; they still need testing on a real panel. See [Known limitations](#known-limitations).
 
 ## What it does
@@ -42,7 +42,7 @@ entities and automations keep working (ADR 0034). *NSPanel Easy* now only means 
 | --- | --- |
 | Sonoff NSPanel (EU/US, landscape) with NSPanel Easy firmware ≥ 2026.11.18 | Yes |
 | NSPanel with older NSPanel Easy firmware | No: update the firmware first |
-| Sonoff NSPanel EU with the [NSPanel custom firmware](https://github.com/wizzard722/nspanel-custom-firmware) v0.13.2 (API 1) | Yes, see [Panels with the custom firmware](#panels-with-the-custom-firmware) (ADR 0023) |
+| Sonoff NSPanel EU with the [NSPanel custom firmware](https://github.com/wizzard722/nspanel-custom-firmware) v0.13.6 (API 1) | Yes, see [Panels with the custom firmware](#panels-with-the-custom-firmware) (ADR 0023) |
 | NSPanel Pro, or an NSPanel with other firmware | No |
 
 The integration follows NSPanel Easy **v2026.12.0**, API version **4.0** (see `upstream.json`).
@@ -105,7 +105,7 @@ integration entry only points there. Settings belong to a profile; a panel can h
 | | Own thermostat regulates on the reference | The panel's thermostat (Climate add-on) uses the reference directly. |
 | | Relay 1/2 entity, Own thermostat entity | Only when the panel's entities were renamed and are not recognised. |
 | Tapping a button | A tap | *Switch*, or *open the details page when there is something to adjust*. A long press always opens the details page. |
-| QR code | Title, Fixed value, Entity, Button on the home page | The QR code page; the entity's value goes before the fixed value. The button (custom firmware 0.13.5) shows the title next to a QR icon and opens the page. |
+| QR code | Title, Fixed value, Entity, Button on the home page | The QR code page; the entity's value goes before the fixed value. The button (custom firmware 0.13.6) shows the title next to a QR icon and opens the page. |
 | Utilities page | Icon on the home page, title, icon, cursor width | The utilities (energy) page and its icon on the home page. |
 | Utilities: grid, home, group 1–6 | Label, icon, value 1 and 2, colour, flow direction | Each group shows two values; the flow line moves with the sign of its reference sensor. |
 | Screensaver | Time while sleeping, font size, colours | What the panel shows while it sleeps. |
@@ -357,7 +357,7 @@ What the integration does for it:
   house, the room's thermostat and air conditioners, energy and a message when there is smoke fill the pages you left free. *Coming up* and
   *Everything in order?* appear once RoomControl offers them. Vacation, *Devices off* (not the lights) and *Lock all* ask first; nothing on
   these pages unlocks a door.
-- **Display file**: Home Assistant serves the display file of the pinned firmware release (now v0.13.2) itself;
+- **Display file**: Home Assistant serves the display file of the pinned firmware release (now v0.13.6) itself;
   **Upload display** on the NSPanels page updates one panel or the selected ones over the local network (ADR 0028).
   It refuses a panel whose firmware is not that same version, because its screen could stay dark: update the
   firmware first. From v0.11.0 a panel also fetches its own display file about a minute after a firmware update.

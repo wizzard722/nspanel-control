@@ -465,7 +465,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
 
     @property
     def climate_in_ring(self) -> bool:
-        """Firmware before 0.13.5 has the climate page between the sideways pages; later, a swipe down opens it."""
+        """Firmware before 0.13.6 has the climate page between the sideways pages; later, a swipe down opens it."""
         return not self._has_action("qrcode_button")  # the same firmware version
 
     # ----- details page (firmware ADR 0028) -----

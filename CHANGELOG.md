@@ -1,14 +1,19 @@
 # Changelog
 
-## Unreleased
+## v0.34.0b2 – QR button and swiping, test version for firmware 0.13.6
+
+This is a pre-release to try with custom firmware 0.13.6. The Marketplace offers it only with the *Pre-release* switch
+of this repository on. Make a backup of Home Assistant first: going back to v0.33.0 is restoring it.
+*Upload display* works once firmware 0.13.6 is released; until then the panel updates its display by itself.
 
 **New**
 - Custom firmware: a button on the home page that opens the QR code, with a QR icon and the title of the code. Switch it
-  on in the *QR code* card. It needs firmware 0.13.5; older firmware ignores it.
+  on in the *QR code* card. It needs firmware 0.13.6; older firmware ignores it.
 
 **Changed**
-- The preview and *Now on the panel* follow firmware 0.13.5: swiping sideways no longer passes the thermostat. Swipe
-  down for it and up to go back. Panels on older firmware keep it between the other pages.
+- The preview and *Now on the panel* follow firmware 0.13.6: swiping sideways no longer passes the thermostat. Swipe
+  down for it, and up or sideways to go back. Panels on older firmware keep it between the other pages.
+- Custom firmware panels get the display file of firmware release v0.13.6.
 
 ## v0.34.0b1 – Test version for firmware 0.13.2
 

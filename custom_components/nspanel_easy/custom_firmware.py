@@ -764,7 +764,7 @@ def qrcode_call(settings: Mapping[str, Any], entity_value: str) -> Call:
 
 
 def qrcode_button_call(settings: Mapping[str, Any]) -> Call:
-    """The button on home that opens the QR code page (firmware 0.13.5); the panel shows it only when it has a code."""
+    """The button on home that opens the QR code page (firmware 0.13.6); the panel shows it only when it has a code."""
     qrcode = settings.get("qrcode") or {}
     label = str(qrcode.get("title") or "") or ("QR-code" if settings.get(CONF_LANGUAGE) == "nl" else "QR code")
     data = {"enabled": bool(qrcode.get("home_button")), "icon": icon_char(qrcode.get("icon")), "color": -1}

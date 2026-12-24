@@ -136,6 +136,11 @@ CLIMATE_PULL_VERSION = QR_BUTTON_VERSION = (0, 13, 6)  # the climate page left t
 BLUETOOTH_ICON_VERSION = (0, 13, 7)
 QR_RING_VERSION = (0, 13, 9)  # the QR code page left the page ring while home has its button
 HUNDREDTHS_VERSION = (0, 13, 12)  # the stopwatch shows them
+DIM_BAR_VERSION = (0, 13, 13)  # the bar in the button of a lamp; the firmware project confirms the number
+
+# The bar in the button of a dimmable lamp (ADR 0040): on a dark and on a light theme
+DIM_BAR_DARK, DIM_BAR_LIGHT = [127, 102, 60], [251, 209, 101]
+DIM_BAR_MIN = 4  # pixels, so that 1% shows
 RETRY_S = 60  # after a failed download; the page asks every 2 seconds
 
 
@@ -413,19 +418,23 @@ class _Screen:
         self.text("qr_icon", icon or icon_char("mdi:qrcode"))
         self.text("qr_label", label)
 
-    def grid(self, slots: Mapping[int, dict[str, Any]], part: int) -> None:
+    def grid(self, slots: Mapping[int, dict[str, Any]], part: int, dim_bars: bool) -> None:
         color = self.color
+        bar_color = rgb565_hex(rgb565(DIM_BAR_LIGHT if _luma(color["tile"]) > 313 else DIM_BAR_DARK))
         for number, tile in enumerate(self.tiles.get("grid", []), start=1):
             if (slot := slots.get(part * TILES + number)) is None:
                 continue
             on, gone = slot["state"] > 0, slot["state"] < 0
             dimmed = _mix(color["muted"], color["tile"], 40)  # unavailable
             self.box(f"g{number}", tile, 9, color["pressed" if on else "tile"], color["accent" if on else "nav"])
+            if bar := dim_bars and on and slot.get("dim", -1) > 0:
+                height = max(DIM_BAR_MIN, (tile[3] * slot["dim"] + 50) // 100)
+                self.items[-1] |= {"bar": height, "bar_color": bar_color}
             icon, label, info = "jmk" if slot.get("centered") else "ins"
             icon_color = slot["color_on"] if on else slot["color_off"]
             self.text(f"g{number}{icon}", slot["icon"], dimmed if gone else icon_color)
             self.text(f"g{number}{label}", slot["label"], dimmed if gone else color["text"])
-            info_color = _mix(color["accent"], color["text"], 50) if on else color["muted"]
+            info_color = _mix(color["accent"], color["text"], 85 if bar else 50) if on else color["muted"]
             self.text(f"g{number}{info}", slot.get("info", ""), info_color)
 
     def keys(self, shown: Mapping[str, str], accent: Sequence[str] = ()) -> None:
@@ -559,6 +568,8 @@ def _replay(calls: list[cf.Call]) -> dict[str, Any]:
             state["slots"].setdefault(data["page"], {})[data["slot"]] = dict(data)
         elif action == "slot_info":
             state["slots"][data["page"]][data["slot"]].update(info=data["info"], centered=data["centered"])
+        elif action == "slot_dim" and (slot := state["slots"].get(data["page"], {}).get(data["slot"])):
+            slot["dim"] = data["brightness"]
         elif action == "grid_page":
             state["titles"][data["page"]] = data["title"]
         elif action == "hw_bar":
@@ -711,6 +722,7 @@ async def async_render(
             fmt,
         )
         calls += cs.slot_info_calls(settings, get_state, get_attr, fmt)
+        calls += cf.slot_dim_calls(settings, get_state, get_attr)
         calls += cs.home_value_label_calls(settings, get_state, get_attr, friendly_name)
         if page == "home":
             _kind, forecast = await async_forecast(hass, weather) if weather else (None, [])
@@ -737,7 +749,7 @@ async def async_render(
         else:
             number = GRIDS[page.removesuffix(SECOND)]
             slots = panel_state["slots"].get(number, {})
-            screen.grid(slots, _part(page))
+            screen.grid(slots, _part(page), not _before(panel, DIM_BAR_VERSION))
             title = panel_state["titles"].get(number, "") if number else "Knoppen" if language == "nl" else "Buttons"
             if on := sum(slot["state"] > 0 and not slot.get("centered") for slot in slots.values()):
                 title += f" · {on} {'aan' if language == 'nl' else 'on'}"

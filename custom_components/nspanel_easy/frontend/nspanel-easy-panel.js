@@ -423,6 +423,9 @@ const tone = (panels) => {
   return "green";
 };
 
+const rect = (it, fill, more = "") =>
+  `<rect x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${it.radius || 0}" fill="${esc(fill)}" ${more} />`;
+
 /** One 480x320 screen; it scales with its container (SVG viewBox). */
 const screenSvg = (r, live = false) => {
   const parts = r.items.map((it) => {
@@ -435,7 +438,10 @@ const screenSvg = (r, live = false) => {
     const box = it.crop
       ? `<svg x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" viewBox="${it.x} ${it.y} ${it.w} ${it.h}"><image href="${esc(it.crop)}" width="${r.width}" height="${r.height}" /></svg>`
       : it.box
-        ? `<rect x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${it.radius || 0}" fill="${esc(it.box)}"${it.border ? ` stroke="${esc(it.border)}"` : ""} />`
+        ? `${rect(it, it.box)}${
+            // The bar of a dimmed lamp: the same rounded shape, cut off above the bar
+            it.bar ? rect(it, it.bar_color, `style="clip-path:inset(${it.h - it.bar}px 0 0 0)"`) : ""
+          }${it.border ? rect(it, "none", `stroke="${esc(it.border)}"`) : ""}`
         : "";
     let content = "";
     if (it.arc !== undefined) {

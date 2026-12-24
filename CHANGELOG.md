@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The preview and *Now on the panel* show the brightness of a dimmable lamp as a yellow bar in its button (ADR 0040). It
+  needs custom firmware that draws the bar too.
+
 ## v0.34.0b3 – Slide to dim and the panel's area, test version for firmware 0.13.12
 
 This is a pre-release to try with custom firmware 0.13.12. The Marketplace offers it only with the *Pre-release* switch

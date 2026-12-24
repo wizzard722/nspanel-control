@@ -154,6 +154,26 @@ async def test_grid(hass: HomeAssistant, layout: None) -> None:
     assert not [name for name in empty if name.startswith("g")]
 
 
+async def test_dim_bar(hass: HomeAssistant, layout: None) -> None:
+    modes = {"supported_color_modes": ["brightness"]}
+    for name, brightness in (("low", 3), ("half", 128), ("full", 255), ("plain", None)):
+        attributes = {"brightness": brightness, **modes} if brightness else {}
+        hass.states.async_set(f"light.{name}", "on", attributes)
+    hass.states.async_set("light.off", "off", modes)
+    buttons = [{"entity": f"light.{name}"} for name in ("low", "half", "full", "plain", "off")]
+    settings: dict[str, Any] = {"button_pages": [{"buttons": [*buttons, {"entity": "light.half", "confirm": True}]}]}
+    items = await _items(hass, settings, "buttonpage01")
+    # The tile is 131 high; 1% is a strip of 4. A button that asks first does not dim, so it has no bar
+    assert [items[f"g{n}"].get("bar") for n in range(1, 7)] == [4, 66, 131, None, None, None]
+    assert items["g1"]["bar_color"] == cp.rgb565_hex(rgb565(cp.DIM_BAR_DARK))
+    assert (items["g1"]["box"], items["g1"]["border"]) == (PRESSED, ACCENT)
+    assert items["g1s"]["color"] != items["g4s"]["color"]  # lighter, to read it on the bar
+    light = await _items(hass, {**settings, "custom_theme": "dunes"}, "buttonpage01")
+    assert light["g1"]["bar_color"] == cp.rgb565_hex(rgb565(cp.DIM_BAR_LIGHT))
+    old = await _items(hass, settings, "buttonpage01", firmware=(0, 13, 12))
+    assert "bar" not in old["g1"] and old["g1s"]["color"] == items["g4s"]["color"]
+
+
 async def test_qr_button(hass: HomeAssistant, layout: None) -> None:
     qrcode = {"title": "Guests", "value": "WIFI:S:guest;;", "home_button": True}
     result = await cp.async_render(hass, {"qrcode": qrcode}, "home", NOW)

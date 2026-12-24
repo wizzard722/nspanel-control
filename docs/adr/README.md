@@ -44,3 +44,4 @@ set the status to *Proposed* until it is accepted.
 | [0037](0037-roomcontrol-on-the-panel.md) | RoomControl fills free pages of the panel by itself | Accepted |
 | [0038](0038-background-pictures-are-themes.md) | A background picture belongs to a theme | Accepted |
 | [0039](0039-slide-to-dim.md) | Sliding over a lamp's button dims it | Accepted |
+| [0040](0040-dim-bar.md) | A bar in a lamp's button shows its brightness | Accepted |

@@ -88,7 +88,6 @@ _TIMER_TEXTS = {
     "nl": {"title": "Kookwekker", "finished": "Tijd is om", "started": "Loopt", "paused": "Gepauzeerd"},
     "en": {"title": "Timer", "finished": "Time is up", "started": "Running", "paused": "Paused"},
 }
-UNAVAILABLE_COLOR = 0x4208
 ART_COLOR = 0x7D7C  # the note on the media page
 
 DAYS = {
@@ -193,7 +192,7 @@ def remote_component(page: str, name: str, ring: Sequence[str] = ()) -> str | No
 
     "ring": the panel's live_pages(), for the timer page's own previous and next buttons.
     """
-    if name == "b_thome":
+    if name in ("b_thome", "i_close"):
         return "page:home"
     if name in ("b_tprev", "b_tnext") and page in ring:
         return f"page:{ring[(ring.index(page) + (1 if name == 'b_tnext' else -1)) % len(ring)]}"
@@ -279,6 +278,8 @@ class _Screen:
         """The top bar: title, Wi-Fi and a dot for each page in the ring (many: "3/12"), if the chips leave room."""
         self.text("t_top", title)
         self.text("i_wifi", icon_char("mdi:wifi"))
+        if "i_close" in self.comps:  # the cross to home, on every page but home
+            self.text("i_close", icon_char("mdi:close"))
         width = 48 if total > 9 else (total - 1) * 12 + 8
         if total < 2 or shown < 0 or 225 + width / 2 > 416 - 32 * chips:
             return
@@ -323,11 +324,12 @@ class _Screen:
             if (slot := slots.get(part * TILES + number)) is None:
                 continue
             on, gone = slot["state"] > 0, slot["state"] < 0
+            dimmed = _mix(color["muted"], color["tile"], 40)  # unavailable
             self.box(f"g{number}", tile, 9, color["pressed" if on else "tile"], color["accent" if on else "nav"])
             icon, label, info = "jmk" if slot.get("centered") else "ins"
             icon_color = slot["color_on"] if on else slot["color_off"]
-            self.text(f"g{number}{icon}", slot["icon"], UNAVAILABLE_COLOR if gone else icon_color)
-            self.text(f"g{number}{label}", slot["label"], UNAVAILABLE_COLOR if gone else color["text"])
+            self.text(f"g{number}{icon}", slot["icon"], dimmed if gone else icon_color)
+            self.text(f"g{number}{label}", slot["label"], dimmed if gone else color["text"])
             info_color = _mix(color["accent"], color["text"], 50) if on else color["muted"]
             self.text(f"g{number}{info}", slot.get("info", ""), info_color)
 

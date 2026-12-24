@@ -535,7 +535,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
 
     async def async_remote_tap(self, page: str, name: str, hold: bool) -> dict[str, Any]:
         """As for NSPanel Easy; the drawn climate and media page work like the panel's."""
-        if page not in OWN_PAGE_NAMES:
+        if page not in OWN_PAGE_NAMES or name in ("t_top", "i_close"):  # both go to home
             return await super().async_remote_tap(page, name, hold)
         entity = self.details_entity or ""
         if entity.split(".")[0] != OWN_PAGE_NAMES[page]:
@@ -543,7 +543,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             entity = cs.ring_climate(self.settings, relays) if page == "climate" else cs.media_entity(self.settings)
         state = self.hass.states.get(entity) if entity else None
         if state is None or (data := cs.drawn_tap(name, state.attributes)) is None:
-            return {"kind": "more_info", "entity": entity} if entity and name != "t_top" else {"kind": "none"}
+            return {"kind": "more_info", "entity": entity} if entity else {"kind": "none"}
         await self._detail_tap({"key": entity, **data})
         return {"kind": "actions"}
 

@@ -36,6 +36,8 @@ ACCENT, BG, NAV, TILE, MUTED, TEXT, PRESSED = (
     for key in ("accent", "background", "nav", "tile", "muted", "text_color", "tile_pressed")
 )
 
+DIMMED = cp.rgb565_hex(cp._mix(rgb565(DARK["muted"]), rgb565(DARK["tile"]), 40))
+
 
 @pytest.fixture
 def layout(aioclient_mock: AiohttpClientMocker) -> None:
@@ -90,6 +92,7 @@ async def test_home(hass: HomeAssistant, layout: None) -> None:
     # Chips from the right without gaps
     assert (items["c1"]["icon"], items["c1"]["card"]) == ("mdi:lamp", "chips")
     assert "c2" not in items
+    assert "i_close" not in items and items["i_wifi"]["x"] == 420
     # One page: no dots
     assert "dots" not in items
 
@@ -131,7 +134,8 @@ async def test_grid(hass: HomeAssistant, layout: None) -> None:
     assert (items["g2"]["box"], items["g2"]["border"]) == (PRESSED, ACCENT)
     assert (items["g2i"]["color"], items["g2i"]["card"], items["g2i"]["entity"]) == (ACCENT, "buttons_1", "light.a")
     assert (items["g2n"]["text"], items["g2s"]["text"]) == ("Lamp", "On · 80%")
-    assert (items["g3"]["box"], items["g3n"]["color"]) == (TILE, cp.rgb565_hex(cp.UNAVAILABLE_COLOR))
+    assert (items["g3"]["box"], items["g3n"]["color"]) == (TILE, DIMMED)
+    assert (items["i_close"]["icon"], items["i_close"]["x"], items["i_wifi"]["x"]) == ("mdi:close", 412, 384)
     assert (items["g4m"]["text"], items["g4m"]["align"], items["g4j"]["color"]) == ("Movie", "center", ACCENT)
     assert not {"g1", "g1i", "g4n", "g5"} & set(items)
     # Slot 8 is on the second part, the home buttons have a page of their own
@@ -169,7 +173,7 @@ async def test_climate_and_media(hass: HomeAssistant, layout: None) -> None:
     assert (items["t_mtitle"]["text"], items["t_mpos"]["text"], items["t_mlen"]["text"]) == ("Song", "1:05", "1:05:00")
     assert (items["i_mplay"]["icon"], items["t_mvol"]["text"]) == ("mdi:pause", "50")
     # Not set up: an empty page
-    assert set(await _items(hass, {}, "media")) == {"i_wifi"}
+    assert set(await _items(hass, {}, "media")) == {"i_wifi", "i_close"}
 
 
 def test_localize() -> None:
@@ -191,6 +195,7 @@ def test_localize() -> None:
         ("buttonpage02-2", "g2n", "button08"),
         ("buttonpage02", "t_top", "page:home"),
         ("buttonpage01", "dots", None),
+        ("climate", "i_close", "page:home"),
         ("timer", "b_tnext", "page:home"),
         ("timer", "b_tprev", "page:buttonpage01"),
         ("timer", "b_thome", "page:home"),
@@ -304,6 +309,7 @@ async def test_live_and_tap(
     result = await ask("live")
     assert (result["page"], result["render"]) == ("details", None)
     assert await ask("tap", page="buttonpage01", name="t_top") == {"kind": "page", "page": "home"}
+    assert await ask("tap", page="climate", name="i_close") == {"kind": "page", "page": "home"}
 
 
 async def test_live_offline_and_no_layout(

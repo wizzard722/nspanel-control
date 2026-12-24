@@ -2,22 +2,29 @@
 
 ## Unreleased
 
+**New**
+- **The screens of the mockups** on panels with custom firmware 0.12.0 (ADR 0035): tiles with a second line
+  (*On · 80%*), home values with their name, today's range under the outdoor temperature, and a climate and a media
+  page. A tap on a climate or media tile opens that page. The main climate entity, and the media player chosen in the
+  *Custom firmware* card, also get a page of their own to swipe to. Panels on older firmware keep their screens.
+- The preview and *Now on the panel* draw those screens: home, the home buttons, the button pages, climate and media,
+  with the cross that goes back to home.
+- A home value and a climate page value can have a name of their own (custom firmware).
+- Custom firmware panels get the display file of firmware release v0.12.0; the HMI editor follows its layout.
+- The mockups are in `docs/mockups/`, and the preview and *Now on the panel* draw the housing like them: the real
+  sizes, with the two flat buttons (ADR 0033).
+
 **Changed**
+- Custom firmware: the default theme is `graphite`, the dark colours of the mockups, instead of dark blue. A panel
+  without a theme of its own changes colour; *Dark blue* can still be picked.
 - Custom firmware: a panel goes back to the home page by itself after 60 seconds without a touch, instead of never. The
   time is in the *Custom firmware* card; a time that was set before stays, also 0 (never).
 
 ## v0.32.0 – NSPanel Control
 
 **New**
-- **The screens of the mockups** on panels with custom firmware 0.12.0 (ADR 0035): tiles with a second line
-  (*On · 80%*), home values with their name, today's range under the outdoor temperature, and a climate and a media
-  page. A tap on a climate or media tile opens that page. The main climate entity, and the media player chosen in the
-  *Custom firmware* card, also get a page of their own to swipe to. Panels on older firmware keep their screens.
-- The preview and *Now on the panel* draw those screens: home, the home buttons, the button pages, climate and media.
-- A home value and a climate page value can have a name of their own (custom firmware).
-- Custom firmware panels get the display file of firmware release v0.12.0; the HMI editor follows its layout.
-- The mockups are in `docs/mockups/`, and the preview and *Now on the panel* draw the housing like them: the real
-  sizes, with the two flat buttons (ADR 0033).
+- Custom firmware panels get the display file of firmware release v0.11.0, about 2 MB smaller; the HMI editor follows
+  its layout and no longer offers the 48 px icon font.
 - *Upload display* refuses a panel whose firmware is not the version of the display file, also when several panels are
   selected, and says why: firmware before v0.11.0 cannot talk to the new display file, so its screen would stay dark.
   Each panel shows its own result.
@@ -25,8 +32,6 @@
 - Custom firmware: the live preview and *Now on the panel* also draw the kitchen timer page, with the time that is left.
 
 **Changed**
-- Custom firmware: the default theme is `graphite`, the dark colours of the mockups, instead of dark blue. A panel
-  without a theme of its own changes colour; *Dark blue* can still be picked.
 - The integration is now called **NSPanel Control**. *NSPanel Easy* only means Edward Firmo's firmware and blueprint.
   The domain stays `nspanel_easy`: panels, profiles, entities, actions and automations are unchanged (ADR 0034).
 - The GitHub repository is now `wizzard722/nspanel-control`.

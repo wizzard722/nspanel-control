@@ -9,7 +9,6 @@ a Stop button.
 from __future__ import annotations
 
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 PLATFORM = "roomcontrol"
@@ -40,21 +39,17 @@ def stop_button(hass: HomeAssistant, clock: str) -> str | None:
     return registry.async_get_entity_id("button", PLATFORM, unique_id)
 
 
-def _area(hass: HomeAssistant, entry: er.RegistryEntry) -> str | None:
-    if entry.area_id:
-        return entry.area_id
-    device = dr.async_get(hass).async_get(entry.device_id) if entry.device_id else None
-    return device.area_id if device else None
-
-
 def room_clocks(hass: HomeAssistant, area_id: str | None) -> list[str]:
-    """The alarm clock switches in an area."""
+    """The alarm clock switches of a room. The room is in the unique ID (its area ID, then the ID of the clock): the
+    device of the room has no area when a sensor of RoomControl was there before its light."""
     if not area_id:
         return []
     return sorted(
         entry.entity_id
         for entry in er.async_get(hass).entities.values()
-        if entry.domain == "switch" and is_clock(hass, entry.entity_id) and _area(hass, entry) == area_id
+        if entry.domain == "switch"
+        and is_clock(hass, entry.entity_id)
+        and entry.unique_id[len(PREFIX) : -len(SWITCH_SUFFIX)].rpartition("_")[0] == area_id
     )
 
 

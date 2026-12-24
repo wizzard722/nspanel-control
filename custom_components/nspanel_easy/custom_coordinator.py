@@ -445,7 +445,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         for action, data in calls:
             await self._call(action, data, 0)
 
-    # ----- sliding over a button dims its lamp or moves its cover (ADR 0039, 0043) -----
+    # ----- sliding over a button dims its lamp or moves its cover (ADR 0039, 0044) -----
 
     async def _send_slides(self, cfg: Mapping[str, Any], *, force: bool = False) -> None:
         """The brightness or position of every button, and whether it slides; only what changed, unless forced."""

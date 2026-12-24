@@ -138,7 +138,7 @@ BLUETOOTH_ICON_VERSION = (0, 13, 7)
 QR_RING_VERSION = (0, 13, 9)  # the QR code page left the page ring while home has its button
 HUNDREDTHS_VERSION = (0, 13, 12)  # the stopwatch shows them
 DIM_BAR_VERSION = SMALL_BLUETOOTH_VERSION = (0, 13, 14)  # the bar in the button of a lamp; the icon as small as Wi-Fi
-COVER_BAR_VERSION = (0, 13, 15)  # the covered part in the button of a cover (ADR 0043)
+COVER_BAR_VERSION = (0, 13, 15)  # the covered part in the button of a cover (ADR 0044)
 
 # The bar in the button of a dimmable lamp (ADR 0040): on a dark and on a light theme
 DIM_BAR_DARK, DIM_BAR_LIGHT = [127, 102, 60], [251, 209, 101]

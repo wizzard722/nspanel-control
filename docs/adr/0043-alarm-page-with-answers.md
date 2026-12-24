@@ -1,4 +1,4 @@
-# 0042. The alarm page says why a code is refused
+# 0043. The alarm page says why a code is refused
 
 - Status: Accepted
 - Date: 2026-12-24

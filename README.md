@@ -349,13 +349,13 @@ What the integration does for it:
 - **Dimming**: slide up or down over the button of a lamp that can dim (ADR 0039). Except on a curtain or screen, a slide
   over any other button works as
   everywhere on the page. A button that asks for a confirmation does not dim. It needs firmware 0.13.11.
-- **Curtains, screens and awnings** (ADR 0043): the button shows how far they are closed and a slide over it moves them; a
+- **Curtains, screens and awnings** (ADR 0044): the button shows how far they are closed and a slide over it moves them; a
   long press opens a page to drag them to a position, and to open, stop and close. It needs firmware 0.13.15.
-- **Fans** (ADR 0041): a long press opens the details with a slider for the speed (firmware 0.13.17) and buttons to swing,
+- **Fans** (ADR 0042): a long press opens the details with a slider for the speed (firmware 0.13.17) and buttons to swing,
   to reverse and for the presets, as far as the fan has them.
 - **Alarm**: the panel's keypad arms and disarms the chosen alarm; the code goes straight to the alarm and is never
   stored or logged. Arming and entry show a countdown. From firmware 0.13.16 the page says when a code is refused
-  (ADR 0042). A button with this alarm opens the page.
+  (ADR 0043). A button with this alarm opens the page.
 - **Messages**: `nspanel_easy.notify` (below) with priority, sound, an action button and the
   `nspanel_easy_message_closed` event.
 - **RoomControl alarm clocks** of the panel's room: a ringing clock shows a message; Stop or a long press stops it.

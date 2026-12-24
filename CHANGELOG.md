@@ -4,12 +4,12 @@
 
 **New**
 - Custom firmware: curtains, screens and awnings. Their button shows how far they are closed, a slide over it moves
-  them, and a long press opens a page with a window to drag and the buttons open, stop and close (ADR 0043). This needs
+  them, and a long press opens a page with a window to drag and the buttons open, stop and close (ADR 0044). This needs
   firmware 0.13.15; older firmware keeps the details page. The preview and *Now on the panel* draw the button.
 - Custom firmware: the details page of a fan has a slider for its speed, and buttons to swing, to reverse and for its
-  presets (ADR 0041). The slider needs firmware 0.13.17; older firmware keeps *Slower* and *Faster*.
+  presets (ADR 0042). The slider needs firmware 0.13.17; older firmware keeps *Slower* and *Faster*.
 - Custom firmware: the alarm page says when a code is refused, keeps the arm modes in sight while the alarm is armed and
-  picks up a running countdown after a reconnect (ADR 0042). This needs firmware 0.13.16.
+  picks up a running countdown after a reconnect (ADR 0043). This needs firmware 0.13.16.
 - Custom firmware: a button with the panel's alarm opens the alarm page. It opened a page without controls.
 - The alarm page offers *Bypass* when the alarm supports it and one of the 4 places is free.
 

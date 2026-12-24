@@ -1,4 +1,4 @@
-# 0041. The speed of a fan is a slider on the details page
+# 0042. The speed of a fan is a slider on the details page
 
 - Status: Accepted
 - Date: 2026-12-24

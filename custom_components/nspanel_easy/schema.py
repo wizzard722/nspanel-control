@@ -59,6 +59,7 @@ from .const import (
     HOUSING_COLORS,
 )
 from .custom_firmware import THEME_COLORS, THEMES
+from .custom_roompages import PARTS as ROOMCONTROL_PARTS
 from .details import CONF_TAP_BEHAVIOR, TAP_DETAILS, TAP_TOGGLE
 from .entity_pages import (
     CONF_ENTITIES_ICON,
@@ -107,6 +108,7 @@ GROUPS: dict[str, list[str]] = {
         "custom_timer",
         "custom_stopwatch",
         "custom_wakeups",
+        "custom_roomcontrol",
         "custom_thermostat_relay",
         "custom_temp_offset",
         "custom_alarm_entity",
@@ -407,6 +409,7 @@ SETTINGS_SCHEMA = vol.Schema(
         vol.Optional("custom_timer"): bool,
         vol.Optional("custom_stopwatch"): bool,
         vol.Optional("custom_wakeups"): bool,
+        vol.Optional("custom_roomcontrol"): vol.Any(None, [vol.In(ROOMCONTROL_PARTS)]),  # None: as in general
         vol.Optional("custom_thermostat_relay"): vol.In([0, 1, 2]),
         vol.Optional("custom_temp_offset"): vol.All(vol.Coerce(float), vol.Range(min=-10, max=10)),
         vol.Optional("custom_alarm_entity"): vol.Any("", vol.Match(r"^alarm_control_panel\.\w+$")),

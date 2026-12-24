@@ -9,6 +9,9 @@
  */
 
 const VERSION = "0.33.0";
+// What a panel with the custom firmware can show of RoomControl (custom_roompages.py), and the general choice.
+const ROOMCONTROL_PARTS = ["room", "house", "climate", "energy", "upcoming", "departure", "smoke"];
+let roomControlDefault = [];
 // NSPanel Easy documentation of each add-on (upstream docs site).
 const UPSTREAM_DOCS = "https://edwardtfn.github.io/NSPanel-Easy/";
 const ADDON_DOCS = {
@@ -62,6 +65,8 @@ const TEXTS = {
     no_profile: "No profile",
     no_floor: "No floor",
     tab_general: "General",
+    rc_title: "RoomControl on the panels",
+    rc_hint: "For every panel with the custom firmware: pages that fill themselves with the panel's room, after the pages you made. A profile or panel can differ in its Custom firmware card.",
     admin_only: "Only administrators see this page",
     admin_only_hint: "Off: every user sees the overview; only administrators can change settings. On: the page disappears from the sidebar of other users.",
     saved: "Saved",
@@ -236,6 +241,8 @@ const TEXTS = {
     no_profile: "Geen profiel",
     no_floor: "Geen etage",
     tab_general: "Algemeen",
+    rc_title: "RoomControl op de panelen",
+    rc_hint: "Voor elk paneel met de eigen firmware: pagina's die zich vullen met de kamer van het paneel, na de pagina's die je zelf maakte. Een profiel of paneel kan hiervan afwijken in de kaart Eigen firmware.",
     admin_only: "Alleen beheerders zien deze pagina",
     admin_only_hint: "Uit: iedere gebruiker ziet het overzicht; alleen beheerders kunnen instellingen wijzigen. Aan: de pagina verdwijnt uit de zijbalk van andere gebruikers.",
     saved: "Opgeslagen",
@@ -1224,11 +1231,28 @@ class NSPanelEasyPanel extends HTMLElement {
           <input type="checkbox" class="switch" data-setting="admin_only" ${this._page.admin_only ? "checked" : ""} />
         </div>
       </div>
+      ${this._renderRoomControl()}
       ${this._renderRelease()}
       ${this._renderImport()}
       ${this._renderHmiEditor()}
       ${this._renderBackup()}
       <p class="empty">${esc(this._t("version", { v: VERSION }))}</p>`;
+  }
+
+  /** The general choice of RoomControl's parts, for every panel with the custom firmware (ADR 0037). */
+  _renderRoomControl() {
+    const chosen = this._page.custom_roomcontrol || [];
+    return `
+      <div class="grp open">
+        <div class="grp-head">
+          <span class="tile plain"><ha-icon icon="mdi:home-automation"></ha-icon></span>
+          <span class="grp-text"><span class="grp-title">${esc(this._t("rc_title"))}</span>
+            <span class="grp-sum">${esc(this._t("rc_hint"))}</span></span>
+        </div>
+        <div class="grp-body pinfo">
+          ${ROOMCONTROL_PARTS.map((part) => `<label class="opt"><input type="checkbox" data-rcpart="${part}" ${chosen.includes(part) ? "checked" : ""} ${this._hass?.user?.is_admin ? "" : "disabled"} /> ${esc(this._t(`o_rc_${part}`))}</label>`).join("")}
+        </div>
+      </div>`;
   }
 
   _renderBackup() {
@@ -1879,6 +1903,11 @@ class NSPanelEasyPanel extends HTMLElement {
       this._savePage({ [setting]: ev.target.checked });
       return;
     }
+    if (ev.target.dataset?.rcpart) {
+      const boxes = [...this.shadowRoot.querySelectorAll("[data-rcpart]")];
+      this._savePage({ custom_roomcontrol: boxes.filter((b) => b.checked).map((b) => b.dataset.rcpart) });
+      return;
+    }
     const id = ev.target.dataset?.select;
     if (!id) return;
     if (ev.target.checked) this._selected.add(id);
@@ -2221,6 +2250,14 @@ Object.assign(TEXTS.en, {
   f_custom_timer: "Kitchen timer page",
   f_custom_stopwatch: "Stopwatch page (firmware 0.13.0)",
   f_custom_wakeups: "Alarm clocks page: the RoomControl alarm clocks of the panel's room (firmware 0.13.0)",
+  f_custom_roomcontrol: "RoomControl on the panel (not changed: as in the General tab)",
+  o_rc_room: "Room: lights, curtains, fan, schedule and Dim",
+  o_rc_house: "House: all dim, leave, vacation and late home",
+  o_rc_climate: "The room's thermostat, when no main climate entity is chosen",
+  o_rc_energy: "Energy, when the utilities page is off",
+  o_rc_upcoming: "Coming up: what RoomControl is going to do",
+  o_rc_departure: "Everything in order?: what is still open or on",
+  o_rc_smoke: "A message when there is smoke",
   f_custom_thermostat_relay: "Thermostat on the panel switches",
   o_thermo_none: "Nothing (no thermostat)",
   o_thermo_relay1: "Relay 1",
@@ -2539,6 +2576,14 @@ Object.assign(TEXTS.nl, {
   f_custom_timer: "Kookwekkerpagina",
   f_custom_stopwatch: "Stopwatchpagina (firmware 0.13.0)",
   f_custom_wakeups: "Wekkerpagina: de RoomControl-wekkers van de kamer van het paneel (firmware 0.13.0)",
+  f_custom_roomcontrol: "RoomControl op het paneel (niet gewijzigd: zoals op het tabblad Algemeen)",
+  o_rc_room: "Kamer: lampen, gordijnen, ventilator, schema en Dim",
+  o_rc_house: "Huis: alles dim, verlof, vakantie en later thuis",
+  o_rc_climate: "De thermostaat van de kamer, als er geen hoofdklimaat is gekozen",
+  o_rc_energy: "Energie, als de pagina hulpprogramma's uit staat",
+  o_rc_upcoming: "Straks: wat RoomControl gaat doen",
+  o_rc_departure: "Alles in orde?: wat nog open of aan staat",
+  o_rc_smoke: "Een melding bij rook",
   f_custom_thermostat_relay: "Thermostaat op het paneel schakelt",
   o_thermo_none: "Niets (geen thermostaat)",
   o_thermo_relay1: "Relais 1",
@@ -3250,7 +3295,7 @@ const CARDS = [
     id: "custom",
     icon: "mdi:palette-swatch-outline",
     tone: "info",
-    keys: ["custom_theme", "custom_language", "custom_sleep_s", "custom_brightness", "custom_home_after_s", "custom_idle_s", "custom_night_brightness", "custom_night_from", "custom_night_to", "custom_night_alarm", "custom_timer", "custom_stopwatch", "custom_wakeups", "custom_thermostat_relay", "custom_temp_offset", "custom_media_entity", "custom_alarm_entity", "custom_alarm_exit_s", "custom_alarm_entry_s"],
+    keys: ["custom_theme", "custom_language", "custom_sleep_s", "custom_brightness", "custom_home_after_s", "custom_idle_s", "custom_night_brightness", "custom_night_from", "custom_night_to", "custom_night_alarm", "custom_timer", "custom_stopwatch", "custom_wakeups", "custom_roomcontrol", "custom_thermostat_relay", "custom_temp_offset", "custom_media_entity", "custom_alarm_entity", "custom_alarm_exit_s", "custom_alarm_entry_s"],
     fields: [
       {
         key: "custom_theme",
@@ -3277,6 +3322,18 @@ const CARDS = [
       { ...plain("custom_timer", { boolean: {} }), get: (s) => !!s.custom_timer },
       { ...plain("custom_stopwatch", { boolean: {} }), get: (s) => !!s.custom_stopwatch },
       { ...plain("custom_wakeups", { boolean: {} }), get: (s) => !!s.custom_wakeups },
+      {
+        key: "custom_roomcontrol",
+        selector: { select: { options: ROOMCONTROL_PARTS, multiple: true, mode: "list" } },
+        labels: Object.fromEntries(ROOMCONTROL_PARTS.map((part) => [part, `o_rc_${part}`])),
+        get: (s) => s.custom_roomcontrol ?? roomControlDefault,
+        set: (s, v) => {
+          const chosen = Array.isArray(v) ? v : String(v || "").split(",").map((x) => x.trim()).filter(Boolean);
+          const parts = ROOMCONTROL_PARTS.filter((part) => chosen.includes(part));
+          // The same as the general choice: keep following it
+          s.custom_roomcontrol = same(parts, ROOMCONTROL_PARTS.filter((part) => roomControlDefault.includes(part))) ? null : parts;
+        },
+      },
       {
         key: "custom_thermostat_relay",
         selector: { select: { options: ["0", "1", "2"], mode: "dropdown" } },
@@ -3495,7 +3552,11 @@ class NSPanelEasyEditor extends HTMLElement {
 
   async _load() {
     try {
-      const { profiles } = await this._ws({ type: "nspanel_easy/profiles" });
+      const [{ profiles }, page] = await Promise.all([
+        this._ws({ type: "nspanel_easy/profiles" }),
+        this._ws({ type: "nspanel_easy/page/settings" }),
+      ]);
+      roomControlDefault = page.custom_roomcontrol || [];
       this._profiles = profiles;
       if (this._mode === "profile") {
         const profile = profiles.find((p) => p.profile_id === this._id);

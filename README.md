@@ -299,7 +299,7 @@ entity's state: its name and icon, the value and slider, the buttons it supports
 | `nspanel_easy/custom/layout` | Custom firmware: the layout of the pinned release, the editor's changes and their problems | admins |
 | `nspanel_easy/custom/layout/save` | Custom firmware: keep the editor's `overrides` when they build; answers the `overrides.json` | admins |
 | `nspanel_easy/page/settings` | General settings of the page | everyone (admins only when limited) |
-| `nspanel_easy/page/settings/update` | Change `admin_only` | admins |
+| `nspanel_easy/page/settings/update` | Change `admin_only` or `custom_roomcontrol` | admins |
 | `nspanel_easy/profiles` | All profiles with their settings and panels, plus the card groups | everyone (admins only when limited) |
 | `nspanel_easy/profiles/create` | New profile (`name`, optional `copy_from`) | admins |
 | `nspanel_easy/profiles/save` | Rename a profile and/or change `settings` | admins |
@@ -348,6 +348,11 @@ What the integration does for it:
   With firmware 0.13.0 and a RoomControl that has the action `save_alarm_clock`, the *Alarm clocks page* switch in the
   *Custom firmware* card adds pages to see, change, add and switch them, with their light, music and curtains
   (ADR 0036).
+- **RoomControl on the panel** (ADR 0037): choose in the *General* tab what every panel shows, or differ per profile or
+  panel in the *Custom firmware* card. The room of the panel (lamps, curtains, fan, schedule, Dim), the modes of the
+  house, the room's thermostat, energy and a message when there is smoke fill the pages you left free. *Coming up* and
+  *Everything in order?* appear once RoomControl offers them. Vacation, *All off* and *Lock all* ask first; nothing on
+  these pages unlocks a door.
 - **Display file**: Home Assistant serves the display file of the pinned firmware release (now v0.13.0) itself;
   **Upload display** on the NSPanels page updates one panel or the selected ones over the local network (ADR 0028).
   It refuses a panel whose firmware is not that same version, because its screen could stay dark: update the

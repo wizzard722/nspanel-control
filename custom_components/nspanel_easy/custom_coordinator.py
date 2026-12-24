@@ -15,12 +15,14 @@ from typing import Any
 
 import voluptuous as vol
 from homeassistant.const import EVENT_SERVICE_REGISTERED
-from homeassistant.core import Event, EventStateChangedData, callback
+from homeassistant.core import CoreState, Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.helpers.event import async_call_later, async_track_state_change_event
+from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
 from . import custom_alarm as ca
@@ -28,6 +30,7 @@ from . import custom_details as cd
 from . import custom_firmware as cf
 from . import custom_preview, custom_release, ha_icons, screen
 from . import custom_roomcontrol as rc
+from . import custom_roompages as rp
 from . import custom_screens as cs
 from . import custom_wakeups as cw
 from . import home_values as hv
@@ -48,6 +51,7 @@ DETAILS_PAGE = "30"  # page number of the details page in the page event
 OWN_PAGE_NAMES = {"climate": "climate", "media": "media_player"}
 OWN_PAGES = {"climate": cs.CLIMATE_PAGE, "media_player": cs.MEDIA_PAGE}
 TIMER_PAGE = "34"
+SETTLE_S = 5  # after a reconnect or a change of RoomControl: one configuration for everything that comes with it
 
 
 class CustomPanelCoordinator(NSPanelCoordinator):
@@ -69,6 +73,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         self._utilities: dict[str, list[int]] = {}
         self._wake: set[str] = set()
         self._clocks: set[str] = set()
+        self._sources: set[str] = set()  # RoomControl's entities behind pages of text
         self._ringing: set[str] = set()
         self._wakeups_lock = asyncio.Lock()  # one tap after the other, in the order of the panel
         self._wakeups_sent: list[cf.Call] = []
@@ -76,6 +81,17 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         self._graph_unsub: Callable[[], None] | None = None
         self._timer: tuple[str, int, datetime] | None = None  # state, seconds left, and when the panel said so
         self._stopwatch: tuple[str, int, datetime] | None = None  # the same, with the seconds measured
+        self._layer: dict[str, Any] = {}  # the settings of RoomControl's pages, as last sent
+        self._layer_sent: list[cf.Call] = []
+        self._smoke_entity = ""
+        self._smoke = False  # the panel got the smoke alarm message
+        self._resend_unsub: Callable[[], None] | None = None
+        self._away_since: datetime | None = None
+
+    @property
+    def settings(self) -> dict[str, Any]:
+        """The effective settings, with RoomControl on the free pages (ADR 0037)."""
+        return rp.apply(self.hass, super().settings, self._area_id())
 
     async def async_start(self) -> None:
         self._unsubs.append(self.hass.bus.async_listen(cf.CUSTOM_EVENT, self._handle_event, self._event_filter))
@@ -86,14 +102,72 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         self._unsubs.append(
             self.hass.bus.async_listen(EVENT_SERVICE_REGISTERED, self._clocks_updated, self._is_clock_action)
         )
+        panel_entities_ids = [
+            entry.entity_id
+            for entry in er.async_entries_for_device(er.async_get(self.hass), self.device_id)
+            if entry.platform == "esphome"
+        ]
+        if panel_entities_ids:
+            self._unsubs.append(
+                async_track_state_change_event(self.hass, panel_entities_ids, self._panel_state_changed)
+            )
+        self._unsubs.append(self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._roomcontrol_updated))
+        self._unsubs.append(
+            self.hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, self._area_changed, self._own_device)
+        )
         self._available = self._panel_online()
         self.health.online_changed(self._available)
+        if self.hass.state is CoreState.running:
+            await self.async_mark_settings_stale()
+        else:  # while Home Assistant starts, the panel keeps what it shows: most entities are not there yet
+            self._unsubs.append(async_at_started(self.hass, self._started))
+
+    async def _started(self, _hass: HomeAssistant) -> None:
         await self.async_mark_settings_stale()
+
+    @callback
+    def _panel_state_changed(self, event: Event[EventStateChangedData]) -> None:
+        """Back online: what changed while the panel was away has not reached it."""
+        was = self._available
+        super()._panel_state_changed(event)
+        if was and not self._available:
+            self._away_since = datetime.now(UTC)
+        elif self._available and not was and self.hass.state is CoreState.running:
+            self._resend_later(self._away_since)
+
+    @callback
+    def _resend_later(self, since: datetime | None = None) -> None:
+        """Send the configuration in a moment, unless the panel got it after `since` (it asks for it when it starts)."""
+        if self._resend_unsub:
+            self._resend_unsub()
+        since = since or datetime.now(UTC)
+
+        async def _resend(_now: datetime) -> None:
+            self._resend_unsub = None
+            if self.last_settings_sent is None or self.last_settings_sent < since:
+                await self.async_mark_settings_stale()
+
+        self._resend_unsub = async_call_later(self.hass, SETTLE_S, _resend)
+
+    @callback
+    def _area_changed(self, event: Event[dr.EventDeviceRegistryUpdatedData]) -> None:
+        """The panel moved to another room."""
+        if event.data["action"] == "update" and "area_id" in event.data["changes"]:
+            self._resend_later()
+
+    @callback
+    def _roomcontrol_updated(self, _event: Event[er.EventEntityRegistryUpdatedData]) -> None:
+        """RoomControl got other entities, or other names: only then the pages are sent again."""
+        if self.last_settings_sent is not None and rp.layer(self.settings) != self._layer:
+            self._resend_later()
 
     async def async_stop(self) -> None:
         self._stop_tracking()
         self._stop_details()
         self._stop_graph()
+        if self._resend_unsub:
+            self._resend_unsub()
+            self._resend_unsub = None
         await super().async_stop()
 
     @callback
@@ -147,11 +221,14 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             return
         if event_type == "boot":
             self._timer = self._stopwatch = None
+            self._smoke = False
         if event_type in ("boot", "config_request"):
             async with self._lock:
                 await self._send_config()
         elif event_type == "tap" and str(data.get("page")) == str(cf.TAP_PAGE_VALUES):
             await self._value_tap(data)
+        elif event_type == "tap" and (key := cf.row_action(self.settings, data)):
+            await self._ask(key)
         elif event_type in ("tap", "hw_button"):
             if (click := cf.click_data(data)) is not None:
                 await self._handle_button_click(click)
@@ -245,11 +322,14 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             await self._send_tile_texts(cfg)
             for entity, domain in ((cs.ring_climate(cfg, relays), "climate"), (cs.media_entity(cfg), "media_player")):
                 await self._call(*self._own_page_call(entity, domain), 0)
-        for action, data in cf.entity_page_calls(cfg, self._icon, self._format, self._friendly_name):
+        self._layer = rp.layer(cfg)
+        rows, utilities = self._text_page_calls(cfg)
+        self._layer_sent = [*rows, *utilities]
+        for action, data in rows:
             await self._call(action, data, 0)
         await self._send_weather(cfg, weather)
         await self._call(*cf.qrcode_call(cfg, self._qr_value(cfg)), 0)
-        for action, data in cf.utilities_calls(cfg, self._state, self._get_attr, self._decimals):
+        for action, data in utilities:
             await self._call(action, data, 0)
         if alarm := ca.alarm_entity(cfg):
             await self._call(*self._alarm_call(alarm), 0)
@@ -261,9 +341,55 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         await self._send_wakeups(force=True)
         await self._call(*calls[-1], 0)
         self._track_states(cfg, weather)
+        await self._send_smoke()
         self.last_settings_sent = datetime.now(UTC)
         self._record("settings_sent", f"{len(calls)} actions")
         self._notify()
+
+    # ----- RoomControl's own pages and messages (ADR 0037) -----
+
+    def _text_page_calls(self, cfg: Mapping[str, Any]) -> tuple[list[cf.Call], list[cf.Call]]:
+        """The entity pages and the utilities page."""
+        return (
+            cf.entity_page_calls(cfg, self._icon, self._format, self._friendly_name),
+            cf.utilities_calls(cfg, self._state, self._get_attr, self._decimals),
+        )
+
+    async def _send_text_pages(self) -> None:
+        """What changed on the pages with RoomControl's texts."""
+        async with self._lock:
+            rows, utilities = self._text_page_calls(self.settings)
+            before, self._layer_sent = self._layer_sent, [*rows, *utilities]
+            for call in self._layer_sent:
+                if call not in before:
+                    await self._call(*call, 0)
+
+    async def _send_smoke(self) -> None:
+        """The smoke alarm of RoomControl as a message, once; and that it is over."""
+        if not self._smoke_entity:
+            return
+        cfg = self.settings
+        status = rp.smoke_status(self.hass.states.get(self._smoke_entity))
+        active = bool(status.get("active"))
+        if active == self._smoke or not status:  # without a status RoomControl is away: that is not "safe"
+            return
+        self._smoke = active
+        await self.async_notify(rp.smoke_message(self.hass, status, cfg) if active else rp.safe_message(cfg))
+
+    async def _ask(self, key: str) -> None:
+        """An action for the whole house asks first."""
+        await self.async_notify(cf.confirm_message(rp.text(key, self.settings), rp.CONFIRM_PAGE, key, self._language()))
+
+    async def _run_action(self, key: str) -> None:
+        if (found := rp.action(self.hass, key)) is None:
+            return
+        domain, service, entities = found
+        try:
+            await self.hass.services.async_call(domain, service, {"entity_id": entities}, blocking=True)
+        except HomeAssistantError as err:
+            self._record("action_failed", f"{domain}.{service}: {err}", error=True)
+            return
+        self._record("button", f"{key} (RoomControl)")
 
     # ----- tiles, climate and media page (firmware ADR 0041) -----
 
@@ -636,10 +762,18 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         """The Stop button of a ringing alarm clock message stops the clock (RoomControl)."""
         notify_id = str(data.get("notify_id") or "")
         if data.get("reason") != "action":
+            if notify_id == f"{cf.CONFIRM_PREFIX}{rp.CONFIRM_PAGE}:{rp.SMOKE_CLEAR}":  # not safe: the alarm again
+                self._smoke = False
+                await self._send_smoke()
+            return
+        if notify_id == rp.SMOKE_ID:
+            await self._ask(rp.SMOKE_CLEAR)
             return
         if notify_id.startswith(rc.MESSAGE_PREFIX):
             await self._stop_clock(notify_id[len(rc.MESSAGE_PREFIX) :])
-        elif (click := cf.confirmed_click(notify_id)) is not None:
+        elif (click := cf.confirmed_click(notify_id)) is not None and click["page"] == rp.CONFIRM_PAGE:
+            await self._run_action(click["component"])
+        elif click is not None:
             await super()._handle_button_click(click)
 
     async def _stop_clock(self, clock: str) -> bool:
@@ -663,6 +797,12 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             label = str(button.get("name") or (self._friendly_name(entity) if entity else ""))
             await self.async_notify(cf.confirm_message(label, page, component, self._language()))
             return {"kind": "confirm"}
+        entity = str((button or {}).get("entity") or "")
+        if entity.startswith("select.") and data.get("command") != "double_click" and self.hass.states.get(entity):
+            if remote:
+                return {"kind": "more_info", "entity": entity}
+            await self._show_details(entity, page, str((button or {}).get("name") or ""), "")  # its options
+            return None
         return await super()._handle_button_click(data, remote=remote)
 
     @property
@@ -730,7 +870,11 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         self._wake = set(screen.wake_up_sensors(cfg))
         self._clocks = set(rc.room_clocks(self.hass, self._area_id()))
         ring = self._ring_entities(cfg)
+        self._sources = set(cfg.get(rp.SOURCES, []))
+        smoke = rp.SMOKE in rp.parts(self.hass, cfg)
+        self._smoke_entity = rp.smoke_source(self.hass, self._area_id()) if smoke else ""
         extra = {e for e in (weather, cf.qrcode_entity(cfg), ca.alarm_entity(cfg)) if e} | self._clocks
+        extra |= self._sources | ({self._smoke_entity} - {""})
         entities = sorted(
             set(self._slots) | texts | home | set(self._rows) | set(self._utilities) | self._wake | extra | set(ring)
         )
@@ -758,6 +902,10 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             if ringing:
                 self._ringing.add(entity)
             await self._send_wakeups()
+        if entity == self._smoke_entity:
+            await self._send_smoke()
+        if entity in self._sources:
+            await self._send_text_pages()
         if entity in self._wake and self._state(entity) in ON_STATES:
             await self._call("wake", {}, 0)  # wake on motion (firmware ADR 0031)
         tiles = self._has_tiles()

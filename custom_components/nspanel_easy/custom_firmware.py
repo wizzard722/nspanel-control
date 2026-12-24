@@ -51,6 +51,7 @@ CONF_IDLE_S = "custom_idle_s"  # clock screensaver after this many seconds witho
 
 CUSTOM_ENTITY_PAGES = 4
 CUSTOM_ENTITY_ROWS = 8
+ENTITY_TAP_PAGE = 11  # tap event page of the first entity page
 CUSTOM_WEATHER_DAYS = 5
 DAY_NAMES = {
     "en": ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
@@ -524,11 +525,16 @@ def _entity_page_list(settings: Mapping[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
+def _row_used(item: Mapping[str, Any]) -> bool:
+    """A row with an entity, or with a text of its own (the pages of RoomControl, ADR 0037)."""
+    return is_entity(item.get("entity")) or bool(item.get("text"))
+
+
 def entity_page_count(settings: Mapping[str, Any]) -> int:
-    """Entity pages up to the last one with an entity."""
+    """Entity pages up to the last one with a row."""
     count = 0
     for index, page in enumerate(_entity_page_list(settings), start=1):
-        if any(is_entity(e.get("entity")) for e in page["entities"]):
+        if any(_row_used(e) for e in page["entities"]):
             count = index
     return count
 
@@ -544,6 +550,10 @@ def entity_row_call(
 ) -> Call:
     item = item or {}
     entity = str(item.get("entity") or "")
+    if item.get("text"):
+        shown = {"icon": icon_char(item.get("icon")), "name": str(item["text"]), "value": str(item.get("value") or "")}
+        own_color = theme(settings).get("accent" if item.get("action") else "text_color")
+        return ("entity_row", {"page": page, "row": row, **shown, "color": rgb565(own_color)})
     if not is_entity(entity):
         empty = {"icon": "", "name": "", "value": "", "color": 0}
         return ("entity_row", {"page": page, "row": row, **empty})
@@ -577,6 +587,18 @@ def entity_rows(settings: Mapping[str, Any]) -> dict[str, list[tuple[int, int, M
             if is_entity(item.get("entity")):
                 found.setdefault(str(item["entity"]), []).append((p, r, item))
     return found
+
+
+def row_action(settings: Mapping[str, Any], data: Mapping[str, Any]) -> str:
+    """What a tap on a row of an entity page does ("" = nothing)."""
+    try:
+        page, row = int(data.get("page", 0)) - ENTITY_TAP_PAGE, int(data.get("slot", 0))
+    except (TypeError, ValueError):
+        return ""
+    pages = _entity_page_list(settings)
+    if not (0 <= page < len(pages) and 1 <= row <= len(pages[page]["entities"])):
+        return ""
+    return str(pages[page]["entities"][row - 1].get("action") or "")
 
 
 def _temp(number: float, unit: str, settings: Mapping[str, Any]) -> str:
@@ -654,7 +676,7 @@ GRAPH_PAGE = "33"
 
 
 def _utility_used(group: Mapping[str, Any]) -> bool:
-    return any(is_entity(group.get(key)) for key in ("value1", "value2"))
+    return any(is_entity(group.get(key)) for key in ("value1", "value2")) or bool(group.get("text1"))
 
 
 def utility_call(
@@ -672,10 +694,10 @@ def utility_call(
     def _text(key: str) -> str:
         entity = str(group.get(key) or "")
         if not is_entity(entity):
-            return ""
+            return str(group.get(key.replace("value", "text")) or "")
         return value_text(get_state(entity), get_attr(entity, "unit_of_measurement"), get_decimals(entity), settings)
 
-    flow = 0
+    flow = int(group.get("flow") or 0)
     reference = str(group.get("line_ref") or "")
     if is_entity(reference) and (number := as_number(get_state(reference))) is not None:
         flow = (number > 0) - (number < 0)

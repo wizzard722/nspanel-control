@@ -37,13 +37,14 @@ firmware and changes nothing there.
 | `services.py` | Action `nspanel_easy.resync` |
 | `diagnostics.py` | Diagnostics download; the runtime part comes from the coordinator, as on the Diagnostics tab |
 | `websocket.py` | Websocket commands of the sidebar page (read: everyone unless limited, write: admins) |
-| `page.py` | Registration of the NSPanels page and its general settings (`admin_only`) |
+| `page.py` | Registration of the NSPanels page and its general settings (`admin_only`, `custom_roomcontrol`) |
 | `blueprint_import.py` | Take over settings from blueprint automations in automations.yaml (ADR 0013) |
 | `preview.py` | Live preview: what each component of a page shows, from `data/preview.json` (ADR 0012) |
 | `preview_pages.py` | Live preview of the pages filled by firmware actions: plays those actions on the TFT layout (ADR 0030) |
 | `preview_details.py` | Live preview of the details pages, drawn from the entity's state (ADR 0030) |
 | `ha_icons.py` | The icon Home Assistant shows for an entity, for the custom firmware (ADR 0023) |
 | `custom_preview.py` | Live preview of the custom firmware: its `layout.json` filled with the actions sent to it (ADR 0032) |
+| `custom_roompages.py` | RoomControl on the free pages of a custom firmware panel: laid over the settings when they are read, never stored (ADR 0037) |
 | `schema.py` | What the page may save: validation of settings and the setting keys per card |
 | `hardware.py` | Hardware buttons, relay chips and the home page's own buttons (ADR 0014) |
 | `entity_pages.py`, `details.py` | Entity pages, QR page and entity details pages (ADR 0015) |
@@ -68,7 +69,7 @@ firmware and changes nothing there.
    push settings; it sets `settings_stale` and the panel requests them itself, in its own time slot. That keeps
    12 or more panels that start at the same time calm.
 4. **Set up once, use everywhere.** Settings belong to a profile. A panel only records what differs.
-   Effective settings = defaults ← profile ← panel.
+   Effective settings = defaults ← profile ← panel; RoomControl's pages come on top, on pages left free (ADR 0037).
 5. **Keep logic pure.** Everything that computes payloads lives in `settings.py` without Home Assistant state,
    so it can be tested on its own and follow upstream changes easily.
 6. **Match the blueprint where behaviour is visible.** Button actions, icon choice and ordering follow the

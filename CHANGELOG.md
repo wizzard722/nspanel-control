@@ -18,6 +18,11 @@
 - Custom firmware: a switch in the *Custom firmware* card puts the RoomControl alarm clocks of the panel's room on the
   panel (ADR 0036): switch them on or off, change time, days, light, music and curtains, or add one. It needs firmware
   0.13.0 and a RoomControl with alarm clock actions, which are both not released yet.
+- **RoomControl fills free pages by itself** on panels with the custom firmware (ADR 0037): the panel's room, the modes
+  of the house, the room's thermostat, energy and a message when there is smoke. Choose it once for all panels in the
+  *General* tab; a profile or panel can differ. Your own pages stay as they are. *Coming up*, *Everything in order?*,
+  taking over a room and *All safe* appear once RoomControl offers them, which no release does yet.
+- Custom firmware: a tap on a select shows its options.
 - The preview and *Now on the panel* draw the kitchen timer of firmware 0.13.0, with wheels for hours, minutes and
   seconds, the stopwatch and the list of alarm clocks. A tap there on *On* or *Off* switches a clock.
 
@@ -31,6 +36,9 @@
   Older firmware still dims to the night brightness. The night times use the night brightness on all firmware.
 
 **Fixed**
+- A custom firmware panel that was offline, or that connects after Home Assistant started, gets its current states again,
+  and while Home Assistant starts it is no longer sent half-filled pages. The NSPanels page now also notices that such
+  a panel goes offline.
 - A ringing RoomControl alarm clock now also shows its message when Home Assistant has no area for the room's
   RoomControl device, and when the clock was added after the panel got its configuration.
 - *Now on the panel* follows a kitchen timer whose time is set on the panel, with firmware 0.13.0.

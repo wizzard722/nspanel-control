@@ -159,6 +159,22 @@ def buttons(domain: str, state: str, attributes: Mapping[str, Any]) -> list[Butt
             Button("mdi:lock", "lock", "lock.lock", {}, state == "locked"),
             Button("mdi:lock-open-variant", "unlock", "lock.unlock", {}, state == "unlocked"),
         ]
+    if domain == "select":
+        options = [str(option) for option in attributes.get("options") or []]
+        choices = [
+            Button(
+                "mdi:check" if option == state else "mdi:circle-outline",
+                option,
+                "select.select_option",
+                {"option": option},
+                option == state,
+            )
+            for option in options
+        ]
+        # shortcut: options past the sixth are only reached with "next", until the firmware has a page with a list.
+        return (
+            choices if len(choices) <= 6 else [*choices[:5], Button("mdi:skip-next", "next", "select.select_next", {})]
+        )
     if domain in TOGGLE_DOMAINS:
         return [Button("mdi:power", "power", f"{domain}.toggle", {}, on)]
     return []

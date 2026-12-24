@@ -19,6 +19,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.loader import async_get_integration
 
 from . import backup, custom_layout, custom_preview, templates, upstream
+from . import custom_roompages as rp
 from . import esphome_config as esp
 from .blueprint_import import async_find
 from .const import (
@@ -225,6 +226,7 @@ def ws_page_settings(hass: HomeAssistant, connection: ActiveConnection, msg: dic
     {
         vol.Required("type"): f"{DOMAIN}/page/settings/update",
         vol.Optional(CONF_ADMIN_ONLY): bool,
+        vol.Optional(rp.CONF_ROOMCONTROL): [vol.In(rp.PARTS)],
     }
 )
 @require_admin
@@ -233,6 +235,10 @@ async def ws_page_settings_update(hass: HomeAssistant, connection: ActiveConnect
     """Change the general settings of the page (admins)."""
     settings = hass.data[PAGE_SETTINGS]
     await settings.async_update({key: value for key, value in msg.items() if key not in ("id", "type")})
+    if rp.CONF_ROOMCONTROL in msg:
+        for entry in _entries(hass):
+            if _firmware(hass, entry) == custom_preview.CUSTOM:
+                await _mark_stale(entry)
     connection.send_result(msg["id"], dict(settings.data))
 
 
@@ -249,6 +255,11 @@ def _room(hass: HomeAssistant, entry: NSPanelConfigEntry) -> str:
     """The room name in the top bar of the custom firmware: the panel's area, else its name."""
     panel = _panel(hass, entry)
     return str(panel["area"] or panel["name"])
+
+
+def _area_id(hass: HomeAssistant, entry: NSPanelConfigEntry) -> str | None:
+    device = dr.async_get(hass).async_get(entry.data[CONF_DEVICE_ID])
+    return device.area_id if device else None
 
 
 def _loaded_entry(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> NSPanelConfigEntry | None:
@@ -506,6 +517,7 @@ async def ws_preview_render(hass: HomeAssistant, connection: ActiveConnection, m
     # The panel's own parts (temperature, relays) come from the first panel with the profile and this firmware.
     source = next((e for e in users if _firmware(hass, e) == firmware), None)
     if firmware == custom_preview.CUSTOM:
+        settings = rp.apply(hass, settings, _area_id(hass, source) if source else None)
         own: dict[str, Any] = (
             {**panel_entities(hass, source.data[CONF_DEVICE_ID], settings), "room": _room(hass, source)}
             if source
@@ -546,6 +558,7 @@ async def _custom_live(
     settings = merge_settings(
         store.get_settings(entry.data.get(CONF_PROFILE_ID)), entry.options.get(CONF_OVERRIDES, {})
     )
+    settings = rp.apply(hass, settings, _area_id(hass, entry))
     panel: dict[str, Any] = {**panel_entities(hass, entry.data[CONF_DEVICE_ID], settings)}
     panel["room"] = _room(hass, entry)
     if isinstance(entry.runtime_data, CustomPanelCoordinator):

@@ -4581,7 +4581,12 @@ class NSPanelEasyEditor extends HTMLElement {
           if (value === undefined) {
             // Not set in the profile either: store the value the card shows, so the card stays the panel's own
             const field = CARDS.flatMap((c) => c.fields || []).find((f) => f.key === key);
-            value = field?.get ? field.get(this._draft) : undefined;
+            if (field) {
+              // Through set: get gives the form's value ("0"), set makes the setting of it (0)
+              const shown = clone(this._draft);
+              field.set(shown, field.get(shown));
+              value = shown[key];
+            }
             if (value === "" || value === null || (Array.isArray(value) && !value.length)) value = undefined;
           }
           if (value !== undefined && (!this._baseOwn.has(key) || !same(value, this._base[key]))) set[key] = value;

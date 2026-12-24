@@ -11,6 +11,10 @@
   firmware 0.13.8.
 - Custom firmware panels get the display file of firmware release v0.13.7.
 
+**Fixed**
+- Saving a panel's own *Custom firmware* card, for example after choosing a theme, no longer fails with *value must be
+  one of [0, 1, 2]* when the profile has no choice for the thermostat's relay.
+
 ## v0.34.0b2 – QR button and swiping, test version for firmware 0.13.6
 
 This is a pre-release to try with custom firmware 0.13.6. The Marketplace offers it only with the *Pre-release* switch

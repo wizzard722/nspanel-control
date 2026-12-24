@@ -27,7 +27,8 @@ not done. The panel also has to stay usable while Home Assistant is away or rest
 - **No tile and no row unlocks a door**: locks are not among the tiles. Vacation, *Devices off*, *Lock all* and *All safe*
   ask first, with the same message as a button marked *confirm*.
 - Smoke is a message of level `alarm` that stays until it is closed. Its id is `roomcontrol_smoke`, so that a message
-  RoomControl sends itself with that id takes its place. *All safe* that is not confirmed brings the alarm back.
+  RoomControl sends itself with that id takes its place. *All safe* that is not confirmed brings the alarm back,
+  and so does a message of RoomControl that closes by itself while there is still smoke.
 
 ### Without Home Assistant
 

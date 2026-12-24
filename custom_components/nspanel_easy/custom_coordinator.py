@@ -818,8 +818,10 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         """The Stop button of a ringing alarm clock message stops the clock (RoomControl)."""
         notify_id = str(data.get("notify_id") or "")
         if data.get("reason") != "action":
-            if notify_id == f"{cf.CONFIRM_PREFIX}{rp.CONFIRM_PAGE}:{rp.SMOKE_CLEAR}":  # not safe: the alarm again
-                self._smoke = False
+            refused = notify_id == f"{cf.CONFIRM_PREFIX}{rp.CONFIRM_PAGE}:{rp.SMOKE_CLEAR}"
+            # Ours has no timeout: then RoomControl's own message, with the same id, had taken its place.
+            if refused or (notify_id == rp.SMOKE_ID and data.get("reason") == "timeout"):
+                self._smoke = False  # not safe: the alarm again
                 await self._send_smoke()
             return
         if notify_id == rp.SMOKE_ID:

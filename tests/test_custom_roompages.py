@@ -344,6 +344,11 @@ async def test_smoke(
     _event(hass, panel.id, type="notify_closed", reason="timeout", notify_id="confirm:roomcontrol:smoke_clear")
     await hass.async_block_till_done()
     assert sent[-1].data["level"] == "alarm"
+    # RoomControl's own message had replaced ours and closed by itself: there is still smoke
+    before = len(sent)
+    _event(hass, panel.id, type="notify_closed", reason="timeout", notify_id="roomcontrol_smoke")
+    await hass.async_block_till_done()
+    assert (len(sent), sent[-1].data["timeout_s"]) == (before + 1, 0)
     assert not pressed
     _event(hass, panel.id, type="notify_closed", reason="action", notify_id="confirm:roomcontrol:smoke_clear")
     await hass.async_block_till_done()
@@ -351,6 +356,10 @@ async def test_smoke(
     hass.states.async_set(light, "on", {"smoke": {"active": False}})
     await hass.async_block_till_done()
     assert (sent[-1].data["notify_id"], sent[-1].data["timeout_s"]) == ("roomcontrol_smoke", 30)
+    before = len(sent)
+    _event(hass, panel.id, type="notify_closed", reason="timeout", notify_id="roomcontrol_smoke")
+    await hass.async_block_till_done()
+    assert len(sent) == before
 
 
 async def test_smoke_message_names(hass: HomeAssistant, house: House) -> None:

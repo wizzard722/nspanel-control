@@ -21,6 +21,9 @@ by hand for every panel. Home Assistant already knows the room: the panel's devi
 - **Moving a panel**: when its device moves to another room that has a profile, and the panel uses a room profile
   (a profile linked to rooms), it switches to the new room's profile and reloads (`rooms.py`). A profile picked for
   its own sake (no rooms) is never replaced.
+- **Choosing the room on the page** (2026-12-24): the *Overview* tab of a panel sets the area of its device in Home
+  Assistant, with Home Assistant's own command; the integration keeps no area of its own. When the panel would switch
+  profile with it, the page says so first and waits for a yes.
 - Backups hold the rooms, as part of the profile.
 
 ## Consequences

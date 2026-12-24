@@ -103,11 +103,29 @@ assert.ok(!e._renderCustom("").includes('data-xf="hw:bars"'));
 const dialog = (custom, value) => {
   e._main._panels[0].custom = custom;
   const spec = vm.runInContext(`CARDS.find((c) => c.id === "hardware").fields.find((f) => f.key === "hw_left").object`, context);
-  return Object.keys(e._objectSelector(spec, value).object.fields).filter((k) => ["state_entity", "double_click_action"].includes(k));
+  return Object.keys(e._objectSelector(spec, value).object.fields).filter((k) => ["state_entity", "hold_select", "double_click_action"].includes(k));
 };
 assert.deepEqual(dialog(true, { entity: "light.a" }), []);
 assert.deepEqual(dialog(true, { state_entity: "light.b" }), ["state_entity"]);
-assert.deepEqual(dialog(false, {}), ["state_entity", "double_click_action"]);
+assert.deepEqual(dialog(false, {}), ["state_entity", "hold_select", "double_click_action"]);
+// "On hold" follows the own actions; a stored choice that says something else stays as it is, and in sight
+const ACTIONS = [{ action: "light.toggle" }];
+assert.deepEqual(dialog(true, { hold_select: "custom", hold_action: ACTIONS }), []);
+assert.deepEqual(dialog(true, { hold_select: "custom" }), ["hold_select"]);
+assert.deepEqual(dialog(true, { hold_action: ACTIONS }), ["hold_select"]);
+const edit = (custom, before, after) => {
+  e._main._panels[0].custom = custom;
+  const target = { hardware: { left: before } };
+  const field = vm.runInContext(`CARDS.find((c) => c.id === "hardware").fields.find((f) => f.key === "hw_left")`, context);
+  e._fallbackField = (_field, _label, _value, _disabled, changed) => changed(after);
+  e._mountField({ appendChild: () => {} }, field, "", target, false);
+  delete e._fallbackField;
+  return plain(target.hardware.left);
+};
+assert.deepEqual(edit(true, {}, { hold_action: ACTIONS }), { hold_action: ACTIONS, hold_select: "custom" });
+assert.deepEqual(edit(true, { hold_select: "custom", hold_action: ACTIONS }, { hold_select: "custom", name: "A" }), { name: "A" });
+assert.deepEqual(edit(true, { hold_select: "custom" }, { hold_select: "custom", name: "A" }), { hold_select: "custom", name: "A" });
+assert.deepEqual(edit(false, {}, { hold_action: ACTIONS }), { hold_action: ACTIONS });
 e._main._panels[0].custom = true;
 
 // Home: what is put on a place stays there, gaps too; the indoor temperature has a place like the values

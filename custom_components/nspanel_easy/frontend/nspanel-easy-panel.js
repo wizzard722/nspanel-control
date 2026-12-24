@@ -3247,6 +3247,8 @@ const BUTTON_FIELDS = [
 const EASY_LABEL = ["label_type", "color", "bar_always_visible"];
 // Of a hardware button, only shown on the custom firmware while it has a value: that firmware has no double press
 const EASY_BUTTON = ["state_entity", "double_click_action"];
+// Whether "on hold" says something else than its own actions do: only then the custom firmware's screen shows the choice
+const holdDiffers = (button) => (button?.hold_select === "custom") !== Boolean(button?.hold_action?.length);
 const HARDWARE_FIELDS = [
   ["entity", { entity: {} }],
   ["state_entity", { entity: {} }],
@@ -5189,8 +5191,10 @@ class NSPanelEasyEditor extends HTMLElement {
   /** One field of "target" (the settings, or a button in them). */
   _mountField(slot, field, label, target, disabled) {
     const value = field.get(target);
+    const followsActions = this._custom && field.object && !field.object.multiple && !holdDiffers(value);
     const changed = (v) => {
-      field.set(target, v);
+      // Without the choice on screen, own actions on a hold are what makes them run
+      field.set(target, followsActions && v ? { ...v, hold_select: v.hold_action?.length ? "custom" : undefined } : v);
       this._refresh();
     };
     if (!customElements.get("ha-selector")) {
@@ -5227,7 +5231,7 @@ class NSPanelEasyEditor extends HTMLElement {
     const fields = {};
     for (const [name, selector, required] of spec.fields) {
       if (this._custom && EASY_LABEL.includes(name)) continue;
-      if (this._custom && !spec.multiple && EASY_BUTTON.includes(name) && !value?.[name]) continue;
+      if (this._custom && !spec.multiple && (name === "hold_select" ? !holdDiffers(value) : EASY_BUTTON.includes(name) && !value?.[name])) continue;
       fields[name] = { label: this._t(`o_f_${name}`), selector, required: Boolean(required) };
     }
     return { object: { multiple: Boolean(spec.multiple), label_field: spec.fields[0][0], fields } };

@@ -267,7 +267,9 @@ These panels, and the profiles that only they use, have a settings screen that s
   dragging it off the screen removes it. *Places 7 and 8* are the second part of a page.
 - **+ Page** adds a page of buttons, a list, the alarm clocks, the kitchen timer, the stopwatch or the media player. A
   page of buttons shows on the panel once it has a button.
-- **Home** has up to 4 values, and fixed places for the QR code and, from firmware 0.13.22, the alarm. The thermostat
+- **Remove page** takes a page off the panel. The weather page is there by itself when Home Assistant has a weather
+  entity; without it the weather stays on home. Without the alarm clocks page an alarm clock still rings.
+- **Home** has up to 4 values, and fixed places for the chips (top right), the QR code and, from firmware 0.13.22, the alarm. The thermostat
   opens with a swipe down from the top, so it is above the screen and not among the pages.
 - **Pages that fill themselves** are RoomControl's. Hide or move their buttons, or choose *Make this page my own* to turn
   such a page into a page of your own that no longer follows RoomControl.

@@ -65,6 +65,13 @@ async def test_panel_entity_overrides(hass: HomeAssistant, panel_device: dr.Devi
         hass, panel_device.id, {"relay1_entity": "switch.light", "relay2_entity": "", "thermostat_entity": "climate.t"}
     )
     assert own["relay1"] == "switch.light" and own["thermostat"] == "climate.t" and "relay2" not in own
+    # Renamed: found by the unique ID, also when another entity took the name
+    for domain, name in (("switch", "relay_1"), ("switch", "relay_2"), ("climate", "thermostat")):
+        registry.async_get_or_create(
+            domain, "esphome", f"AA:BB-{domain}-{name}", device_id=panel_device.id, suggested_object_id=f"my_{name[:5]}"
+        )
+    found = panel_entities(hass, panel_device.id)
+    assert found == {"relay1": "switch.my_relay", "relay2": "switch.my_relay_2", "thermostat": "climate.my_therm"}
 
 
 def test_schema_and_import() -> None:

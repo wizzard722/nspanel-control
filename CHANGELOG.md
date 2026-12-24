@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Choose per panel or profile not to show the weather page: open it in the settings screen and choose *Remove page*. The
+  weather stays on home. The kitchen timer, stopwatch and alarm clocks pages already worked this way. Needs the custom
+  firmware.
+- The chips are now set on the home page of the settings screen: tap their place at the top right of the screen, or
+  *Chips* in the list beside it. The separate card is gone.
+- The settings screen for the custom firmware no longer shows the cards *Climate and water heater page values*,
+  *Utilities page* and *Hardware buttons and relays*. The values for the thermostat page are now with the thermostat, and
+  the hardware buttons and the local switching of the relays with *Whole panel*. A utilities page that is in use stays,
+  as a page you can remove. Gone too: the zone for the sun and the calibration reference, which that firmware does not
+  use, and, unless you had filled them in, the relay of the panel's own thermostat and the entities of the panel's own
+  relays and thermostat. Stored settings are kept, and panels on NSPanel Easy keep all their cards.
+- The panel's own temperature, relays and thermostat are found by their unique ID, so they are also found after you
+  renamed them.
+
 ## v1.0.0 – A settings screen and RoomControl for the custom firmware
 
 This release is mostly for panels with the [custom firmware](https://github.com/wizzard722/nspanel-custom-firmware).

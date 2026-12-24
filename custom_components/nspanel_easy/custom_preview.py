@@ -328,6 +328,9 @@ def places(layout: Mapping[str, Any], page: str, buttons: Sequence[str] = ()) ->
     if page == "home":
         found = {f"v{number}": tile for number, tile in enumerate(tiles.get("home", []), start=1)}
         shared = _button_places(tiles["qr"], len(buttons)) if "qr" in tiles else []
+        chips = {c["name"]: c for p in layout.get("pages", []) if p["name"] == "home" for c in p["components"]}
+        if (first := chips.get("c1")) and (last := chips.get("c4")):  # room for four: more would lie over the dots
+            found["chips"] = [last["x"], last["y"], first["x"] + first["w"] - last["x"], last["h"]]
         return found | dict(zip(buttons, shared, strict=False))
     if page.removesuffix(SECOND) not in GRIDS:
         return {}
@@ -347,7 +350,7 @@ def _ring(
     return [
         *buttons,
         *["entities"] * cf.entity_page_count(settings),
-        *["weather"] * bool(weather),
+        *["weather"] * bool(weather and settings.get(cf.CONF_WEATHER_PAGE) is not False),
         *["utilities"] * bool(utilities_enabled(settings)),
         *[page for page in drawn if page in (TIMER, STOPWATCH, *WAKEUP_PAGES)],
         *["thermostat"] * bool(settings.get(cf.CONF_THERMOSTAT_RELAY) and _before(panel, CLIMATE_PULL_VERSION)),

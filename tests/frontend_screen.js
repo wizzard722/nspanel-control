@@ -27,7 +27,7 @@ const open = (profile = {}, overrides = {}, rc = { rooms: 1, parts: [] }) => {
   const e = new Editor();
   const effective = { ...profile, ...overrides };
   e._main = { _panels: [{ entry_id: "x", profile_id: "p", custom: true, area_id: "a" }], _panelById: () => ({}), _t: (k) => k, _toast: (t) => (e.toast = t) };
-  Object.assign(e, { _mode: "panel", _id: "x", _page: "home", _part: 0, _slot: null, _query: "", _scope: "panel", _rc: rc, _profiles: [] });
+  Object.assign(e, { _mode: "panel", _id: "x", _page: "home", _part: 0, _slot: null, _open: new Set(), _pvFirmware: null, _query: "", _scope: "panel", _rc: rc, _profiles: [] });
   Object.assign(e, { _hass: { states: {}, entities: {}, devices: {}, areas: {}, user: { is_admin: true } }, _data: { profile_id: "p", profile, overrides }, _base: plain(effective), _draft: plain(effective) });
   Object.assign(e, { _baseOwn: new Set(Object.keys(overrides)), _own: new Set(Object.keys(overrides)), _paint: () => {}, _render: () => {}, _refresh: () => e._touch(), _schedulePreview: () => {} });
   return e;
@@ -69,6 +69,35 @@ assert.deepEqual(plain(e._pageList().map((p) => p.id)), ["home", "b1", "timer", 
 e._openPage("timer");
 e._dropPage();
 assert.equal(e._draft.custom_timer, false);
+
+// The weather page is there by itself, as soon as there is weather, until it is removed
+e = open();
+e._hass.states["weather.home"] = {};
+assert.deepEqual(plain(e._pageList().map((p) => p.id)), ["home", "weather"]);
+e._openPage("weather");
+e._dropPage();
+assert.deepEqual([e._draft.custom_weather, e._pageList().length, [...e._own]], [false, 1, ["custom_weather"]]);
+e._addPage("weather");
+assert.equal(e._pageNow().id, "weather");
+
+// The utilities page is only there for who uses it already; removing it keeps its values
+e = open({ utilities: { enabled: true, groups: { grid: { value1: "sensor.a" } } } });
+e._openPage("utilities");
+e._dropPage();
+assert.deepEqual(plain([e._draft.utilities, e._pageList().length]), [{ enabled: false, groups: { grid: { value1: "sensor.a" } } }, 1]);
+
+// The bars of the hardware buttons: a way back for who switched them off, the other pages stay
+e = open({ hardware: { bars_pages: ["qrcode"] } });
+const THERMOSTAT = vm.runInContext(`CARDS.find((c) => c.id === "custom").fields.findIndex((f) => f.key === "custom_thermostat_relay")`, context);
+const { bars } = vm.runInContext("X_HARDWARE", context);
+assert.ok(!bars.get(e._draft) && e._renderCustom("").includes('data-xf="hw:bars"'));
+e._open.add("x_other");
+assert.ok(!e._renderCustom("").includes("custom:" + THERMOSTAT));
+e._draft.custom_thermostat_relay = 1; // chosen before: it stays there, to switch it off
+assert.ok(e._renderCustom("").includes("custom:" + THERMOSTAT));
+bars.set(e._draft, true);
+assert.deepEqual(plain(e._draft.hardware.bars_pages), ["home", "qrcode"]);
+assert.ok(!e._renderCustom("").includes('data-xf="hw:bars"'));
 
 // Home has no gaps
 e = open({ home_values: [{ entity: "sensor.a", graph: true }, { entity: "sensor.b" }] });

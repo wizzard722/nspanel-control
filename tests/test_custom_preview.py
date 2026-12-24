@@ -100,6 +100,7 @@ async def test_home(hass: HomeAssistant, layout: None) -> None:
     assert "i_close" not in items and items["i_wifi"]["x"] == 420
     # Home and the weather page
     assert "dots" in items
+    assert "dots" not in await _items(hass, {**settings, "custom_weather": False})
 
 
 async def test_home_theme_bars_and_dots(hass: HomeAssistant, layout: None) -> None:
@@ -617,8 +618,16 @@ async def test_places(hass: HomeAssistant, layout: None) -> None:
     async def names(page: str, **panel: Any) -> list[str]:
         return list((await cp.async_render(hass, {}, page, NOW, panel))["places"])
 
-    assert await names("home") == ["v1", "v2", "v3", "v4", "v5", "alarm", "qr"]
-    assert await names("home", firmware=(0, 13, 21)) == ["v1", "v2", "v3", "v4", "v5", "qr"]  # no alarm button yet
+    assert await names("home") == ["v1", "v2", "v3", "v4", "v5", "chips", "alarm", "qr"]
+    assert await names("home", firmware=(0, 13, 21)) == [
+        "v1",
+        "v2",
+        "v3",
+        "v4",
+        "v5",
+        "chips",
+        "qr",
+    ]  # no alarm button yet
     assert await names("buttonpage01") == ["g1", "g2", "g3", "g4", "g5", "g6"]
     assert await names("buttonpage01-2") == ["g1", "g2"]
     assert await names("homebuttons-2") == ["g1"]

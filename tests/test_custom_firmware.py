@@ -388,6 +388,8 @@ def test_weather_days() -> None:
     assert calls[2] == {"day": 3, "name": "", "icon": "", "high": "", "low": "", "extra": ""}
     swapped = cf.weather_day_calls({"weather_forecast_max_first": False}, days, 6, "°F")[0][1]
     assert (swapped["high"], swapped["low"], swapped["name"]) == ("3 °F", "9 °F", "Today")
+    hidden = [data for _, data in cf.weather_day_calls({"custom_weather": False}, days, 0, "°C")]
+    assert len(hidden) == cf.CUSTOM_WEATHER_DAYS and not any(d["name"] or d["icon"] or d["high"] for d in hidden)
     assert cf.screensaver_call({"custom_idle_s": 30}) == ("screensaver", {"idle_s": 30})
 
 
@@ -721,6 +723,14 @@ async def test_weather_without_forecast(
     await _setup(hass, config_entry)
     assert custom_calls["weather_day"][0].data["icon"] == icon_char("mdi:weather-sunny")
     assert custom_calls["weather_day"][1].data["icon"] == ""
+    # Without the weather page the weather stays on home
+    store = await async_get_profile_store(hass)
+    await store.async_update_settings("p1", {"custom_weather": False})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert custom_calls["weather_day"][-cf.CUSTOM_WEATHER_DAYS].data["name"] == ""
+    assert {c.data["field"]: c.data["value"] for c in custom_calls["home_text"]}["weather_icon"] == (
+        icon_char("mdi:weather-sunny")
+    )
 
 
 async def test_taps_and_buttons(

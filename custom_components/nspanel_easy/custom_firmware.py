@@ -55,6 +55,7 @@ CONF_HOME_AFTER_S = "custom_home_after_s"
 CONF_NIGHT_BRIGHTNESS = "custom_night_brightness"
 CONF_NIGHT_FROM = "custom_night_from"  # "HH:MM"; equal to custom_night_to (or unset) = no night brightness
 CONF_NIGHT_TO = "custom_night_to"
+CONF_WEATHER_PAGE = "custom_weather"  # weather page in the page ring; on unless it is switched off
 CONF_TIMER = "custom_timer"  # kitchen timer page in the page ring
 CONF_STOPWATCH = "custom_stopwatch"  # stopwatch page in the page ring (firmware 0.13.0)
 CONF_THERMOSTAT_RELAY = "custom_thermostat_relay"  # 0 = no thermostat on the panel, 1 or 2 = its relay
@@ -748,6 +749,8 @@ def weather_day_calls(
     settings: Mapping[str, Any], days: list[list[dict[str, Any]]], first_weekday: int, temp_unit: str
 ) -> list[Call]:
     """The 5 days of the weather page from the forecast slots of each day (0 = today)."""
+    if settings.get(CONF_WEATHER_PAGE) is False:
+        days = []  # without a first day the firmware leaves the page out of the page ring
     language = str(settings.get(CONF_LANGUAGE) or "en")
     names = DAY_NAMES.get(language, DAY_NAMES["en"])
     calls: list[Call] = []

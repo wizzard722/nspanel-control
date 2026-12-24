@@ -2316,13 +2316,20 @@ Object.assign(TEXTS.en, {
   x_slot_qr: "QR code",
   x_slot_alarm: "Alarm",
   x_short_qr: "QR",
+  x_slot_chips: "Chips",
+  x_short_chips: "Chips",
+  x_about_chips: "Small icons at the top right. Each one shows only while its entity is on. Drag to change the order: the first is on the far right.",
   x_short_alarm: "Alarm",
   x_about_qr: "A button on the home page that opens the QR code, for example for the guest Wi-Fi.",
   x_about_alarm: "The alarm this panel arms and disarms.",
   x_about_climate: "A swipe down on the panel opens the thermostat. Without a choice here it is the one of RoomControl, when that part is on.",
+  x_climate_values: "Values with the thermostat (max. 3)",
+  x_climate_note: "Only for a thermostat you choose here.",
+  x_about_utilities: "The values of this page are in the cards at the bottom. Once removed, the page can not be added here again.",
+  x_about_weather: "The weather of today and the next four days. Remove this page and the weather stays on the home page.",
   x_about_timer: "The kitchen timer has a page of its own. You set the time on the panel.",
   x_about_stopwatch: "The stopwatch has a page of its own. You start and stop it on the panel.",
-  x_about_wakeups: "The RoomControl alarm clocks of this panel's room. You set them on the panel.",
+  x_about_wakeups: "The RoomControl alarm clocks of this panel's room. You set them on the panel. Remove this page and an alarm clock still rings on the panel.",
   x_about_media: "Shows what is playing, with previous, pause, next and the volume. The page is on the panel once you choose a player.",
   x_about_list: "A page with lines: the name and the state of each entity.",
   x_rc_own: "Make this page my own",
@@ -2343,11 +2350,13 @@ Object.assign(TEXTS.en, {
   x_whole: "Whole panel",
   x_times: "First the screensaver comes, then the screen goes off. The screensaver time is the shorter one.",
   x_too_late: "The screensaver must come before the screen goes off: choose a shorter time.",
-  x_hw_left: "Left button under the screen",
-  x_hw_right: "Right button under the screen",
+  x_hw_bars: "Show on the home page which button is on",
+  x_relay_note: "Without an entity of its own, a button always switches its relay itself, also without Home Assistant. Local switching for a button with an entity needs a firmware newer than 1.0.0.",
   x_more: "Other settings",
-  x_other: "Units, language and panel parts",
-  x_other_sum: "Temperature unit, tapping, sensors and relays",
+  x_other: "Units, language and controls",
+  x_other_sum: "Temperature unit, tapping and the motion sensor",
+  x_wake_up_sensors: "Motion sensor",
+  x_wake_note: "The screen turns on when the sensor sees motion. It turns off again after its usual time, also when someone is still there.",
   x_offline: "The panel is offline. Changes are sent when it is back.",
   x_differs: "Differs from profile {profile}:",
   x_follow: "Follow profile {profile} again",
@@ -2388,6 +2397,7 @@ Object.assign(TEXTS.en, {
   f_custom_night_from: "Night from (same as until = no night)",
   f_custom_night_to: "Night until",
   f_custom_night_alarm: "Dim while the chosen alarm is Armed home or Armed night. Firmware 0.12.4 and later: to the panel's own \"Display brightness dimmed\"; older: to the brightness at night",
+  f_custom_weather: "Weather page",
   f_custom_timer: "Kitchen timer page",
   f_custom_stopwatch: "Stopwatch page (firmware 0.13.0)",
   f_custom_wakeups: "Alarm clocks page: the RoomControl alarm clocks of the panel's room (firmware 0.13.0)",
@@ -2763,13 +2773,20 @@ Object.assign(TEXTS.nl, {
   x_slot_qr: "QR-code",
   x_slot_alarm: "Alarm",
   x_short_qr: "QR",
+  x_slot_chips: "Chips",
+  x_short_chips: "Chips",
+  x_about_chips: "Kleine icoontjes rechtsboven. Elk icoon is er alleen zolang de entiteit aan is. Sleep om de volgorde te wijzigen: de eerste staat helemaal rechts.",
   x_short_alarm: "Alarm",
   x_about_qr: "Een knop op de startpagina die de QR-code opent, bijvoorbeeld voor de gasten-wifi.",
   x_about_alarm: "Het alarm dat je met dit paneel in- en uitschakelt.",
   x_about_climate: "Op het paneel open je de thermostaat door van boven omlaag te vegen. Kies je hier niets, dan is het die van RoomControl, als dat onderdeel aan staat.",
+  x_climate_values: "Waarden bij de thermostaat (max. 3)",
+  x_climate_note: "Alleen bij een thermostaat die je hier zelf kiest.",
+  x_about_utilities: "De waarden van deze pagina staan in de kaarten onderaan. Na het weghalen kun je de pagina hier niet opnieuw toevoegen.",
+  x_about_weather: "Het weer van vandaag en de vier dagen erna. Haal je deze pagina weg, dan blijft het weer op de startpagina staan.",
   x_about_timer: "De kookwekker heeft een eigen pagina. De tijd stel je in op het paneel.",
   x_about_stopwatch: "De stopwatch heeft een eigen pagina. Je start en stopt hem op het paneel.",
-  x_about_wakeups: "De RoomControl-wekkers van de kamer van dit paneel. Je stelt ze in op het paneel.",
+  x_about_wakeups: "De RoomControl-wekkers van de kamer van dit paneel. Je stelt ze in op het paneel. Haal je deze pagina weg, dan gaat een wekker nog steeds af op het paneel.",
   x_about_media: "Laat zien wat er speelt, met vorige, pauze, volgende en het volume. De pagina staat op het paneel zodra je een speler kiest.",
   x_about_list: "Een pagina met regels: van elke entiteit de naam en de stand.",
   x_rc_own: "Zelf indelen",
@@ -2790,11 +2807,13 @@ Object.assign(TEXTS.nl, {
   x_whole: "Hele paneel",
   x_times: "Eerst komt de screensaver, daarna gaat het scherm uit. De tijd van de screensaver is de kortste.",
   x_too_late: "De screensaver moet komen voordat het scherm uitgaat: kies een kortere tijd.",
-  x_hw_left: "Linkerknop onder het scherm",
-  x_hw_right: "Rechterknop onder het scherm",
+  x_hw_bars: "Toon op de startpagina welke knop aan is",
+  x_relay_note: "Zonder eigen entiteit schakelt een knop altijd zelf zijn relais, ook zonder Home Assistant. Lokaal schakelen voor een knop met een entiteit vraagt firmware nieuwer dan 1.0.0.",
   x_more: "Overige instellingen",
-  x_other: "Eenheden, taal en onderdelen van het paneel",
-  x_other_sum: "Temperatuureenheid, tikken, sensoren en relais",
+  x_other: "Eenheden, taal en bediening",
+  x_other_sum: "Temperatuureenheid, tikken en de bewegingssensor",
+  x_wake_up_sensors: "Bewegingssensor",
+  x_wake_note: "Het scherm gaat aan zodra de sensor beweging ziet. Na de gewone tijd gaat het weer uit, ook als er nog iemand is.",
   x_offline: "Het paneel is offline. Wijzigingen worden gestuurd als het terug is.",
   x_differs: "Wijkt af van profiel {profile}:",
   x_follow: "Profiel {profile} weer volgen",
@@ -2835,6 +2854,7 @@ Object.assign(TEXTS.nl, {
   f_custom_night_from: "Nacht vanaf (gelijk aan tot = geen nacht)",
   f_custom_night_to: "Nacht tot",
   f_custom_night_alarm: "Dimmen als het gekozen alarm op Armed Home of Armed Night staat. Firmware vanaf 0.12.4: naar \"Display brightness dimmed\" van het paneel zelf; ouder: naar de helderheid 's nachts",
+  f_custom_weather: "Weerpagina",
   f_custom_timer: "Kookwekkerpagina",
   f_custom_stopwatch: "Stopwatchpagina (firmware 0.13.0)",
   f_custom_wakeups: "Wekkerpagina: de RoomControl-wekkers van de kamer van het paneel (firmware 0.13.0)",
@@ -3209,6 +3229,8 @@ const BUTTON_FIELDS = [
   ["state_entity", { entity: {} }],
   ["action", ACTION],
 ];
+// Of a hardware button, for the labels and bars of NSPanel Easy
+const EASY_LABEL = ["label_type", "color", "bar_always_visible"];
 const HARDWARE_FIELDS = [
   ["entity", { entity: {} }],
   ["state_entity", { entity: {} }],
@@ -3578,7 +3600,7 @@ const CARDS = [
     id: "custom",
     icon: "mdi:palette-swatch-outline",
     tone: "info",
-    keys: ["custom_theme", "custom_language", "custom_sleep_s", "custom_brightness", "custom_home_after_s", "custom_idle_s", "custom_night_brightness", "custom_night_from", "custom_night_to", "custom_night_alarm", "custom_timer", "custom_stopwatch", "custom_wakeups", "custom_roomcontrol", "custom_roomcontrol_layout", "custom_thermostat_relay", "custom_temp_offset", "custom_media_entity", "custom_alarm_entity", "custom_alarm_button", "custom_alarm_button_name", "custom_alarm_exit_s", "custom_alarm_entry_s"],
+    keys: ["custom_theme", "custom_language", "custom_sleep_s", "custom_brightness", "custom_home_after_s", "custom_idle_s", "custom_night_brightness", "custom_night_from", "custom_night_to", "custom_night_alarm", "custom_weather", "custom_timer", "custom_stopwatch", "custom_wakeups", "custom_roomcontrol", "custom_roomcontrol_layout", "custom_thermostat_relay", "custom_temp_offset", "custom_media_entity", "custom_alarm_entity", "custom_alarm_button", "custom_alarm_button_name", "custom_alarm_exit_s", "custom_alarm_entry_s"],
     fields: [
       {
         key: "custom_theme",
@@ -3602,6 +3624,7 @@ const CARDS = [
       { ...plain("custom_night_from", { time: {} }), get: (s) => s.custom_night_from || "00:00" },
       { ...plain("custom_night_to", { time: {} }), get: (s) => s.custom_night_to || "00:00" },
       { ...plain("custom_night_alarm", { boolean: {} }), get: (s) => !!s.custom_night_alarm },
+      { ...plain("custom_weather", { boolean: {} }), get: (s) => s.custom_weather !== false },
       { ...plain("custom_timer", { boolean: {} }), get: (s) => !!s.custom_timer },
       { ...plain("custom_stopwatch", { boolean: {} }), get: (s) => !!s.custom_stopwatch },
       { ...plain("custom_wakeups", { boolean: {} }), get: (s) => !!s.custom_wakeups },
@@ -3775,13 +3798,17 @@ const X_GROUPS = ["x_g_values", ...new Set(Object.values(X_DOMAINS))];
 const X_MAX = 60; // entities in the list; a search finds the rest
 const X_BUTTON = { name: { text: {} }, icon: { icon: {} }, icon_color: COLOR, confirm: { boolean: {} }, state_entity: { entity: {} }, action: ACTION, hold_action: ACTION };
 /** What a button under the screen switches; the rest of it is on the card "hardware". */
-const hardwareEntity = (side) => ({
-  key: side,
-  selector: { entity: {} },
-  get: (s) => s.hardware?.[side]?.entity || null,
-  set: (s, v) => (hw(s)[side] = clean({ ...hw(s)[side], entity: v || "" })),
-});
-const X_HARDWARE = { left: hardwareEntity("left"), right: hardwareEntity("right") };
+// Fields that do something else, or have another limit, on the custom firmware
+const X_LABELS = ["wake_up_sensors", "climate_values"];
+// The line above a hardware button that is on; the custom firmware has it on the home page only
+const X_HARDWARE = {
+  bars: {
+    key: "bars",
+    selector: { boolean: {} },
+    get: (s) => (s.hardware?.bars_pages ?? ["home"]).includes("home"),
+    set: (s, v) => (hw(s).bars_pages = [...(v ? ["home"] : []), ...(s.hardware?.bars_pages ?? []).filter((p) => p !== "home")]),
+  },
+};
 
 let selectorsLoading = null;
 /** Home Assistant loads ha-selector lazily; load it through a card editor, like other custom panels do. */
@@ -4167,6 +4194,11 @@ class NSPanelEasyEditor extends HTMLElement {
     return Math.max(count, this._kept[kind] || 0);
   }
 
+  /** The panel has a weather page by itself when there is a weather entity. */
+  _hasWeather() {
+    return !!this._draft.weather_entity || Object.keys(this._hass.states).some((e) => e.startsWith("weather."));
+  }
+
   /** The pages in the row above the screen, in the order of the panel. */
   _pageList() {
     const s = this._draft;
@@ -4186,6 +4218,8 @@ class NSPanelEasyEditor extends HTMLElement {
     for (let n = 1; n <= this._ownPages("e"); n++) {
       list.push({ id: `e${n}`, kind: "e", n, label: s.entity_pages?.[n - 1]?.label || this._t("x_list", { n }) });
     }
+    if (s.custom_weather !== false && this._hasWeather()) list.push({ id: "weather", kind: "own", key: "custom_weather", label: this._t("pv_page_weather") });
+    if (s.utilities?.enabled) list.push({ id: "utilities", kind: "own", key: "utilities", label: this._t("pv_page_utilities") });
     for (const id of ["timer", "stopwatch", "wakeups"]) {
       if (s[`custom_${id}`]) list.push({ id, kind: "own", key: `custom_${id}`, label: this._t(`pv_page_${id}`), draw: id });
     }
@@ -4357,7 +4391,7 @@ class NSPanelEasyEditor extends HTMLElement {
   _dropPage() {
     const pg = this._pageNow();
     if (pg.kind === "own") {
-      this._draft[pg.key] = pg.id === "media" ? "" : false;
+      this._draft[pg.key] = pg.id === "utilities" ? { ...this._draft.utilities, enabled: false } : pg.id === "media" ? "" : false;
       this._kept.media = false;
     } else if (pg.n) {
       this._kept[pg.kind] = this._ownPages(pg.kind) - 1;
@@ -4503,21 +4537,24 @@ class NSPanelEasyEditor extends HTMLElement {
         <div class="x-fields">${this._fields("custom", ["custom_idle_s", "custom_sleep_s", "custom_home_after_s"])}</div>
         <p class="note" data-xpart="times"></p>
         <div class="x-fields">${this._fields("custom", ["custom_night_brightness", "custom_night_from", "custom_night_to"])}</div>
-        <div class="x-fields"><div data-xf="hw:left"></div><div data-xf="hw:right"></div></div></section>
+        <div class="x-fields">${this._fields("hardware", ["hw_left", "hw_right"])}</div>
+        <div class="x-fields">${this._fields("hardware", ["hw_relay1_fallback", "hw_relay2_fallback"])}${
+          X_HARDWARE.bars.get(this._draft) ? "" : `<div data-xf="hw:bars"></div>` // switched off before: a way back
+        }</div><p class="note">${esc(this._t("x_relay_note"))}</p></section>
       <h2 class="x-h">${esc(this._t("x_more"))}</h2>
-      ${["chips", "hardware", "datetime"].map(card).join("")}
+      ${card("datetime")}
       <div class="grp ${this._open.has("x_other") ? "open" : ""}"><button class="grp-head" data-card="x_other">
         <span class="tile info"><ha-icon icon="mdi:cog-outline"></ha-icon></span><span class="grp-text"><span class="grp-title">${esc(this._t("x_other"))}</span>
         <span class="grp-sum">${esc(this._t("x_other_sum"))}</span></span><ha-icon class="chev" icon="mdi:chevron-down"></ha-icon></button>
         ${
           this._open.has("x_other")
-            ? `<div class="grp-body fields">${this._fields("custom", ["custom_language", "custom_thermostat_relay", "custom_temp_offset"])}<p class="note">${esc(this._t("x_offset_note"))}</p>
+            ? `<div class="grp-body fields">${this._fields("custom", ["custom_language", ...(this._draft.custom_thermostat_relay ? ["custom_thermostat_relay"] : []), "custom_temp_offset"])}<p class="note">${esc(this._t("x_offset_note"))}</p>
               ${this._fields("display", ["temperature_unit", "decimal_separator", "housing_color"])}
-              ${this._fields("tap", ["button_tap_behavior"])}${this._fields("system", ["automation_button_action", "sun_zone"])}
-              ${this._fields("panel_parts", ["temp_calibration_entity", "relay1_entity", "relay2_entity", "thermostat_entity"])}${this._fields("screensaver", ["wake_up_sensors"])}</div>`
+              ${this._fields("tap", ["button_tap_behavior"])}${this._fields("system", ["automation_button_action"])}
+              ${this._fields("panel_parts", ["relay1_entity", "relay2_entity", "thermostat_entity"].filter((key) => this._draft[key]))}${this._fields("screensaver", ["wake_up_sensors"])}<p class="note">${esc(this._t("x_wake_note"))}</p></div>`
             : ""
         }</div>
-      ${["page_values", "utilities", ...UTILITY_GROUPS.map((g) => `utilities_${g}`)].filter((id) => !id.startsWith("utilities_") || this._draft.utilities?.enabled).map(card).join("")}`;
+      ${this._draft.utilities?.enabled ? UTILITY_GROUPS.map((g) => card(`utilities_${g}`)).join("") : ""}`;
   }
 
   /** Draw the changing parts again; "keepSide" leaves the fields a person is typing in. */
@@ -4564,6 +4601,7 @@ class NSPanelEasyEditor extends HTMLElement {
     const adds = [
       ["b", "mdi:view-grid-plus-outline", "x_add_buttons", this._ownPages("b") < 4],
       ["e", "mdi:format-list-bulleted-square", "x_add_list", this._ownPages("e") < 4],
+      ["weather", "mdi:weather-partly-cloudy", "pv_page_weather", s.custom_weather === false && this._hasWeather()],
       ["wakeups", "mdi:alarm", "pv_page_wakeups", !s.custom_wakeups],
       ["timer", "mdi:timer-sand", "pv_page_timer", !s.custom_timer],
       ["stopwatch", "mdi:timer-outline", "pv_page_stopwatch", !s.custom_stopwatch],
@@ -4611,6 +4649,9 @@ class NSPanelEasyEditor extends HTMLElement {
         if (name === "qr" || name === "alarm") {
           id = name;
           empty = !r.items.some((i) => i.name === name);
+        } else if (name === "chips") {
+          id = name;
+          empty = !r.items.some((i) => /^c\d$/.test(i.name));
         } else {
           const drawn = r.items.find((i) => i.name === name);
           const value = drawn?.card?.startsWith("home_value_") ? Number(drawn.card.slice(-1)) - 1 : r.sketch && drawn ? Number(name.slice(1)) - 1 : null;
@@ -4668,9 +4709,10 @@ class NSPanelEasyEditor extends HTMLElement {
     const head = `<h2>${esc(pg.label)}</h2><p>${esc(this._t(`x_about_${pg.kind === "e" ? "list" : pg.id}`))}</p>`;
     if (pg.kind === "e") return `${head}<div class="x-stack">${this._fields(`entities_${pg.n}`, ["entities"])}</div>`;
     if (pg.id === "media") return `${head}<div class="x-stack">${this._fields("custom", ["custom_media_entity"])}</div>`;
+    if (pg.id === "utilities") return `${head}<div class="x-stack">${this._fields("utilities", ["ut_title"])}</div>`;
     if (pg.id === "climate") {
       const found = this._rcPart("climate")?.items.length ? `<h3>${esc(this._t("x_g_roomcontrol"))}</h3>${this._xRows("climate")}` : "";
-      return `${head}${found}<div class="x-stack">${this._fields("climate", ["climate_entity", "climate_chip_visibility"])}</div>`;
+      return `${head}${found}<div class="x-stack">${this._fields("climate", ["climate_entity", "climate_chip_visibility"])}${this._fields("page_values", ["climate_values"])}</div><p class="note">${esc(this._t("x_climate_note"))}</p>`;
     }
     return head;
   }
@@ -4714,6 +4756,7 @@ class NSPanelEasyEditor extends HTMLElement {
     const back = `<button class="link" data-x="slot" data-v=""><ha-icon icon="mdi:arrow-left"></ha-icon>${esc(this._t("x_home"))}</button>`;
     if (at === "qr") return `${back}<h2>${esc(this._t("x_slot_qr"))}</h2><p>${esc(this._t("x_about_qr"))}</p><div class="x-stack">${this._fields("qrcode", ["qr_home_button", "qr_title", "qr_value", "qr_entity"])}</div>`;
     if (at === "alarm") return `${back}<h2>${esc(this._t("x_slot_alarm"))}</h2><p>${esc(this._t("x_about_alarm"))}</p><div class="x-stack">${this._fields("custom", ["custom_alarm_entity", "custom_alarm_button", "custom_alarm_button_name", "custom_alarm_exit_s", "custom_alarm_entry_s", "custom_night_alarm"])}</div>`;
+    if (at === "chips") return `${back}<h2>${esc(this._t("x_slot_chips"))}</h2><p>${esc(this._t("x_about_chips"))}</p><div class="x-stack">${this._fields("chips", ["chips"])}</div>`;
     if (at === "in") return `${back}<h2>${esc(this._t("x_slot_in"))}</h2><div class="x-stack">${this._fields("home", ["show_indoor_temp", "indoor_temp_entity"])}</div>`;
     const row = (id, icon, name, text) => `<button class="x-row" data-x="slot" data-v="${id}">${icon}<span class="grow">${esc(name)}</span><small>${esc(text)}</small></button>`;
     const values = this._items();
@@ -4723,6 +4766,7 @@ class NSPanelEasyEditor extends HTMLElement {
       ${values.map((v, i) => row(i, this._icon(v.entity, v.icon), v.name || this._name(v.entity), this._stateText(v.entity))).join("")}
       ${values.length < 4 ? row(values.length, `<ha-icon icon="mdi:plus"></ha-icon>`, this._t("x_add_value"), "") : ""}
       <h3>${esc(this._t("x_fixed"))}</h3>
+      ${row("chips", `<ha-icon icon="mdi:dots-horizontal-circle-outline"></ha-icon>`, this._t("x_slot_chips"), ids(s.chips).length || this._t("x_off"))}
       ${row("qr", `<ha-icon icon="mdi:qrcode"></ha-icon>`, this._t("x_slot_qr"), this._t(qr ? "x_on" : "x_off"))}
       ${row("alarm", `<ha-icon icon="mdi:shield-home-outline"></ha-icon>`, this._t("x_slot_alarm"), s.custom_alarm_entity ? this._name(s.custom_alarm_entity) : this._t("x_off"))}
       <h3>${esc(this._t("x_weather"))}</h3><div class="x-stack">${this._fields("home", ["weather_entity", "show_outdoor_temp", "outdoor_temp_entity", "weather_forecast_max_first"])}</div>`;
@@ -5093,7 +5137,7 @@ class NSPanelEasyEditor extends HTMLElement {
     for (const slot of this.querySelectorAll("[data-field]:empty")) {
       const [cardId, index] = slot.dataset.field.split(":");
       const field = CARDS.find((c) => c.id === cardId).fields[Number(index)];
-      this._mountField(slot, field, this._t(`f_${field.key}`), this._draft, slot.dataset.editable !== "1");
+      this._mountField(slot, field, this._t(`${this._custom && X_LABELS.includes(field.key) ? "x" : "f"}_${field.key}`), this._draft, slot.dataset.editable !== "1");
     }
     for (const slot of this.querySelectorAll("[data-xf]:empty")) {
       const [what, key] = slot.dataset.xf.split(":");
@@ -5146,6 +5190,7 @@ class NSPanelEasyEditor extends HTMLElement {
   _objectSelector(spec) {
     const fields = {};
     for (const [name, selector, required] of spec.fields) {
+      if (this._custom && EASY_LABEL.includes(name)) continue;
       fields[name] = { label: this._t(`o_f_${name}`), selector, required: Boolean(required) };
     }
     return { object: { multiple: Boolean(spec.multiple), label_field: spec.fields[0][0], fields } };

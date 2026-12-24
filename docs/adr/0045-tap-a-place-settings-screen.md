@@ -20,6 +20,7 @@ chose the one that starts from an empty screen: tap a place, choose what goes th
   the page has no positions of its own. The alarm and the QR code share one place on home, a half each.
 - An empty place between two buttons is `{}` in `button_pages[].buttons`. The values on home close up, as on the panel.
 - The person adds and removes pages. Alarm clocks, kitchen timer, stopwatch and media player are pages of their own. The
+  weather page is there by itself, as before; `custom_weather: false` leaves it out (1.0.1) by sending empty days. The
   thermostat opens from the top; the QR code and the alarm have a fixed place on home.
 - RoomControl's pages are hidden and moved with ADR 0041. Choosing something else for such a page, or *Make this page
   my own*, copies its buttons to an own page and hides them on RoomControl's. Not for a profile with several rooms:
@@ -30,6 +31,8 @@ chose the one that starts from an empty screen: tap a place, choose what goes th
 ## Consequences
 
 - Settings without a place on the screen stay in a list below it.
+- A setting the custom firmware does not use is left out (1.0.1). One that works but is rarely needed is shown only
+  while it has a value, so nobody is stuck with it. The stored values stay, for panels that go back to NSPanel Easy.
 - The two screens share the fields of the cards, so a new field is written once, but it has to be given a place in the
   new screen by hand.
 - An emptied page is not stored, so a page without buttons is gone after leaving the editor.

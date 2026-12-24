@@ -165,21 +165,33 @@ def panel_entities(
     return found
 
 
+# What the firmware calls its parts: the end of the unique ID (<mac>-<type>-<name>), which a rename does not change
+PARTS = {
+    ("sensor", "temperature"): "temperature",
+    ("switch", "relay_1"): "relay1",
+    ("switch", "relay_2"): "relay2",
+    ("climate", "thermostat"): "thermostat",
+}
+
+
 def _panel_entities(hass: HomeAssistant, device_id: str | None) -> dict[str, str]:
     found: dict[str, str] = {}
+    sure: dict[str, str] = {}
     if not device_id:
         return found
     for entry in er.async_entries_for_device(er.async_get(hass), device_id):
         if entry.platform != "esphome":
             continue
         entity_id = entry.entity_id
-        if entity_id.startswith("sensor.") and entity_id.endswith("_temperature"):
+        if part := PARTS.get((entry.domain, entry.unique_id.rsplit("-", 1)[-1])):
+            sure[part] = entity_id
+        elif entity_id.startswith("sensor.") and entity_id.endswith("_temperature"):
             found.setdefault("temperature", entity_id)
         elif entity_id.startswith("switch.") and entity_id.endswith(("_relay_1", "_relay_2")):
             found[f"relay{entity_id[-1]}"] = entity_id
         elif entity_id.startswith("climate.") and entity_id.endswith("_thermostat"):
             found.setdefault("thermostat", entity_id)
-    return found
+    return found | sure
 
 
 def weather_picture(data: Mapping[str, Any], condition: str, sun_up: bool) -> str:

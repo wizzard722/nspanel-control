@@ -162,9 +162,9 @@ async def test_qr_button(hass: HomeAssistant, layout: None) -> None:
     assert (icon["icon"], label["text"]) == ("mdi:qrcode", "Guests")
     assert "qr" not in await _items(hass, {"qrcode": qrcode}, firmware=(0, 13, 5))
     assert cp.remote_component("home", "qr") == "page:qrcode"
-    # With the button the page is not one of the sideways pages (firmware 0.13.8): no dots, home is the only one
+    # With the button the page is not one of the sideways pages (firmware 0.13.9): no dots, home is the only one
     assert "dots" not in await _items(hass, {"qrcode": qrcode})
-    assert "dots" in await _items(hass, {"qrcode": qrcode}, firmware=(0, 13, 7))
+    assert "dots" in await _items(hass, {"qrcode": qrcode}, firmware=(0, 13, 8))
     assert "dots" in await _items(hass, {"qrcode": {**qrcode, "home_button": False}})
     # Without a code, or switched off: no button
     assert "qr" not in await _items(hass, {"qrcode": {**qrcode, "value": ""}})

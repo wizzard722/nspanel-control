@@ -134,7 +134,7 @@ MONTHS = {
 # The firmware versions that changed what is drawn
 CLIMATE_PULL_VERSION = QR_BUTTON_VERSION = (0, 13, 6)  # the climate page left the page ring; the QR code button came
 BLUETOOTH_ICON_VERSION = (0, 13, 7)
-QR_RING_VERSION = (0, 13, 8)  # the QR code page left the page ring while home has its button
+QR_RING_VERSION = (0, 13, 9)  # the QR code page left the page ring while home has its button
 RETRY_S = 60  # after a failed download; the page asks every 2 seconds
 
 

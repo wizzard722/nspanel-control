@@ -8,7 +8,7 @@
 
 **Changed**
 - With the QR code button on the home page, the QR code is no longer one of the pages you swipe through. It needs
-  firmware 0.13.8.
+  firmware 0.13.9.
 - Custom firmware panels get the display file of firmware release v0.13.7.
 
 ## v0.34.0b2 – QR button and swiping, test version for firmware 0.13.6

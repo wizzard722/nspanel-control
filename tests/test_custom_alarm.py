@@ -93,6 +93,9 @@ def test_dims() -> None:
         assert ca.dims(settings, lambda _e, s=state: s) is dimmed
     assert cf.settings_call(on, None, True)[1]["brightness"] == 15
     assert cf.settings_call(on)[1]["brightness"] == 90
+    data = cf.settings_call(on, None, True, True)[1]  # firmware 0.12.0 up to 0.12.3: tiles, but no night_now
+    assert (data["brightness"], data["temp_unit"]) == (15, "°")
+    assert cf.settings_call(on, None, False, True)[1]["brightness"] == 90
 
 
 async def test_screen_dims_while_armed_home(

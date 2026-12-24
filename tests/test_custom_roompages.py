@@ -161,7 +161,9 @@ async def test_climate(hass: HomeAssistant, house: House) -> None:
     light = house.add("light", "", climate_entity=None, climate_entities=["climate.ac", "climate.ac2"])
     result = rp.apply(hass, chosen, house.area)
     assert result["climate_entity"] == "climate.ac"
-    assert result["button_pages"] == [{"label": "Woonkamer", "buttons": [{"entity": "climate.ac2", "name": ""}]}]
+    assert result["button_pages"] == [
+        {"label": "Woonkamer", "buttons": [{"entity": "climate.ac2", "name": ""}], "roomcontrol": "room"}
+    ]
     hass.states.async_set(light, "unavailable")  # RoomControl restarts: nothing goes away
     assert rp.apply(hass, chosen, house.area) == result
     both = rp.apply(hass, {**own, "custom_roomcontrol": ["room", "climate"]}, house.area)["button_pages"][0]
@@ -575,3 +577,134 @@ async def test_open_page_after_a_restart(
     await hass.async_block_till_done(wait_background_tasks=True)
     assert [c.data["key"] for c in calls["graph_key"]][-1] == "sensor.gas"
     assert len(calls["details_update"]) == shown
+
+
+# ----- hidden and moved (ADR 0041) -----
+
+
+def _labels(settings: dict[str, Any]) -> dict[str, list[str]]:
+    return {page["label"]: [b["name"] for b in page["buttons"]] for page in settings["button_pages"]}
+
+
+async def test_layout_survives_changes(hass: HomeAssistant, house: House) -> None:
+    house.add("light", "")
+    dim = house.add("switch", "_dim", "Dim")
+    house.add("switch", "_manual", "Overnemen")
+    house.add("switch", "all_dim", "Alles dim", general=True)
+    house.add("switch", "vacation", "Vakantie", general=True)
+    choice = {
+        "hidden": ["switch:_manual"],
+        "order": {"room": ["switch:_dim", "switch:gone", "switch:vacation", "light:"], "house": ["switch:vacation"]},
+    }
+    settings = {**NL, "custom_roomcontrol": ["room", "house"], "custom_roomcontrol_layout": choice}
+    shown = rp.apply(hass, settings, house.area)
+    assert _labels(shown) == {"Woonkamer": ["Dim", "Vakantie", "Verlichting"], "Huis": ["Alles dim"]}
+    assert shown["button_pages"][0]["buttons"][1]["confirm"] is True  # vacation still asks first
+
+    # A new name and a new entity ID change nothing; something new comes after what it follows by default
+    er.async_get(hass).async_update_entity(dim, new_entity_id="switch.anders", name="Gedimd")
+    house.add("fan", "_fans", "Ventilator")
+    house.add("switch", "leave", "Verlof", general=True)
+    house.add("light", "_group_a", "Bank")
+    assert _labels(rp.apply(hass, settings, house.area)) == {
+        "Woonkamer": ["Gedimd", "Vakantie", "Alle lampen", "Bank", "Ventilator"],
+        "Huis": ["Alles dim", "Verlof"],
+    }
+
+    # Gone and back again: in the same place
+    er.async_get(hass).async_remove("switch.anders")
+    assert _labels(rp.apply(hass, settings, house.area))["Woonkamer"][0] == "Vakantie"
+    house.add("switch", "_dim", "Dim")
+    assert (
+        _labels(rp.apply(hass, settings, house.area))["Woonkamer"][0] == "Gedimd"
+    )  # Home Assistant remembers the name
+
+
+async def test_layout_climate_energy_departure(hass: HomeAssistant, house: House) -> None:
+    house.add("light", "", climate_entity="climate.t", climate_entities=["climate.t", "climate.ac"])
+    house.add("sensor", "energy_now", general=True, state="700", grid_w=-500)
+    house.add("sensor", "departure", general=True, state="0", items=[])
+    house.add("button", "all_off", general=True)
+    house.add("lock", "_lock_front")
+    choice: dict[str, Any] = {
+        "hidden": ["climate:climate.t", "today", "all_off"],
+        "order": {"energy": ["price", "nonsense", "grid"], "departure": ["lock_all", "all_off"]},
+    }
+    settings = {
+        **NL,
+        "custom_roomcontrol": ["climate", "energy", "departure"],
+        "custom_roomcontrol_layout": choice,
+    }
+    shown = rp.apply(hass, settings, house.area)
+    assert "climate_entity" not in shown  # hidden; the air conditioner does not take its place
+    assert [b["entity"] for b in shown["button_pages"][0]["buttons"]] == ["climate.ac"]
+    groups = shown["utilities"]["groups"]
+    assert {name: g["label"] for name, g in groups.items()} == {
+        "grid": "Prijs",
+        "group01": "Goedkoopst",
+        "group04": "Huis",
+        "group05": "Net",
+        "group06": "Zon",
+    }
+    assert [r["text"] for r in shown["entity_pages"][0]["entities"]] == ["Alles is in orde", "Alles op slot"]
+    everything = {"hidden": list(rp.ENERGY_ICONS)}
+    assert "utilities" not in rp.apply(hass, {**settings, "custom_roomcontrol_layout": everything}, house.area)
+
+
+async def test_overview(
+    hass: HomeAssistant,
+    house: House,
+    panel: dr.DeviceEntry,
+    calls: dict[str, list[ServiceCall]],
+    config_entry: MockConfigEntry,
+    hass_storage_profiles: Any,
+    hass_ws_client: Any,
+) -> None:
+    house.add("light", "", climate_entities=["climate.t"])
+    house.add("switch", "_dim", "Dim")
+    for number in range(9):
+        house.add("switch", f"late_home_{number}", f"Later {number}", general=True)
+    house.add("sensor", "departure", general=True, state="0", items=[])
+    house.add("button", "all_off", general=True)
+    house.add("sensor", "energy_now", general=True, state="700")
+    await _setup(hass, config_entry)
+    client = await hass_ws_client(hass)
+
+    async def ask(**msg: Any) -> dict[str, Any]:
+        await client.send_json_auto_id({"type": "nspanel_easy/roomcontrol", **msg})
+        return await client.receive_json()
+
+    assert (await ask(entry_id=config_entry.entry_id))["result"] == {"parts": [], "rooms": 1}  # off
+    settings = {
+        "custom_roomcontrol": list(rp.PARTS),
+        "custom_roomcontrol_layout": {"hidden": ["switch:_dim"], "order": {"room": ["switch:_dim", "switch:gone"]}},
+    }
+    result = (await ask(entry_id=config_entry.entry_id, settings=settings))["result"]["parts"]
+    found = {part["part"]: part for part in result}
+    assert list(found) == ["room", "house", "climate", "energy", "departure"]
+    assert found["room"]["pages"] == [2]  # page 1 is the person's own
+    assert [(i["key"], i["hidden"], i.get("away", False)) for i in found["room"]["items"]] == [
+        ("light:", False, False),
+        ("switch:_dim", True, False),
+        ("switch:gone", False, True),
+    ]
+    # The button itself, to copy to a page of one's own: also a hidden one, not one that is away
+    assert ["tile" in i for i in found["room"]["items"]] == [True, True, False]
+    assert found["room"]["items"][1]["tile"]["name"] == "Dim"
+    assert (found["room"]["left_out"], found["house"]["left_out"]) == (0, 1)
+    assert [i["name"] for i in found["climate"]["items"]] == ["climate.t"]
+    assert [i["key"] for i in found["energy"]["items"]] == list(rp.ENERGY_ICONS)
+    assert [i["key"] for i in found["departure"]["items"]] == ["all_off"]
+    assert found["departure"]["rows"] == [{"name": "Everything is in order", "value": "", "icon": "mdi:check"}]
+
+    # A profile without a panel: its rooms; and one that does not exist
+    store = await async_get_profile_store(hass)
+    profile_id = await store.async_create("Leeg", settings)
+    other = ar.async_get(hass).async_create("Keuken").id
+    await store.async_set_areas(profile_id, [house.area, other])
+    result = (await ask(profile_id=profile_id))["result"]
+    assert result["rooms"] == 2
+    assert [i["rooms"] for i in result["parts"][0]["items"]] == ["Woonkamer", "Woonkamer", ""]
+    assert (await ask(profile_id="x"))["error"]["code"] == "not_found"
+    bad = {"custom_roomcontrol_layout": {"order": {"smoke": []}}}
+    assert (await ask(entry_id=config_entry.entry_id, settings=bad))["error"]["code"] == "invalid_format"

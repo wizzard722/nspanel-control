@@ -3,6 +3,15 @@
 ## Unreleased
 
 **New**
+- Panels on the custom firmware get a settings screen of their own (ADR 0045). It starts from the panel's screen: tap an
+  empty place and choose what goes there from the entities of the room, or drag a button to another place. You add, name
+  and remove the pages yourself; the alarm clocks, kitchen timer, stopwatch and media player are pages of their own. The
+  thermostat, the QR code and the alarm have their fixed place. A change can be saved for the panel or for its whole
+  profile. Existing settings stay as they are, and panels on NSPanel Easy keep the screen they had.
+- Buttons RoomControl fills in can be hidden and moved in that screen, per profile or panel, and stay so when RoomControl
+  adds, removes or renames something (ADR 0041).
+- Custom firmware: a place on a page of buttons can stay empty, and a button's own action for a long press now runs. It
+  was stored but the details page opened instead.
 - Custom firmware: curtains, screens and awnings. Their button shows how far they are closed, a slide over it moves
   them, and a long press opens a page with a window to drag and the buttons open, stop and close (ADR 0044). This needs
   firmware 0.13.15; older firmware keeps the details page. The preview and *Now on the panel* draw the button and the page.

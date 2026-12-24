@@ -257,6 +257,24 @@ Open a panel by its name or the cog.
 
 Only administrators can change settings; other users see everything read-only.
 
+### The settings of a panel with the custom firmware
+
+These panels, and the profiles that only they use, have a settings screen that starts from the panel's own screen
+(ADR 0045):
+
+- **Tap an empty place** and choose what goes there. The list has the entities of the panel's room; the search looks in
+  all of Home Assistant. Locks are not offered. Tap a button to rename, move or remove it, or drag it to another place;
+  dragging it off the screen removes it. *Places 7 and 8* are the second part of a page.
+- **+ Page** adds a page of buttons, a list, the alarm clocks, the kitchen timer, the stopwatch or the media player. A
+  page of buttons shows on the panel once it has a button.
+- **Home** has up to 4 values, and fixed places for the QR code and, from firmware 0.13.22, the alarm. The thermostat
+  opens with a swipe down from the top, so it is above the screen and not among the pages.
+- **Pages that fill themselves** are RoomControl's. Hide or move their buttons, or choose *Make this page my own* to turn
+  such a page into a page of your own that no longer follows RoomControl.
+- **Applies to** in the save bar: only this panel, or the whole profile.
+
+A profile that also has panels on NSPanel Easy has both screens, with a switch between them.
+
 ### Live preview
 
 Next to the settings of a profile or panel (above them on narrow screens) the page draws the panel screen:
@@ -310,6 +328,7 @@ entity's state: its name and icon, the value and slider, the buttons it supports
 | `nspanel_easy/profiles/delete` | Delete a profile; `move_to` is required when panels use it | admins |
 | `nspanel_easy/panel/get` | A panel's profile settings, overrides and effective settings | everyone (admins only when limited) |
 | `nspanel_easy/panel/overrides` | Set own settings (`set`) or go back to the profile (`reset`) | admins |
+| `nspanel_easy/roomcontrol` | What RoomControl fills in for an `entry_id` or `profile_id`, optionally with unsaved `settings`: per part its pages, buttons and lines (ADR 0041) | everyone (admins only when limited) |
 | `nspanel_easy/panel/set_profile` | Give `entry_ids` a profile; `clear_overrides` removes their own settings | admins |
 | `nspanel_easy/import/blueprints` | The NSPanel Easy blueprint automations with panel and what can be taken over | admins |
 | `nspanel_easy/import/blueprints/apply` | Make profiles of `automation_ids`; `assign` gives the panels their profile, `disable` turns the automations off | admins |

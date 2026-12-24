@@ -971,14 +971,16 @@ class NSPanelCoordinator:
         )
         if button is None:
             return None
-        # Own actions (blueprint "custom action"): double click and hold of the hardware buttons and the hold of
-        # the climate page buttons replace the default; a click runs its own actions in addition.
+        # Own actions (blueprint "custom action"): double click and hold of the hardware buttons, and the hold of
+        # the climate page buttons and of a button with its own, replace the default; a click runs its own in addition.
         if command == "double_click":
             if hardware:
                 await self._run_actions(button.get("double_click_action"), f"{component} double click", data)
             return None
         if command == "long_click" and (
-            (hardware and button.get("hold_select") == act.HOLD_CUSTOM) or climate_button is not None
+            button.get("hold_select") == act.HOLD_CUSTOM
+            if hardware
+            else climate_button is not None or button.get("hold_action")
         ):
             await self._run_actions(button.get("hold_action"), f"{component} hold", data)
             return {"kind": "actions"}

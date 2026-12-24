@@ -44,7 +44,7 @@ firmware and changes nothing there.
 | `preview_details.py` | Live preview of the details pages, drawn from the entity's state (ADR 0030) |
 | `ha_icons.py` | The icon Home Assistant shows for an entity, for the custom firmware (ADR 0023) |
 | `custom_preview.py` | Live preview of the custom firmware: its `layout.json` filled with the actions sent to it (ADR 0032) |
-| `custom_roompages.py` | RoomControl on the free pages of a custom firmware panel: laid over the settings when they are read, never stored (ADR 0037) |
+| `custom_roompages.py` | RoomControl on the free pages of a custom firmware panel: laid over the settings when they are read, never stored; only what a person hid or moved is (ADR 0037, 0041) |
 | `schema.py` | What the page may save: validation of settings and the setting keys per card |
 | `panel_hardware.py` | Hardware buttons, relay chips and the home page's own buttons (ADR 0014) |
 | `entity_pages.py`, `details.py` | Entity pages, QR page and entity details pages (ADR 0015) |
@@ -56,7 +56,7 @@ firmware and changes nothing there.
 | `backup.py`, `blueprint_export.py` | Integration backup and restore (JSON); export to blueprint automations, the reverse of the import (ADR 0021) |
 | `templates.py` | Ready-made profiles: a room type filled with an area's entities (ADR 0020) |
 | `health.py` | Repairs for a panel that stays offline or runs older firmware (ADR 0019) |
-| `frontend/nspanel-easy-panel.js` | The NSPanels sidebar page: one bundle without a build (ADR 0010) |
+| `frontend/nspanel-easy-panel.js` | The NSPanels sidebar page: one bundle without a build (ADR 0010), with a settings screen of its own for the custom firmware (ADR 0045) |
 
 ## Principles
 
@@ -100,6 +100,8 @@ firmware and changes nothing there.
     feedback, and Python checks it again before saving, so a saved layout always builds (ADR 0029).
 19. **The room decides, the user can overrule.** A panel takes the profile of its room; a profile picked by hand is
     never replaced (ADR 0031).
+20. **Set it where you see it.** On the custom firmware a setting that has a place on the screen is made by tapping that
+    place in the drawing; only what has no place is a field in a list (ADR 0045).
 
 ## Decisions
 

@@ -18,7 +18,7 @@ from homeassistant.helpers import floor_registry as fr
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.loader import async_get_integration
 
-from . import backup, custom_layout, custom_preview, templates, upstream
+from . import backup, custom_layout, custom_preview, ha_icons, templates, upstream
 from . import custom_roompages as rp
 from . import esphome_config as esp
 from .blueprint_import import async_find
@@ -83,6 +83,7 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
     async_register_command(hass, ws_panel_get)
     async_register_command(hass, ws_panel_overrides)
     async_register_command(hass, ws_panel_set_profile)
+    async_register_command(hass, ws_roomcontrol)
     async_register_command(hass, ws_preview_render)
     async_register_command(hass, ws_panel_live)
     async_register_command(hass, ws_panel_tap)
@@ -114,6 +115,7 @@ def _panel(hass: HomeAssistant, entry: NSPanelConfigEntry) -> dict[str, Any]:
         "floor": floor.name if floor else None,
         "floor_level": floor.level if floor else None,
         "firmware": device.sw_version if device else None,
+        "custom": device is not None and is_custom_model(device.model),
         "profile_id": profile_id,
         "profile_name": profile_name,
         "overrides": sorted(entry.options.get(CONF_OVERRIDES, {})),
@@ -493,6 +495,53 @@ async def ws_panel_set_profile(hass: HomeAssistant, connection: ActiveConnection
     connection.send_result(msg["id"], {"results": results})
 
 
+async def _source(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> tuple[dict[str, Any], list[NSPanelConfigEntry]] | None:
+    """The settings of a panel or a profile, with the unsaved ones on top, and the panels that use them."""
+    store = await async_get_profile_store(hass)
+    base: dict[str, Any] = merge_settings({}, {})
+    users: list[NSPanelConfigEntry] = []
+    if "entry_id" in msg:
+        if (entry := _loaded_entry(hass, connection, msg)) is None:
+            return None
+        users = [entry]
+        base = merge_settings(
+            store.get_settings(entry.data.get(CONF_PROFILE_ID)), entry.options.get(CONF_OVERRIDES, {})
+        )
+    elif "profile_id" in msg:
+        if msg["profile_id"] not in store.profiles:
+            connection.send_error(msg["id"], "not_found", "Profile not found")
+            return None
+        base = merge_settings(store.get_settings(msg["profile_id"]), {})
+        users = [e for e in _entries(hass) if e.data.get(CONF_PROFILE_ID) == msg["profile_id"]]
+    return {**base, **msg.get("settings", {})}, users
+
+
+@websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/roomcontrol",
+        vol.Exclusive("entry_id", "source"): str,
+        vol.Exclusive("profile_id", "source"): str,
+        vol.Optional("settings"): SETTINGS_SCHEMA,
+    }
+)
+@async_response
+async def ws_roomcontrol(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    """What RoomControl fills in on the panels with these settings, to hide or move (ADR 0041)."""
+    if not _may_read(hass, connection, msg) or (found := await _source(hass, connection, msg)) is None:
+        return
+    settings, users = found
+    areas = list(dict.fromkeys(_area_id(hass, e) for e in users if _firmware(hass, e) == custom_preview.CUSTOM))
+    if not users and "profile_id" in msg:
+        areas = list((await async_get_profile_store(hass)).areas(msg["profile_id"]))
+    icons = await ha_icons.async_load(hass)
+    shown: list[dict[str, Any]] = []
+    if areas or not users:
+        shown = rp.overview(hass, settings, areas, lambda entity: ha_icons.ha_icon(hass, entity, "", icons))
+    connection.send_result(msg["id"], {"parts": shown, "rooms": len(areas)})
+
+
 @websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/preview/render",
@@ -511,27 +560,10 @@ async def ws_preview_render(hass: HomeAssistant, connection: ActiveConnection, m
     """
     if not _may_read(hass, connection, msg):
         return
-    store = await async_get_profile_store(hass)
-    base: dict[str, Any] = {}
+    if (found := await _source(hass, connection, msg)) is None:
+        return
+    settings, users = found
     source: NSPanelConfigEntry | None = None
-    users: list[NSPanelConfigEntry] = []
-    if "entry_id" in msg:
-        if (entry := _loaded_entry(hass, connection, msg)) is None:
-            return
-        source = entry
-        users = [entry]
-        base = merge_settings(
-            store.get_settings(entry.data.get(CONF_PROFILE_ID)), entry.options.get(CONF_OVERRIDES, {})
-        )
-    elif "profile_id" in msg:
-        if msg["profile_id"] not in store.profiles:
-            connection.send_error(msg["id"], "not_found", "Profile not found")
-            return
-        base = merge_settings(store.get_settings(msg["profile_id"]), {})
-        users = [e for e in _entries(hass) if e.data.get(CONF_PROFILE_ID) == msg["profile_id"]]
-    else:
-        base = merge_settings({}, {})
-    settings = {**base, **msg.get("settings", {})}
     # A profile without panels can be meant for any firmware in the house.
     firmwares = sorted({_firmware(hass, e) for e in users or _entries(hass)}, reverse=True) or [custom_preview.EASY]
     firmware = msg.get("firmware")
@@ -552,7 +584,7 @@ async def ws_preview_render(hass: HomeAssistant, connection: ActiveConnection, m
         )
         if isinstance(coordinator := getattr(source, "runtime_data", None), CustomPanelCoordinator):
             own["wakeups"] = coordinator.wakeups or []
-        page = msg["page"] if msg["page"] in custom_preview.editor_pages(settings) else "home"
+        page = msg["page"] if custom_preview.drawable(settings, msg["page"]) else "home"
         try:
             render = await custom_preview.async_render(hass, settings, page, panel=own)
         except LayoutError as err:

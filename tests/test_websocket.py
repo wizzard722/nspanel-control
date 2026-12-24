@@ -56,6 +56,7 @@ async def test_panels(
         "area_id": "woonkamer",
         "floor": "Begane grond",
         "floor_level": 0,
+        "custom": False,
         "firmware": "2026.12.0 (ESPHome 2026.11.0)",
         "profile_id": "p1",
         "profile_name": "Woonruimtes",

@@ -431,7 +431,7 @@ const barClips = ({ bar, bar_from: from, w, h }) =>
   from === "sides" ? [`0 ${w - bar}px 0 0`, `0 0 0 ${w - bar}px`] : [from === "top" ? `0 0 ${h - bar}px 0` : `${h - bar}px 0 0 0`];
 
 /** One 480x320 screen; it scales with its container (SVG viewBox). */
-const screenSvg = (r, live = false) => {
+const screenSvg = (r, live = false, over = "") => {
   const parts = r.items.map((it) => {
     const card = live
       ? ` data-live="${esc(it.name || "")}"${it.entity ? ` data-live-entity="${esc(it.entity)}"` : ""} class="pv-hit"`
@@ -495,7 +495,7 @@ const screenSvg = (r, live = false) => {
   const svg = `<svg class="pv-screen" viewBox="0 0 ${r.width} ${r.height}" xmlns="http://www.w3.org/2000/svg" font-family="${r.font ? `${esc(r.font)}, ` : ""}Sarasa Gothic, Noto Sans, Roboto, sans-serif">
       <rect width="${r.width}" height="${r.height}" fill="${esc(r.background)}" />${
         r.background_picture ? `<image href="${esc(r.background_picture)}" width="${r.width}" height="${r.height}" />` : ""
-      }${parts.join("")}</svg>`;
+      }${parts.join("")}${over}</svg>`;
   // The screen in the panel's housing, black or white as the user chose; the two hardware buttons below it.
   const housing = r.housing === "white" ? "white" : "black";
   return `<div class="pv-housing pv-housing-${housing}">${svg}<div class="pv-keys"><span></span><span></span></div></div>`;
@@ -2254,6 +2254,108 @@ Object.assign(TEXTS.en, {
   save: "Save",
   cancel: "Cancel",
   saved_profile: "Profile saved. Its panels fetch the new settings by themselves, each within 20 seconds.",
+  x_home_buttons: "Home buttons",
+  x_home: "Home page",
+  x_list: "List {n}",
+  x_theme: "Theme, pages and times",
+  x_climate: "Thermostat",
+  x_pull: "Thermostat: swipe down",
+  x_page: "Page",
+  x_add_buttons: "Page of buttons",
+  x_add_list: "List",
+  x_page_name: "Name of the page",
+  x_page_empty: "This page comes on the panel once it has a button.",
+  x_drop: "Remove page",
+  x_first: "Places 1 to 6",
+  x_second: "Places 7 and 8",
+  x_seventh: "Place 7",
+  x_hint_tap: "Tap an empty place and choose what goes there.",
+  x_hint_drag: "Drag a button to move it, or off the screen to remove it.",
+  x_hint_rc: "RoomControl fills this page. You can move and hide its buttons.",
+  x_hint_list: "Up to 8 lines on this page.",
+  x_what: "What goes on place {n}?",
+  x_search: "Search all of Home Assistant",
+  x_no_hit: "Nothing found. Try another name.",
+  x_no_room: "This has no room yet. Search for what you want to put here, or choose a room on the Overview tab.",
+  x_room_empty: "Nothing for this place in the room. Search in all of Home Assistant.",
+  x_on_place: "on place {n}",
+  x_place: "place {n}",
+  x_place_up: "Place {n}",
+  x_empty_place: "Empty place {n}",
+  x_place_label: "Place",
+  x_swaps: "swaps with {name}",
+  x_to_page: "To the page {page}",
+  x_tap: "Tap a place",
+  x_tap_more: "On an empty place you choose what goes there. On a button you change it.",
+  x_other_item: "Choose something else",
+  x_clear: "Empty this place",
+  x_hide: "Hide",
+  x_show: "Show",
+  x_up: "Up",
+  x_down: "Down",
+  x_extra: "More options",
+  x_from_rc: "From RoomControl",
+  x_from_ha: "From Home Assistant",
+  x_g_hidden: "Hidden buttons of RoomControl",
+  x_g_values: "Measurements",
+  x_g_lights: "Lights",
+  x_g_climate: "Climate",
+  x_g_covers: "Curtains and blinds",
+  x_g_switches: "Sockets and switches",
+  x_g_media: "Media",
+  x_g_scenes: "Scenes and scripts",
+  x_g_roomcontrol: "RoomControl",
+  x_values: "Values under the clock",
+  x_add_value: "Add a value",
+  x_fixed: "Fixed places",
+  x_weather: "Weather",
+  x_on: "On",
+  x_off: "Off",
+  x_slot_in: "Indoor temperature",
+  x_slot_qr: "QR code",
+  x_slot_alarm: "Alarm",
+  x_short_qr: "QR code",
+  x_short_alarm: "Alarm",
+  x_about_qr: "A button on the home page that opens the QR code, for example for the guest Wi-Fi.",
+  x_about_alarm: "The alarm this panel arms and disarms.",
+  x_about_climate: "A swipe down on the panel opens the thermostat. Without a choice here it is the one of RoomControl, when that part is on.",
+  x_about_timer: "The kitchen timer has a page of its own. You set the time on the panel.",
+  x_about_stopwatch: "The stopwatch has a page of its own. You start and stop it on the panel.",
+  x_about_wakeups: "The RoomControl alarm clocks of this panel's room. You set them on the panel.",
+  x_about_media: "Shows what is playing, with previous, pause, next and the volume. The page is on the panel once you choose a player.",
+  x_about_list: "A page with lines: the name and the state of each entity.",
+  x_rc_own: "Make this page my own",
+  x_rc_own_done: "This page is yours now and no longer fills itself.",
+  x_rc_rooms: "This profile serves several rooms, and each room fills this page with its own buttons. Add a page of your own instead.",
+  x_auto: "Pages that fill themselves",
+  x_auto_hint: "RoomControl fills these. Tap to show or hide a part on the panel.",
+  x_hidden: "Hidden buttons",
+  x_left_out: "{n} buttons of RoomControl have no place: the panel has 4 pages of buttons.",
+  x_arrange: "Arrange: {part}",
+  x_rc_room: "Room",
+  x_rc_house: "House",
+  x_rc_climate: "Climate",
+  x_rc_energy: "Energy",
+  x_rc_upcoming: "Coming up",
+  x_rc_departure: "Everything in order?",
+  x_rc_smoke: "Smoke alarm",
+  x_whole: "Whole panel",
+  x_times: "First the screensaver comes, then the screen goes off. The screensaver time is the shorter one.",
+  x_too_late: "The screensaver must come before the screen goes off: choose a shorter time.",
+  x_hw_left: "Left button under the screen",
+  x_hw_right: "Right button under the screen",
+  x_more: "Other settings",
+  x_other: "Units, language and panel parts",
+  x_other_sum: "Temperature unit, tapping, sensors and relays",
+  x_offline: "The panel is offline. Changes are sent when it is back.",
+  x_differs: "Differs from profile {profile}:",
+  x_follow: "Follow profile {profile} again",
+  x_button_pages: "Pages of buttons",
+  x_lists: "Lists",
+  x_scope: "Applies to",
+  x_scope_panel: "only {name}",
+  x_scope_profile: "profile {profile} ({n} panels)",
+  x_scope_profile_one: "profile {profile} ({n} panel)",
   saved_panel: "Panel saved. It fetches the new settings by itself within 20 seconds.",
   save_failed: "Could not save: {error}",
   unsaved_first: "Save or cancel your changes first.",
@@ -2280,11 +2382,11 @@ Object.assign(TEXTS.en, {
   f_custom_language: "Day and month names",
   f_custom_brightness: "Screen brightness",
   f_custom_sleep_s: "Screen off after (0 = never)",
-  f_custom_idle_s: "Clock screensaver after (0 = off)",
+  f_custom_idle_s: "Screensaver after (0 = off)",
   f_custom_night_brightness: "Brightness at night",
   f_custom_night_from: "Night from (same as until = no night)",
   f_custom_night_to: "Night until",
-  f_custom_night_alarm: "Dim while the alarm is Armed home or Armed night (choose the alarm below). Firmware 0.12.4 and later: to the panel's own \"Display brightness dimmed\"; older: to the brightness at night",
+  f_custom_night_alarm: "Dim while the chosen alarm is Armed home or Armed night. Firmware 0.12.4 and later: to the panel's own \"Display brightness dimmed\"; older: to the brightness at night",
   f_custom_timer: "Kitchen timer page",
   f_custom_stopwatch: "Stopwatch page (firmware 0.13.0)",
   f_custom_wakeups: "Alarm clocks page: the RoomControl alarm clocks of the panel's room (firmware 0.13.0)",
@@ -2302,6 +2404,8 @@ Object.assign(TEXTS.en, {
   o_thermo_relay2: "Relay 2",
   f_custom_temp_offset: "Temperature sensor offset",
   f_custom_alarm_entity: "Alarm",
+  f_custom_alarm_button: "Button on the home page that opens the alarm page (firmware 0.13.22); needs a chosen alarm. With the QR button on too, the panel shows two small icons without names",
+  f_custom_alarm_button_name: "Name on the button (empty: Alarm)",
   f_custom_media_entity: "Media page: media player (firmware 0.12.0)",
   f_custom_alarm_exit_s: "Alarm exit delay (countdown)",
   f_custom_alarm_entry_s: "Alarm entry delay (countdown)",
@@ -2596,6 +2700,108 @@ Object.assign(TEXTS.nl, {
   save: "Opslaan",
   cancel: "Annuleren",
   saved_profile: "Profiel opgeslagen. De panelen halen de nieuwe instellingen zelf op, elk binnen 20 seconden.",
+  x_home_buttons: "Startknoppen",
+  x_home: "Startpagina",
+  x_list: "Lijst {n}",
+  x_theme: "Thema, pagina's en tijden",
+  x_climate: "Thermostaat",
+  x_pull: "Thermostaat: van boven omlaag vegen",
+  x_page: "Pagina",
+  x_add_buttons: "Pagina met knoppen",
+  x_add_list: "Lijst",
+  x_page_name: "Naam van de pagina",
+  x_page_empty: "Deze pagina komt op het paneel zodra er een knop op staat.",
+  x_drop: "Pagina weghalen",
+  x_first: "Plek 1 tot 6",
+  x_second: "Plek 7 en 8",
+  x_seventh: "Plek 7",
+  x_hint_tap: "Tik op een lege plek en kies wat daar komt.",
+  x_hint_drag: "Sleep een knop om hem te verplaatsen, of van het scherm af om hem weg te halen.",
+  x_hint_rc: "RoomControl vult deze pagina. Je kunt de knoppen verplaatsen en verbergen.",
+  x_hint_list: "Maximaal 8 regels op deze pagina.",
+  x_what: "Wat komt op plek {n}?",
+  x_search: "Zoek in heel Home Assistant",
+  x_no_hit: "Niets gevonden. Probeer een andere naam.",
+  x_no_room: "Er is nog geen ruimte. Zoek wat je hier wilt zetten, of kies een ruimte op het tabblad Overzicht.",
+  x_room_empty: "In deze ruimte is niets voor deze plek. Zoek in heel Home Assistant.",
+  x_on_place: "op plek {n}",
+  x_place: "plek {n}",
+  x_place_up: "Plek {n}",
+  x_empty_place: "Lege plek {n}",
+  x_place_label: "Plek",
+  x_swaps: "wisselt met {name}",
+  x_to_page: "Naar de pagina {page}",
+  x_tap: "Tik op een plek",
+  x_tap_more: "Op een lege plek kies je wat er komt. Op een knop pas je hem aan.",
+  x_other_item: "Iets anders kiezen",
+  x_clear: "Plek leegmaken",
+  x_hide: "Verbergen",
+  x_show: "Tonen",
+  x_up: "Omhoog",
+  x_down: "Omlaag",
+  x_extra: "Meer opties",
+  x_from_rc: "Uit RoomControl",
+  x_from_ha: "Uit Home Assistant",
+  x_g_hidden: "Verborgen knoppen van RoomControl",
+  x_g_values: "Metingen",
+  x_g_lights: "Lampen",
+  x_g_climate: "Klimaat",
+  x_g_covers: "Zonwering en gordijnen",
+  x_g_switches: "Stopcontacten en schakelaars",
+  x_g_media: "Media",
+  x_g_scenes: "Scènes en scripts",
+  x_g_roomcontrol: "RoomControl",
+  x_values: "Waarden onder de klok",
+  x_add_value: "Waarde toevoegen",
+  x_fixed: "Vaste plekken",
+  x_weather: "Weer",
+  x_on: "Aan",
+  x_off: "Uit",
+  x_slot_in: "Binnentemperatuur",
+  x_slot_qr: "QR-code",
+  x_slot_alarm: "Alarm",
+  x_short_qr: "QR-code",
+  x_short_alarm: "Alarm",
+  x_about_qr: "Een knop op de startpagina die de QR-code opent, bijvoorbeeld voor de gasten-wifi.",
+  x_about_alarm: "Het alarm dat je met dit paneel in- en uitschakelt.",
+  x_about_climate: "Op het paneel open je de thermostaat door van boven omlaag te vegen. Kies je hier niets, dan is het die van RoomControl, als dat onderdeel aan staat.",
+  x_about_timer: "De kookwekker heeft een eigen pagina. De tijd stel je in op het paneel.",
+  x_about_stopwatch: "De stopwatch heeft een eigen pagina. Je start en stopt hem op het paneel.",
+  x_about_wakeups: "De RoomControl-wekkers van de kamer van dit paneel. Je stelt ze in op het paneel.",
+  x_about_media: "Laat zien wat er speelt, met vorige, pauze, volgende en het volume. De pagina staat op het paneel zodra je een speler kiest.",
+  x_about_list: "Een pagina met regels: van elke entiteit de naam en de stand.",
+  x_rc_own: "Zelf indelen",
+  x_rc_own_done: "Deze pagina is nu van jezelf en vult zich niet meer vanzelf.",
+  x_rc_rooms: "Dit profiel is voor meer ruimtes, en elke ruimte vult deze pagina met eigen knoppen. Voeg een eigen pagina toe.",
+  x_auto: "Pagina's die zichzelf vullen",
+  x_auto_hint: "RoomControl vult deze. Tik om een onderdeel op het paneel te tonen of te verbergen.",
+  x_hidden: "Verborgen knoppen",
+  x_left_out: "{n} knoppen van RoomControl hebben geen plek: het paneel heeft 4 knoppenpagina's.",
+  x_arrange: "Indelen: {part}",
+  x_rc_room: "Kamer",
+  x_rc_house: "Huis",
+  x_rc_climate: "Klimaat",
+  x_rc_energy: "Energie",
+  x_rc_upcoming: "Straks",
+  x_rc_departure: "Alles in orde?",
+  x_rc_smoke: "Rookmelding",
+  x_whole: "Hele paneel",
+  x_times: "Eerst komt de screensaver, daarna gaat het scherm uit. De tijd van de screensaver is de kortste.",
+  x_too_late: "De screensaver moet komen voordat het scherm uitgaat: kies een kortere tijd.",
+  x_hw_left: "Linkerknop onder het scherm",
+  x_hw_right: "Rechterknop onder het scherm",
+  x_more: "Overige instellingen",
+  x_other: "Eenheden, taal en onderdelen van het paneel",
+  x_other_sum: "Temperatuureenheid, tikken, sensoren en relais",
+  x_offline: "Het paneel is offline. Wijzigingen worden gestuurd als het terug is.",
+  x_differs: "Wijkt af van profiel {profile}:",
+  x_follow: "Profiel {profile} weer volgen",
+  x_button_pages: "Knoppenpagina's",
+  x_lists: "Lijsten",
+  x_scope: "Geldt voor",
+  x_scope_panel: "alleen {name}",
+  x_scope_profile: "profiel {profile} ({n} panelen)",
+  x_scope_profile_one: "profiel {profile} ({n} paneel)",
   saved_panel: "Paneel opgeslagen. Het haalt de nieuwe instellingen zelf op, binnen 20 seconden.",
   save_failed: "Opslaan mislukt: {error}",
   unsaved_first: "Sla je wijzigingen eerst op of annuleer ze.",
@@ -2622,11 +2828,11 @@ Object.assign(TEXTS.nl, {
   f_custom_language: "Namen van dagen en maanden",
   f_custom_brightness: "Helderheid scherm",
   f_custom_sleep_s: "Scherm uit na (0 = nooit)",
-  f_custom_idle_s: "Klok als screensaver na (0 = uit)",
+  f_custom_idle_s: "Screensaver na (0 = uit)",
   f_custom_night_brightness: "Helderheid 's nachts",
   f_custom_night_from: "Nacht vanaf (gelijk aan tot = geen nacht)",
   f_custom_night_to: "Nacht tot",
-  f_custom_night_alarm: "Dimmen als het alarm op Armed Home of Armed Night staat (kies hieronder het alarm). Firmware vanaf 0.12.4: naar \"Display brightness dimmed\" van het paneel zelf; ouder: naar de helderheid 's nachts",
+  f_custom_night_alarm: "Dimmen als het gekozen alarm op Armed Home of Armed Night staat. Firmware vanaf 0.12.4: naar \"Display brightness dimmed\" van het paneel zelf; ouder: naar de helderheid 's nachts",
   f_custom_timer: "Kookwekkerpagina",
   f_custom_stopwatch: "Stopwatchpagina (firmware 0.13.0)",
   f_custom_wakeups: "Wekkerpagina: de RoomControl-wekkers van de kamer van het paneel (firmware 0.13.0)",
@@ -2644,6 +2850,8 @@ Object.assign(TEXTS.nl, {
   o_thermo_relay2: "Relais 2",
   f_custom_temp_offset: "Correctie temperatuursensor",
   f_custom_alarm_entity: "Alarm",
+  f_custom_alarm_button: "Knop op de startpagina die de alarmpagina opent (firmware 0.13.22); werkt met een gekozen alarm. Staat de QR-knop ook aan, dan toont het paneel twee kleine iconen zonder naam",
+  f_custom_alarm_button_name: "Naam op de knop (leeg: Alarm)",
   f_custom_media_entity: "Mediapagina: mediaspeler (firmware 0.12.0)",
   f_custom_alarm_exit_s: "Vertraging bij inschakelen (aftellen)",
   f_custom_alarm_entry_s: "Vertraging bij binnenkomst (aftellen)",
@@ -3131,7 +3339,9 @@ const CARDS = [
         selector: {},
         get: (s) => s.button_pages?.[n - 1]?.buttons || [],
         set: (s, v) => {
-          page(s, n).buttons = (Array.isArray(v) ? v : []).map(clean).filter((b) => b.entity).slice(0, 8);
+          const buttons = (Array.isArray(v) ? v : []).map((b) => (b?.entity ? clean(b) : {})).slice(0, 8);
+          while (buttons.length && !buttons[buttons.length - 1].entity) buttons.pop(); // {} keeps a place empty (ADR 0045)
+          page(s, n).buttons = buttons;
         },
       },
     ],
@@ -3366,7 +3576,7 @@ const CARDS = [
     id: "custom",
     icon: "mdi:palette-swatch-outline",
     tone: "info",
-    keys: ["custom_theme", "custom_language", "custom_sleep_s", "custom_brightness", "custom_home_after_s", "custom_idle_s", "custom_night_brightness", "custom_night_from", "custom_night_to", "custom_night_alarm", "custom_timer", "custom_stopwatch", "custom_wakeups", "custom_roomcontrol", "custom_thermostat_relay", "custom_temp_offset", "custom_media_entity", "custom_alarm_entity", "custom_alarm_exit_s", "custom_alarm_entry_s"],
+    keys: ["custom_theme", "custom_language", "custom_sleep_s", "custom_brightness", "custom_home_after_s", "custom_idle_s", "custom_night_brightness", "custom_night_from", "custom_night_to", "custom_night_alarm", "custom_timer", "custom_stopwatch", "custom_wakeups", "custom_roomcontrol", "custom_roomcontrol_layout", "custom_thermostat_relay", "custom_temp_offset", "custom_media_entity", "custom_alarm_entity", "custom_alarm_button", "custom_alarm_button_name", "custom_alarm_exit_s", "custom_alarm_entry_s"],
     fields: [
       {
         key: "custom_theme",
@@ -3426,6 +3636,8 @@ const CARDS = [
       { ...plain("custom_temp_offset", { number: { min: -10, max: 10, step: 0.1, mode: "box", unit_of_measurement: "\u00b0C" } }), get: (s) => s.custom_temp_offset ?? 0 },
       entity("custom_media_entity", "media_player"),
       entity("custom_alarm_entity", "alarm_control_panel"),
+      { ...plain("custom_alarm_button", { boolean: {} }), get: (s) => !!s.custom_alarm_button },
+      plain("custom_alarm_button_name", { text: {} }),
       { ...plain("custom_alarm_exit_s", { number: { min: 1, max: 3600, mode: "box", unit_of_measurement: "s" } }), get: (s) => s.custom_alarm_exit_s ?? 30 },
       { ...plain("custom_alarm_entry_s", { number: { min: 1, max: 3600, mode: "box", unit_of_measurement: "s" } }), get: (s) => s.custom_alarm_entry_s ?? 30 },
     ],
@@ -3551,6 +3763,24 @@ const CARDS = [
   },
 ];
 
+// The screen of the custom firmware (ADR 0045): the group of a kind of entity in the list to choose from, in order.
+const X_DOMAINS = {
+  light: "x_g_lights", climate: "x_g_climate", fan: "x_g_climate", humidifier: "x_g_climate", water_heater: "x_g_climate",
+  cover: "x_g_covers", switch: "x_g_switches", input_boolean: "x_g_switches", media_player: "x_g_media", vacuum: "x_g_switches",
+  select: "x_g_switches", scene: "x_g_scenes", script: "x_g_scenes", button: "x_g_scenes", input_button: "x_g_scenes", automation: "x_g_scenes",
+};
+const X_GROUPS = ["x_g_values", ...new Set(Object.values(X_DOMAINS))];
+const X_MAX = 60; // entities in the list; a search finds the rest
+const X_BUTTON = { name: { text: {} }, icon: { icon: {} }, icon_color: COLOR, confirm: { boolean: {} }, state_entity: { entity: {} }, action: ACTION, hold_action: ACTION };
+/** What a button under the screen switches; the rest of it is on the card "hardware". */
+const hardwareEntity = (side) => ({
+  key: side,
+  selector: { entity: {} },
+  get: (s) => s.hardware?.[side]?.entity || null,
+  set: (s, v) => (hw(s)[side] = clean({ ...hw(s)[side], entity: v || "" })),
+});
+const X_HARDWARE = { left: hardwareEntity("left"), right: hardwareEntity("right") };
+
 let selectorsLoading = null;
 /** Home Assistant loads ha-selector lazily; load it through a card editor, like other custom panels do. */
 const loadSelectors = () => {
@@ -3571,6 +3801,9 @@ const loadSelectors = () => {
 };
 
 class NSPanelEasyEditor extends HTMLElement {
+  _kept = {}; // pages of the custom firmware's screen that stay in sight while they are still empty
+  _follow = new Set(); // settings put back to the profile's
+
   /** mode "profile" (id = profile id) or "panel" (id = config entry id). */
   setup(main, mode, id, tab) {
     this._main = main;
@@ -3587,6 +3820,12 @@ class NSPanelEasyEditor extends HTMLElement {
     this._pvPage = "home";
     this._pvCompare = false;
     this._pv = {};
+    // The screen of the custom firmware (ADR 0045): the page and place in sight
+    this._page = null;
+    this._part = 0;
+    this._slot = null;
+    this._query = "";
+    this._scope = "panel";
     this._load();
     loadSelectors().then(() => this._render());
   }
@@ -3595,6 +3834,7 @@ class NSPanelEasyEditor extends HTMLElement {
     const old = this._hass;
     this._hass = hass;
     for (const el of this.querySelectorAll("ha-selector")) el.hass = hass;
+    for (const el of this.querySelectorAll("[data-xicon]")) Object.assign(el, { hass, stateObj: hass.states[el.dataset.xicon] });
     const watched = this._pv?.now?.entities || [];
     if (old && watched.some((e) => old.states[e] !== hass.states[e])) this._schedulePreview(1500);
   }
@@ -3658,6 +3898,7 @@ class NSPanelEasyEditor extends HTMLElement {
         this._own = new Set(this._baseOwn);
       }
       this._draft = clone(this._base);
+      this._follow.clear();
       this._error = null;
       this._schedulePreview(0);
       if (!this._pvClock) this._pvClock = setInterval(() => this._schedulePreview(0), 30000);
@@ -3720,10 +3961,11 @@ class NSPanelEasyEditor extends HTMLElement {
       ${this.admin ? "" : `<p class="note">${esc(this._t("read_only"))}</p>`}
       ${body}
       <div class="savebar ${this.dirty ? "show" : ""}">
-        <span>${esc(this._t("unsaved"))}</span>
+        <span>${esc(this._t("unsaved"))}</span>${this._xScope()}
         <button class="link" data-eact="cancel">${esc(this._t("cancel"))}</button>
         <button class="primary" data-eact="save" ${this._invalid() || this._saving ? "disabled" : ""}>${esc(this._t("save"))}</button>
       </div>`;
+    this._paint();
     this._mountFields();
     this._fitTexts();
     const search = this.querySelector("#esearch");
@@ -3743,6 +3985,23 @@ class NSPanelEasyEditor extends HTMLElement {
       this._wired = true;
       this.addEventListener("click", (ev) => this._onClick(ev));
       this.addEventListener("change", (ev) => this._onChange(ev));
+      this.addEventListener("input", (ev) => ev.target.dataset?.xc && this._xInput(ev.target, true));
+      this.addEventListener("toggle", (ev) => {
+        const id = ev.target.dataset?.xopen;
+        if (id) this._open[ev.target.open ? "add" : "delete"](`rc_${id}`);
+      }, true);
+      this.addEventListener("keydown", (ev) => {
+        const place = ev.target.closest?.(".x-place");
+        if (!place || (ev.key !== "Enter" && ev.key !== " ")) return;
+        ev.preventDefault();
+        this._xClick(place);
+      });
+      this.addEventListener("pointerdown", (ev) => this._dragStart(ev));
+      this.addEventListener("pointermove", (ev) => this._dragMove(ev));
+      this.addEventListener("pointerup", () => this._dragEnd(false));
+      // A finger on a button drags instead of scrolling; touch-action does nothing on parts of an SVG
+      this.addEventListener("touchmove", (ev) => this._drag && ev.cancelable && ev.preventDefault(), { passive: false });
+      this.addEventListener("pointercancel", () => this._dragEnd(true));
       // Swipe over the preview to go to the next or previous page, as on the panel.
       this.addEventListener("pointerdown", (ev) => {
         this._swipe = ev.target.closest(".pv-screens") ? { x: ev.clientX, y: ev.clientY } : null;
@@ -3783,6 +4042,8 @@ class NSPanelEasyEditor extends HTMLElement {
 
   /** Update the summaries and the save bar without rebuilding the fields (keeps focus). */
   _refresh() {
+    this._touch();
+    this._paint(true);
     for (const card of CARDS) {
       const el = this.querySelector(`[data-sum="${card.id}"]`);
       if (el) el.textContent = this._summary(card);
@@ -3865,6 +4126,7 @@ class NSPanelEasyEditor extends HTMLElement {
                  : ""
              }</div>${this._renderRooms()}${this._deleting ? this._renderDelete() : ""}`
         : "";
+    if (this._custom) return this._renderCustom(name);
     return `
       <div class="split">
         <div class="split-main">
@@ -3874,6 +4136,805 @@ class NSPanelEasyEditor extends HTMLElement {
         </div>
         <div class="split-side">${this._renderPreview()}</div>
       </div>`;
+  }
+
+  // ----- the screen of the custom firmware: tap a place, choose what goes there (ADR 0045) -----
+
+  /** The firmwares of the panels with these settings; a profile without panels can be meant for any in the house. */
+  get _kinds() {
+    const all = this._main._panels || [];
+    const users = all.filter((p) => (this._mode === "panel" ? p.entry_id === this._id : p.profile_id === this._id));
+    return new Set((users.length ? users : all).map((p) => (p.custom ? "custom" : "easy")));
+  }
+
+  get _custom() {
+    const kinds = this._kinds;
+    return kinds.size > 1 ? this._pvFirmware !== "easy" : kinds.has("custom");
+  }
+
+  _rcPart(part) {
+    return (this._rc?.parts || []).find((p) => p.part === part);
+  }
+
+  /** How many pages of buttons (or lists) are the person's own: up to the last one in use, or one just added. */
+  _ownPages(kind) {
+    const [key, inside] = kind === "b" ? ["button_pages", "buttons"] : ["entity_pages", "entities"];
+    const pages = this._draft[key] || [];
+    let count = pages.length;
+    while (count && !ids(pages[count - 1][inside]).length) count--;
+    return Math.max(count, this._kept[kind] || 0);
+  }
+
+  /** The pages in the row above the screen, in the order of the panel. */
+  _pageList() {
+    const s = this._draft;
+    const list = [{ id: "home", label: this._t("x_home"), draw: "home" }];
+    if (ids(s.home_buttons).length) list.push({ id: "b0", kind: "b", n: 0, places: 7, label: this._t("x_home_buttons"), draw: "homebuttons" });
+    const own = this._ownPages("b");
+    for (let n = 1; n <= own; n++) {
+      list.push({ id: `b${n}`, kind: "b", n, places: 8, label: s.button_pages?.[n - 1]?.label || this._t("card_buttons", { n }), draw: `buttonpage0${n}` });
+    }
+    const filled = ["room", "house"].flatMap((part) => {
+      const found = this._rcPart(part);
+      return (found?.pages || []).map((n, i) => ({
+        id: `${part}${i}`, kind: "rc", part, i, n, places: 8, label: i ? `${found.title} ${i + 1}` : found.title, draw: `buttonpage0${n}`,
+      }));
+    });
+    list.push(...filled.sort((a, b) => a.n - b.n));
+    for (let n = 1; n <= this._ownPages("e"); n++) {
+      list.push({ id: `e${n}`, kind: "e", n, label: s.entity_pages?.[n - 1]?.label || this._t("x_list", { n }) });
+    }
+    for (const id of ["timer", "stopwatch", "wakeups"]) {
+      if (s[`custom_${id}`]) list.push({ id, kind: "own", key: `custom_${id}`, label: this._t(`pv_page_${id}`), draw: id });
+    }
+    if (s.custom_media_entity || this._kept.media) {
+      list.push({ id: "media", kind: "own", key: "custom_media_entity", label: this._t("pv_page_media"), draw: s.custom_media_entity ? "media" : null });
+    }
+    return list;
+  }
+
+  /** The page in sight. The thermostat is not in the row: on the panel a swipe down opens it. */
+  _pageNow() {
+    if (this._page === "climate") {
+      const on = this._draft.climate_entity || this._rcPart("climate")?.items.some((i) => !i.hidden && !i.away);
+      return { id: "climate", kind: "climate", label: this._t("x_climate"), draw: on ? "climate" : null };
+    }
+    const pages = this._pageList();
+    return pages.find((p) => p.id === this._page) || pages[0];
+  }
+
+  /** What is on the places of a page: one entry per place, null when empty. */
+  _items(pg = this._pageNow()) {
+    if (pg.id === "home") return ids(this._draft.home_values).length ? this._draft.home_values : [];
+    let list = [];
+    if (pg.kind === "rc") {
+      list = this._rcShown(pg.part).slice(pg.i * 8).map((i) => ({ ...i.tile, name: i.tile.name || "", key: i.key }));
+    } else if (pg.kind === "b") list = (pg.n ? this._draft.button_pages?.[pg.n - 1]?.buttons : this._draft.home_buttons) || [];
+    return Array.from({ length: pg.places || 0 }, (_, i) => (list[i]?.entity ? list[i] : null));
+  }
+
+  _rcShown(part) {
+    return (this._rcPart(part)?.items || []).filter((i) => !i.hidden && i.tile);
+  }
+
+  _setItems(pg, list) {
+    const kept = Array.from(list, (b) => (b?.entity ? b : {}));
+    while (kept.length && !kept[kept.length - 1].entity) kept.pop();
+    if (pg.id === "home") this._draft.home_values = kept.filter((v) => v.entity);
+    else if (!pg.n) this._draft.home_buttons = kept;
+    else {
+      page(this._draft, pg.n).buttons = kept;
+      this._kept.b = Math.max(this._kept.b || 0, pg.n); // a page that is emptied stays in sight
+    }
+  }
+
+  /** What a person hides or moves of RoomControl: by key, with all keys of the parts it touches (ADR 0041). */
+  _rcArrange(parts, change) {
+    const layout = clone(this._draft.custom_roomcontrol_layout) || {};
+    const hidden = new Set(layout.hidden || []);
+    const order = { ...(layout.order || {}) };
+    for (const part of parts) order[part] = (this._rcPart(part)?.items || []).map((i) => i.key);
+    change(order, hidden);
+    this._draft.custom_roomcontrol_layout = { hidden: [...hidden], order };
+  }
+
+  /** A page RoomControl fills becomes the person's own, with the same buttons, so that anything can go on it. */
+  _rcOwn(pg) {
+    if (this._rc.rooms > 1) {
+      this._main._toast(this._t("x_rc_rooms"));
+      return null;
+    }
+    const n = this._ownPages("b") + 1;
+    const tiles = this._items(pg).filter(Boolean);
+    const own = page(this._draft, n);
+    own.label = pg.label.slice(0, 32);
+    own.buttons = tiles.map(({ key: _key, ...tile }) => clean(tile));
+    this._rcArrange([], (_order, hidden) => tiles.forEach((tile) => hidden.add(tile.key)));
+    this._page = `b${n}`;
+    this._main._toast(this._t("x_rc_own_done"));
+    return this._pageNow();
+  }
+
+  /** A new button or value. A button RoomControl knows keeps its name and its question. */
+  _newItem(pg, entity) {
+    if (pg.id === "home") return { entity };
+    const known = (this._rc?.parts || []).flatMap((p) => p.items).find((i) => i.tile?.entity === entity);
+    if (known) return clean(known.tile);
+    // Vacation, everything off and everything locked ask first, also when their part of RoomControl is off
+    const asks = this._hass.entities?.[entity]?.platform === "roomcontrol" && /vaca|vakantie|all_off|alles_uit|lock_all|alles_op_slot/.test(entity);
+    return asks ? { entity, confirm: true } : { entity };
+  }
+
+  _putItem(entity) {
+    let pg = this._pageNow();
+    const at = this._slot;
+    if (pg.kind === "rc") {
+      const hidden = this._rcPart(pg.part).items.find((i) => i.hidden && i.tile?.entity === entity);
+      if (hidden && !this._items(pg)[at]) {
+        this._rcArrange([pg.part], (order, hide) => {
+          hide.delete(hidden.key);
+          order[pg.part] = [...order[pg.part].filter((k) => k !== hidden.key), hidden.key];
+        });
+        this._slot = null;
+        return this._changed();
+      }
+      pg = this._rcOwn(pg);
+      if (!pg) return undefined;
+    }
+    const list = [...this._items(pg)];
+    const from = list.findIndex((b) => b?.entity === entity);
+    const replaced = Boolean(list[at]);
+    if (from >= 0) [list[from], list[at]] = [list[at] || null, list[from]];
+    else list[at] = this._newItem(pg, entity);
+    this._setItems(pg, list);
+    this._pick = false;
+    if (!replaced) this._slot = this._nextEmpty(pg, at);
+    return this._changed();
+  }
+
+  /** The next place to fill, from "after" on, else the first one; null when the page is full. */
+  _nextEmpty(pg, after = -1) {
+    const list = this._items(pg);
+    if (pg.id === "home") return list.length < 4 ? list.length : null;
+    const empty = list.flatMap((b, i) => (b ? [] : [i]));
+    const next = empty.find((i) => i > after) ?? empty[0] ?? null;
+    if (next !== null) this._part = next >= 6 ? 1 : 0;
+    return next;
+  }
+
+  _moveItem(from, to) {
+    const pg = this._pageNow();
+    const list = [...this._items(pg)];
+    if (from === to || !list[from]) return;
+    if (pg.kind === "rc") {
+      this._rcArrange([pg.part], (order) => {
+        const keys = order[pg.part];
+        const [a, b] = [list[from].key, list[to]?.key];
+        if (b) order[pg.part] = keys.map((k) => (k === a ? b : k === b ? a : k));
+        else keys.push(...keys.splice(keys.indexOf(a), 1)); // these pages have no gaps: it goes last
+      });
+      this._slot = list[to] ? to : list.filter(Boolean).length - 1;
+    } else {
+      if (pg.id === "home" && !list[to]) return;
+      [list[from], list[to]] = [list[to] || null, list[from]];
+      this._setItems(pg, list);
+      this._slot = to;
+    }
+    this._part = pg.id !== "home" && this._slot >= 6 ? 1 : 0;
+    this._changed();
+  }
+
+  _removeItem(at) {
+    const pg = this._pageNow();
+    const list = [...this._items(pg)];
+    if (!list[at]) return;
+    if (pg.kind === "rc") this._rcArrange([], (_order, hidden) => hidden.add(list[at].key));
+    else {
+      list[at] = null;
+      this._setItems(pg, list);
+    }
+    this._slot = pg.kind === "rc" ? null : pg.id === "home" ? this._nextEmpty(pg) : at;
+    this._changed();
+  }
+
+  _addPage(what) {
+    if (what === "b" || what === "e") {
+      const n = this._ownPages(what) + 1;
+      this._kept[what] = n;
+      this._page = `${what}${n}`;
+    } else {
+      if (what === "media") this._kept.media = true;
+      else this._draft[`custom_${what}`] = true;
+      this._page = what;
+    }
+    this._part = 0;
+    this._slot = what === "b" ? 0 : null;
+    this._changed();
+  }
+
+  _dropPage() {
+    const pg = this._pageNow();
+    if (pg.kind === "own") {
+      this._draft[pg.key] = pg.id === "media" ? "" : false;
+      this._kept.media = false;
+    } else if (pg.n) {
+      this._kept[pg.kind] = this._ownPages(pg.kind) - 1;
+      this._draft[pg.kind === "b" ? "button_pages" : "entity_pages"]?.splice(pg.n - 1, 1);
+    } else this._draft.home_buttons = [];
+    this._openPage("home");
+    this._changed();
+  }
+
+  _openPage(id) {
+    this._page = id;
+    this._part = 0;
+    this._pick = false;
+    this._query = "";
+    const pg = this._pageNow();
+    this._slot = pg.kind === "b" ? this._nextEmpty(pg) : null;
+    if (this._slot >= 6) this._part = 1;
+  }
+
+  /** A change on the screen: what differs from the profile is the panel's own, what is the same again is not. */
+  _touch() {
+    if (this._mode !== "panel" || !this._custom) return;
+    for (const key of new Set(CARDS.flatMap((c) => c.keys))) {
+      const follows = this._follow.has(key) && same(this._draft[key], this._data.profile[key]);
+      const unset = (this._draft[key] ?? null) === null && (this._data.profile[key] ?? null) === null;
+      if (follows || unset) this._own.delete(key);
+      else if (!same(this._draft[key], this._base[key])) this._own.add(key);
+      else if (!this._baseOwn.has(key)) this._own.delete(key);
+    }
+  }
+
+  _changed() {
+    this._refresh();
+    this._paint();
+    this._schedulePreview(0);
+  }
+
+  // The entities to choose from: those of the room, or a search in the whole of Home Assistant.
+
+  _areaOf(entity) {
+    const entry = this._hass.entities?.[entity];
+    return entry?.area_id || this._hass.devices?.[entry?.device_id]?.area_id || null;
+  }
+
+  get _rooms() {
+    const panels = (this._main._panels || []).filter((p) => (this._mode === "panel" ? p.entry_id === this._id : p.profile_id === this._id && p.custom));
+    return [...new Set([...panels.map((p) => p.area_id), ...(this._mode === "profile" ? this._areas_ || [] : [])].filter(Boolean))];
+  }
+
+  _choices(pg) {
+    const states = this._hass.states;
+    const values = pg.id === "home";
+    const words = this._query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const rooms = this._rooms;
+    const used = this._items(pg).map((b) => b?.entity);
+    const groups = new Map();
+    const add = (title, entity) => groups.set(title, [...(groups.get(title) || []), entity]);
+    const areaName = (id) => this._hass.areas?.[id]?.name || this._t("no_area");
+    for (const item of pg.kind === "rc" ? this._rcPart(pg.part).items : []) {
+      if (item.hidden && item.tile && !words.length) add(this._t("x_g_hidden"), item.tile.entity);
+    }
+    for (const entity of Object.keys(states)) {
+      const entry = this._hass.entities?.[entity];
+      const domain = entity.split(".")[0];
+      if (domain === "lock" || entry?.hidden || entry?.platform === "nspanel_easy") continue; // no button that opens a door
+      const area = this._areaOf(entity);
+      if (words.length) {
+        const text = `${this._name(entity)} ${entity} ${areaName(area)}`.toLowerCase();
+        if (words.every((w) => text.includes(w))) add(areaName(area), entity);
+        continue;
+      }
+      if (!rooms.includes(area) || entry?.entity_category) continue;
+      if (values) {
+        if (domain === "sensor" || domain === "binary_sensor") add(this._t("x_g_values"), entity);
+      } else if (X_DOMAINS[domain]) add(this._t(entry?.platform === "roomcontrol" ? "x_g_roomcontrol" : X_DOMAINS[domain]), entity);
+    }
+    const order = [this._t("x_g_hidden"), ...X_GROUPS.map((g) => this._t(g)), this._t("x_g_roomcontrol")];
+    let left = X_MAX;
+    return [...groups]
+      .sort(([a], [b]) => (words.length ? a.localeCompare(b) : order.indexOf(a) - order.indexOf(b)))
+      .map(([title, found]) => {
+        const shown = found.sort((a, b) => this._name(a).localeCompare(this._name(b))).slice(0, left);
+        left -= shown.length;
+        return { title, items: shown.map((entity) => ({ entity, place: used.indexOf(entity) + 1 })) };
+      })
+      .filter((g) => g.items.length);
+  }
+
+  _stateText(entity) {
+    const state = this._hass.states[entity];
+    if (!state) return "";
+    return this._hass.formatEntityState?.(state) ?? state.state;
+  }
+
+  _icon(entity, own) {
+    const state = this._hass.states[entity];
+    if (own || !state) return `<ha-icon icon="${esc(own || "mdi:help-circle-outline")}"></ha-icon>`;
+    return `<ha-state-icon data-xicon="${esc(entity)}"></ha-state-icon>`;
+  }
+
+  _choiceList(pg) {
+    const groups = this._choices(pg);
+    if (!groups.length) return `<p class="note">${esc(this._t(this._query ? "x_no_hit" : this._rooms.length ? "x_room_empty" : "x_no_room"))}</p>`;
+    return groups
+      .map(
+        (g) => `<h3>${esc(g.title)}</h3>${g.items
+          .map(
+            ({ entity, place }) => `<button class="x-row ${place ? "used" : ""}" data-x="put" data-v="${esc(entity)}">${this._icon(entity)}
+              <span class="grow">${esc(this._name(entity))}</span><small>${esc(place ? this._t("x_on_place", { n: place }) : this._stateText(entity))}</small></button>`,
+          )
+          .join("")}`,
+      )
+      .join("");
+  }
+
+  // The parts of the screen.
+
+  /** Fields of the settings cards, to put anywhere: "card:key key". */
+  _fields(cardId, keys) {
+    const card = CARDS.find((c) => c.id === cardId);
+    return keys
+      .map((key) => {
+        const i = card.fields.findIndex((f) => f.key === key);
+        return `<div class="field" data-field="${cardId}:${i}" data-editable="${this.admin ? 1 : 0}"></div>`;
+      })
+      .join("");
+  }
+
+  _renderCustom(name) {
+    const panel = this._mode === "panel" && this._main._panelById(this._id);
+    const kinds = this._kinds.size > 1 ? `<div class="pv-pages pv-firmware">${["easy", "custom"].map((fw) => `<button class="${fw === "custom" ? "on" : ""}" data-pv-fw="${fw}">${esc(this._t(`pv_fw_${fw}`))}</button>`).join("")}</div>` : "";
+    const card = (id) => this._renderCard(CARDS.find((c) => c.id === id), this._open.has(id));
+    return `${name}${kinds}
+      ${panel && !panel.available ? `<p class="note warn">${esc(this._t("x_offline"))}</p>` : ""}
+      <div data-xpart="own"></div>
+      <div class="x ${this.admin ? "" : "x-ro"}">
+        <section class="x-main"><div data-xpart="pages"></div><div data-xpart="stage"></div><div data-xpart="under"></div></section>
+        <aside class="grp x-side" data-xpart="side"></aside>
+      </div>
+      <section class="grp x-card" data-xpart="auto"></section>
+      <section class="grp x-card"><h2>${esc(this._t("x_whole"))}</h2><div class="x-fields">
+        ${this._fields("custom", ["custom_theme", "custom_brightness"])}</div>
+        <div class="x-fields">${this._fields("custom", ["custom_idle_s", "custom_sleep_s", "custom_home_after_s"])}</div>
+        <p class="note" data-xpart="times"></p>
+        <div class="x-fields">${this._fields("custom", ["custom_night_brightness", "custom_night_from", "custom_night_to"])}</div>
+        <div class="x-fields"><div data-xf="hw:left"></div><div data-xf="hw:right"></div></div></section>
+      <h2 class="x-h">${esc(this._t("x_more"))}</h2>
+      ${["chips", "hardware", "datetime"].map(card).join("")}
+      <div class="grp ${this._open.has("x_other") ? "open" : ""}"><button class="grp-head" data-card="x_other">
+        <span class="tile info"><ha-icon icon="mdi:cog-outline"></ha-icon></span><span class="grp-text"><span class="grp-title">${esc(this._t("x_other"))}</span>
+        <span class="grp-sum">${esc(this._t("x_other_sum"))}</span></span><ha-icon class="chev" icon="mdi:chevron-down"></ha-icon></button>
+        ${
+          this._open.has("x_other")
+            ? `<div class="grp-body fields">${this._fields("custom", ["custom_language", "custom_thermostat_relay", "custom_temp_offset"])}
+              ${this._fields("display", ["temperature_unit", "decimal_separator", "housing_color"])}
+              ${this._fields("tap", ["button_tap_behavior"])}${this._fields("system", ["automation_button_action", "sun_zone"])}
+              ${this._fields("panel_parts", ["temp_calibration_entity", "relay1_entity", "relay2_entity", "thermostat_entity"])}${this._fields("screensaver", ["wake_up_sensors"])}</div>`
+            : ""
+        }</div>
+      ${["page_values", "utilities", ...UTILITY_GROUPS.map((g) => `utilities_${g}`)].filter((id) => !id.startsWith("utilities_") || this._draft.utilities?.enabled).map(card).join("")}`;
+  }
+
+  /** Draw the changing parts again; "keepSide" leaves the fields a person is typing in. */
+  _paint(keepSide = false) {
+    if (!this.querySelector(".x")) return;
+    const place = this.getRootNode().activeElement?.closest?.(".x-place")?.dataset.v;
+    const parts = { own: this._xOwn(), pages: this._xPages(), stage: this._xStage(), under: this._xUnder(), auto: this._xAuto(), times: this._xTimes() };
+    const side = this.querySelector('[data-xpart="side"]');
+    if (!keepSide || !side.contains(this.getRootNode().activeElement)) parts.side = this._xSide();
+    for (const [part, html] of Object.entries(parts)) {
+      const host = this.querySelector(`[data-xpart="${part}"]`);
+      if (host.xhtml === html) continue;
+      const top = host.scrollTop;
+      host.xhtml = html;
+      host.innerHTML = html;
+      host.scrollTop = top;
+    }
+    for (const el of this.querySelectorAll("[data-xicon]")) {
+      el.hass = this._hass;
+      el.stateObj = this._hass.states[el.dataset.xicon];
+    }
+    this._mountFields();
+    this._fitTexts();
+    if (place !== undefined) this.querySelector(`.x-place[data-v="${place}"]`)?.focus();
+  }
+
+  _xOwn() {
+    if (this._mode !== "panel" || !this._own.size) return "";
+    const cards = new Set([...this._own].map((k) => CARDS.find((c) => c.keys.includes(k))).filter(Boolean));
+    const title = (c) => (c.keys[0] === "button_pages" ? this._t("x_button_pages") : c.keys[0] === "entity_pages" ? this._t("x_lists") : c.id === "custom" ? this._t("x_theme") : c.id === "home" ? this._t("x_home") : this._cardTitle(c));
+    return `<div class="x-own"><span>${esc(this._t("x_differs", { profile: this._profileName() }))}</span>${[...cards]
+      .map((c) => `<button data-x="follow" data-v="${c.id}" ${this.admin ? "" : "disabled"} title="${esc(this._t("x_follow", { profile: this._profileName() }))}">${esc(title(c))}<ha-icon icon="mdi:undo-variant"></ha-icon></button>`)
+      .join("")}</div>`;
+  }
+
+  _profileName() {
+    return (this._profiles || []).find((p) => p.profile_id === this._data.profile_id)?.name || "";
+  }
+
+  _xPages() {
+    const now = this._pageNow();
+    const pages = this._pageList();
+    const s = this._draft;
+    const adds = [
+      ["b", "mdi:view-grid-plus-outline", "x_add_buttons", this._ownPages("b") < 4],
+      ["e", "mdi:format-list-bulleted-square", "x_add_list", this._ownPages("e") < 4],
+      ["wakeups", "mdi:alarm", "pv_page_wakeups", !s.custom_wakeups],
+      ["timer", "mdi:timer-sand", "pv_page_timer", !s.custom_timer],
+      ["stopwatch", "mdi:timer-outline", "pv_page_stopwatch", !s.custom_stopwatch],
+      ["media", "mdi:speaker", "pv_page_media", !pages.some((p) => p.id === "media")],
+    ].filter((a) => a[3]);
+    return `<div class="x-pages">${pages
+      .map((p) => `<button class="${p.id === now.id ? "on" : ""}" aria-pressed="${p.id === now.id}" data-x="page" data-v="${p.id}">${p.kind === "rc" ? `<ha-icon icon="mdi:auto-fix"></ha-icon>` : ""}${esc(p.label)}</button>`)
+      .join("")}${
+      this.admin && adds.length
+        ? `<button class="add" data-x="menu" aria-expanded="${Boolean(this._menu)}"><ha-icon icon="mdi:plus"></ha-icon>${esc(this._t("x_page"))}</button>`
+        : ""
+    }</div>${
+      this._menu
+        ? `<div class="x-menu">${adds.map(([id, icon, key]) => `<button class="x-row" data-x="add" data-v="${id}"><ha-icon icon="${icon}"></ha-icon><span>${esc(this._t(key))}</span></button>`).join("")}</div>`
+        : ""
+    }<button class="x-pull ${now.id === "climate" ? "on" : ""}" aria-pressed="${now.id === "climate"}" data-x="page" data-v="climate"><ha-icon icon="mdi:chevron-down"></ha-icon>${esc(this._t("x_pull"))}</button>`;
+  }
+
+  /** A plain drawing: for a page that is not drawn, and while the layout of the firmware is not there. */
+  _sketch(pg) {
+    const grid = Array.from({ length: 6 }, (_, i) => [12 + 147 * (i % 3), 33 + 142 * Math.floor(i / 3), 138, 131]);
+    const items = [{ name: "t_top", x: 14, y: 5, w: 300, h: 20, size: 18, align: "left", color: "#e8ecf2", text: pg.label }];
+    const places = {};
+    const box = ([x, y, w, h], name, text) => {
+      places[name] = [x, y, w, h];
+      if (text) items.push({ name, x, y, w, h, box: "#181c28", radius: 9 }, { name, x: x + 8, y: y + h / 2 - 12, w: w - 16, h: 24, size: 20, align: "left", color: "#e8ecf2", text });
+    };
+    if (pg.places) this._items(pg).slice(this._part * 6, this._part * 6 + 6).forEach((b, i) => box(grid[i], `g${i + 1}`, b && (b.name || this._name(b.entity))));
+    else if (pg.id === "home") [...this._items(pg), null].slice(0, 4).forEach((b, i) => box([14 + 142 * (i % 3), i < 3 ? 246 : 179, 134, 59], `v${i + 1}`, b && (b.name || this._name(b.entity))));
+    else if (pg.kind === "e") {
+      ids(this._draft.entity_pages?.[pg.n - 1]?.entities).slice(0, 8).forEach((e, i) => box([12 + 220 * (i % 2), 33 + 70 * Math.floor(i / 2), 212, 62], `r${i}`, this._name(e)));
+    }
+    return { width: 480, height: 320, background: "#080c10", housing: this._draft.housing_color, items, places, sketch: true };
+  }
+
+  _xStage() {
+    const pg = this._pageNow();
+    const key = `${pg.id}:${this._part}`;
+    const r = (this._drawn?.key === key && this._drawn.r) || this._sketch(pg);
+    const list = this._items(pg);
+    const shapes = Object.entries(r.places || {}).flatMap(([name, place]) => {
+      let id = null;
+      let empty = false;
+      if (pg.id === "home") {
+        if (name === "qr" || name === "alarm") {
+          id = name;
+          empty = name === "alarm" ? !(this._draft.custom_alarm_button && this._draft.custom_alarm_entity) : !r.items.some((i) => i.name === name);
+        } else {
+          const drawn = r.items.find((i) => i.name === name);
+          const value = drawn?.card?.startsWith("home_value_") ? Number(drawn.card.slice(-1)) - 1 : r.sketch && drawn ? Number(name.slice(1)) - 1 : null;
+          if (value !== null) id = value;
+          else if (drawn) id = "in";
+          else if (list.length < 4 && Object.keys(r.places).filter((n) => n[0] === "v" && !r.items.some((i) => i.name === n))[0] === name) [id, empty] = [list.length, true];
+        }
+      } else if (pg.places) {
+        id = this._part * 6 + Number(name.slice(1)) - 1;
+        empty = !list[id];
+        if (id >= pg.places) id = null;
+      }
+      if (id === null) return [];
+      const [x, y, w, h] = place;
+      const on = this._slot === id;
+      const number = typeof id === "number";
+      const label = number ? (empty ? this._t("x_empty_place", { n: id + 1 }) : `${list[id]?.name || this._name(list[id]?.entity)}, ${this._t("x_place", { n: id + 1 })}`) : this._t(`x_slot_${id}`);
+      const word = empty && !number ? `<text x="${x + w / 2 + 12}" y="${y + h / 2}" font-size="15" text-anchor="middle" dominant-baseline="central">${esc(this._t(`x_short_${id}`))}</text>` : "";
+      const cx = word ? x + 24 : x + w / 2;
+      const cy = y + h / 2;
+      return `<g class="x-place ${empty ? "empty" : "full"} ${on ? "on" : ""}" role="button" tabindex="0" aria-label="${esc(label)}" aria-pressed="${on}" data-x="slot" data-v="${id}">
+        <rect x="${x + 1}" y="${y + 1}" width="${w - 2}" height="${h - 2}" rx="9" />${empty ? `<path d="M${cx - 9} ${cy}h18M${cx} ${cy - 9}v18" />${word}` : ""}</g>`;
+    });
+    const cover = pg.places || pg.id === "home" ? "" : `<rect width="${r.width}" height="${r.height}" fill="transparent" />`;
+    return screenSvg({ ...r, items: r.items.map((i) => (pg.id === "home" ? i : { ...i, card: undefined })) }, false, shapes.join("") + cover);
+  }
+
+  _xUnder() {
+    const pg = this._pageNow();
+    const admin = this.admin;
+    const button = (x, v, icon, key, vars) => `<button class="link" data-x="${x}" data-v="${v}"><ha-icon icon="${icon}"></ha-icon>${esc(this._t(key, vars))}</button>`;
+    const some = this._items(pg).some(Boolean);
+    const hint = !admin ? "" : pg.kind === "rc" ? "x_hint_rc" : pg.places || pg.id === "home" ? (some ? "x_hint_drag" : "x_hint_tap") : pg.kind === "e" ? "x_hint_list" : "";
+    const flip = pg.places ? button("part", this._part ? 0 : 1, "mdi:swap-horizontal", this._part ? "x_first" : pg.places > 7 ? "x_second" : "x_seventh") : "";
+    const drop = admin && (pg.kind === "own" || ["b", "e"].includes(pg.kind)) ? button("drop", "", "mdi:delete-outline", "x_drop") : "";
+    const own = admin && pg.kind === "rc" ? button("own", "", "mdi:pencil-outline", "x_rc_own") : "";
+    const named = admin && pg.n && ["b", "e"].includes(pg.kind);
+    const label = named ? this._draft[pg.kind === "b" ? "button_pages" : "entity_pages"]?.[pg.n - 1]?.label || "" : "";
+    return `<div class="x-under"><p>${hint ? esc(this._t(hint)) : ""}</p>${flip}${own}${drop}</div>
+      ${named ? `<label class="namefield">${esc(this._t("x_page_name"))}<input type="text" maxlength="32" data-xc="label" value="${esc(label)}" placeholder="${esc(this._t(pg.kind === "b" ? "card_buttons" : "x_list", { n: pg.n }))}" /></label>` : ""}
+      ${pg.kind === "b" && pg.n && !some ? `<p class="note">${esc(this._t("x_page_empty"))}</p>` : ""}`;
+  }
+
+  _xSide() {
+    const pg = this._pageNow();
+    if (!this.admin) return `<h2>${esc(pg.label)}</h2><p class="note">${esc(this._t("read_only"))}</p>`;
+    const at = this._slot;
+    if (typeof at === "number" && (pg.places || pg.id === "home")) {
+      const item = this._items(pg)[at];
+      return item && !this._pick ? this._xItem(pg, at, item) : this._xPicker(pg, at, item);
+    }
+    if (pg.id === "home") return this._xHome(at);
+    if (pg.places) return `<h2>${esc(this._t("x_tap"))}</h2><p>${esc(this._t("x_tap_more"))}</p>`;
+    const head = `<h2>${esc(pg.label)}</h2><p>${esc(this._t(`x_about_${pg.kind === "e" ? "list" : pg.id}`))}</p>`;
+    if (pg.kind === "e") return `${head}<div class="x-stack">${this._fields(`entities_${pg.n}`, ["entities"])}</div>`;
+    if (pg.id === "media") return `${head}<div class="x-stack">${this._fields("custom", ["custom_media_entity"])}</div>`;
+    if (pg.id === "climate") {
+      const found = this._rcPart("climate")?.items.length ? `<h3>${esc(this._t("x_g_roomcontrol"))}</h3>${this._xRows("climate")}` : "";
+      return `${head}${found}<div class="x-stack">${this._fields("climate", ["climate_entity", "climate_chip_visibility"])}</div>`;
+    }
+    return head;
+  }
+
+  _xPicker(pg, at, item) {
+    return `<h2>${esc(this._t("x_what", { n: at + 1 }))}</h2>
+      <input class="search" type="search" data-xc="query" placeholder="${esc(this._t("x_search"))}" aria-label="${esc(this._t("x_search"))}" value="${esc(this._query)}" />
+      ${item ? `<button class="link" data-x="keep"><ha-icon icon="mdi:arrow-left"></ha-icon>${esc(item.name || this._name(item.entity))}</button>` : ""}
+      <div class="x-list" data-xlist>${this._choiceList(pg)}</div>`;
+  }
+
+  _xItem(pg, at, item) {
+    const list = this._items(pg);
+    const rc = pg.kind === "rc" || this._hass.entities?.[item.entity]?.platform === "roomcontrol";
+    const places = list
+      .map((b, i) => (b || pg.kind !== "rc" ? `<option value="${i}" ${i === at ? "selected" : ""}>${esc(this._t("x_place_up", { n: i + 1 }))}${b && i !== at ? `, ${esc(this._t("x_swaps", { name: b.name || this._name(b.entity) }))}` : ""}</option>` : ""))
+      .join("");
+    const other = { room: "house", house: "room" }[pg.part];
+    const away = other && this._rcPart(other)?.pages.length ? `<option value="part">${esc(this._t("x_to_page", { page: this._rcPart(other).title }))}</option>` : "";
+    const fields =
+      pg.id === "home"
+        ? `${this._fields(`home_value_${at + 1}`, ["hv_name", "hv_icon", "hv_graph"])}
+           <details class="x-stack" ${this._open.has("rc_extra") ? "open" : ""} data-xopen="extra"><summary>${esc(this._t("x_extra"))}</summary>
+           ${this._fields(`home_value_${at + 1}`, ["hv_icon_color", "hv_label_color", "hv_graph_min", "hv_graph_max"])}</details>`
+        : pg.kind === "rc"
+          ? ""
+          : `<div data-xf="b:name"></div><div data-xf="b:confirm"></div>
+             <details class="x-stack" ${this._open.has("rc_extra") ? "open" : ""} data-xopen="extra"><summary>${esc(this._t("x_extra"))}</summary>
+             ${["icon", "icon_color", "state_entity", "action", "hold_action"].map((k) => `<div data-xf="b:${k}"></div>`).join("")}</details>`;
+    return `<h2 class="x-title">${this._icon(item.entity, item.icon)}<span>${esc(item.name || this._name(item.entity))}</span></h2>
+      <p><span class="chip ${rc ? "ok" : "x-ha"}">${esc(this._t(rc ? "x_from_rc" : "x_from_ha"))}</span> <small>${esc(item.entity)}</small></p>
+      <div class="x-stack">${fields}
+        <label class="namefield">${esc(this._t("x_place_label"))}<select data-xc="place">${places}${away}</select></label></div>
+      <p class="x-acts"><button class="link" data-x="other"><ha-icon icon="mdi:swap-horizontal"></ha-icon>${esc(this._t("x_other_item"))}</button>
+      <button class="link" data-x="remove"><ha-icon icon="${pg.kind === "rc" ? "mdi:eye-off-outline" : "mdi:close"}"></ha-icon>${esc(this._t(pg.kind === "rc" ? "x_hide" : "x_clear"))}</button></p>`;
+  }
+
+  /** The home page: its values, the two fixed places, and what the time and the weather come from. */
+  _xHome(at) {
+    const s = this._draft;
+    const back = `<button class="link" data-x="slot" data-v=""><ha-icon icon="mdi:arrow-left"></ha-icon>${esc(this._t("x_home"))}</button>`;
+    if (at === "qr") return `${back}<h2>${esc(this._t("x_slot_qr"))}</h2><p>${esc(this._t("x_about_qr"))}</p><div class="x-stack">${this._fields("qrcode", ["qr_home_button", "qr_title", "qr_value", "qr_entity"])}</div>`;
+    if (at === "alarm") return `${back}<h2>${esc(this._t("x_slot_alarm"))}</h2><p>${esc(this._t("x_about_alarm"))}</p><div class="x-stack">${this._fields("custom", ["custom_alarm_entity", "custom_alarm_button", "custom_alarm_button_name", "custom_alarm_exit_s", "custom_alarm_entry_s", "custom_night_alarm"])}</div>`;
+    if (at === "in") return `${back}<h2>${esc(this._t("x_slot_in"))}</h2><div class="x-stack">${this._fields("home", ["show_indoor_temp", "indoor_temp_entity"])}</div>`;
+    const row = (id, icon, name, text) => `<button class="x-row" data-x="slot" data-v="${id}">${icon}<span class="grow">${esc(name)}</span><small>${esc(text)}</small></button>`;
+    const values = this._items();
+    const qr = s.qrcode?.home_button && (s.qrcode.value || s.qrcode.entity);
+    return `<h2>${esc(this._t("x_home"))}</h2><h3>${esc(this._t("x_values"))}</h3>
+      ${row("in", `<ha-icon icon="mdi:thermometer"></ha-icon>`, this._t("x_slot_in"), this._t(s.show_indoor_temp === false ? "x_off" : "x_on"))}
+      ${values.map((v, i) => row(i, this._icon(v.entity, v.icon), v.name || this._name(v.entity), this._stateText(v.entity))).join("")}
+      ${values.length < 4 ? row(values.length, `<ha-icon icon="mdi:plus"></ha-icon>`, this._t("x_add_value"), "") : ""}
+      <h3>${esc(this._t("x_fixed"))}</h3>
+      ${row("qr", `<ha-icon icon="mdi:qrcode"></ha-icon>`, this._t("x_slot_qr"), this._t(qr ? "x_on" : "x_off"))}
+      ${row("alarm", `<ha-icon icon="mdi:shield-home-outline"></ha-icon>`, this._t("x_slot_alarm"), s.custom_alarm_entity ? this._name(s.custom_alarm_entity) : this._t("x_off"))}
+      <h3>${esc(this._t("x_weather"))}</h3><div class="x-stack">${this._fields("home", ["weather_entity", "show_outdoor_temp", "outdoor_temp_entity", "weather_forecast_max_first"])}</div>`;
+  }
+
+  /** The buttons or blocks of a part of RoomControl, to hide and to put in order. */
+  _xRows(part) {
+    const items = (this._rcPart(part)?.items || []).filter((i) => !i.away);
+    const moves = part !== "climate";
+    return items
+      .map((i, at) => {
+        const step = (by, icon, key) => `<button class="icon" data-x="step" data-v="${esc(JSON.stringify([part, i.key, by]))}" ${items[at + by] ? "" : "disabled"} title="${esc(this._t(key))}" aria-label="${esc(`${i.name}: ${this._t(key)}`)}"><ha-icon icon="${icon}"></ha-icon></button>`;
+        return `<div class="x-line ${i.hidden ? "off" : ""}"><ha-icon icon="${esc(i.icon || "mdi:circle-small")}"></ha-icon><span class="grow">${esc(i.name)}</span>
+          ${this.admin ? `${moves ? step(-1, "mdi:arrow-up", "x_up") + step(1, "mdi:arrow-down", "x_down") : ""}
+          <button class="icon" data-x="eye" data-v="${esc(i.key)}" aria-pressed="${!i.hidden}" title="${esc(this._t(i.hidden ? "x_show" : "x_hide"))}" aria-label="${esc(`${i.name}: ${this._t(i.hidden ? "x_show" : "x_hide")}`)}"><ha-icon icon="${i.hidden ? "mdi:eye-off-outline" : "mdi:eye-outline"}"></ha-icon></button>` : ""}</div>`;
+      })
+      .join("");
+  }
+
+  _xAuto() {
+    const chosen = this._draft.custom_roomcontrol ?? roomControlDefault;
+    const note = CARDS.find((c) => c.id === "custom").fields.find((f) => f.note).note(this._draft, this);
+    const hidden = ["room", "house"].flatMap((part) => (this._rcPart(part)?.items || []).filter((i) => i.hidden && !i.away));
+    const left = ["room", "house"].reduce((n, part) => n + Math.max(0, this._rcPart(part)?.left_out || 0), 0);
+    const lists = ["energy", "departure"].filter((part) => this._rcPart(part)?.items.length);
+    return `<h2>${esc(this._t("x_auto"))}</h2><p class="note">${esc(this._t("x_auto_hint"))}</p>
+      <div class="x-pages x-chips">${ROOMCONTROL_PARTS.map((part) => {
+        const on = chosen.includes(part);
+        return `<button class="${on ? "on" : ""}" aria-pressed="${on}" data-x="rc" data-v="${part}" title="${esc(this._t(`o_rc_${part}`))}" ${this.admin ? "" : "disabled"}>${esc(this._t(`x_rc_${part}`))}<ha-icon icon="${on ? "mdi:eye-outline" : "mdi:eye-off-outline"}"></ha-icon></button>`;
+      }).join("")}</div>${note}
+      ${left ? `<p class="note warn">${esc(this._t("x_left_out", { n: left }))}</p>` : ""}
+      ${hidden.length ? `<h3>${esc(this._t("x_hidden"))}</h3><div class="x-pages x-chips">${hidden.map((i) => `<button data-x="eye" data-v="${esc(i.key)}" title="${esc(this._t("x_show"))}" ${this.admin ? "" : "disabled"}><ha-icon icon="${esc(i.icon)}"></ha-icon>${esc(i.rooms ? `${i.name} (${i.rooms})` : i.name)}<ha-icon icon="mdi:eye-off-outline"></ha-icon></button>`).join("")}</div>` : ""}
+      ${lists.map((part) => `<details data-xopen="${part}" ${this._open.has(`rc_${part}`) ? "open" : ""}><summary>${esc(this._t("x_arrange", { part: this._t(`x_rc_${part}`) }))}</summary>${this._xRows(part)}</details>`).join("")}`;
+  }
+
+  _tooLate() {
+    const idle = Number(this._draft.custom_idle_s ?? 0);
+    const sleep = Number(this._draft.custom_sleep_s ?? 60);
+    return idle > 0 && sleep > 0 && idle >= sleep;
+  }
+
+  _xTimes() {
+    return this._tooLate() ? `<span class="err">${esc(this._t("x_too_late"))}</span>` : esc(this._t("x_times"));
+  }
+
+  _xScope() {
+    if (this._mode !== "panel" || !this._custom || !this._profileName()) return "";
+    const n = (this._main._panels || []).filter((p) => p.profile_id === this._data.profile_id).length;
+    return `<label class="x-scope">${esc(this._t("x_scope"))} <select data-xc="scope">
+      <option value="panel">${esc(this._t("x_scope_panel", { name: this.title() }))}</option>
+      <option value="profile" ${this._scope === "profile" ? "selected" : ""}>${esc(this._t(n === 1 ? "x_scope_profile_one" : "x_scope_profile", { profile: this._profileName(), n }))}</option></select></label>`;
+  }
+
+  /** Ask for the drawing of the page in sight and for what RoomControl fills in, with the unsaved changes. */
+  async _loadStage() {
+    if (!this._data || !this._hass) return;
+    const pg = this._pageNow();
+    const key = `${pg.id}:${this._part}`;
+    const seq = (this._seq = (this._seq || 0) + 1);
+    const source = this._mode === "profile" ? { profile_id: this._id } : { entry_id: this._id };
+    const settings = Object.fromEntries(Object.entries(this._draft).filter(([, v]) => v !== null && v !== undefined));
+    // An own page that is still empty: without RoomControl, which fills the first page that is free
+    const alone = pg.kind === "b" && !this._items(pg).some(Boolean) ? { custom_roomcontrol: [] } : {};
+    const draw = pg.draw && `${pg.draw}${this._part ? "-2" : ""}`;
+    const asked = [
+      draw ? this._ws({ type: "nspanel_easy/preview/render", page: draw, firmware: "custom", ...source, settings: { ...settings, ...alone } }) : null,
+      this._ws({ type: "nspanel_easy/roomcontrol", ...source, settings }),
+    ].map((p) => Promise.resolve(p).catch(() => undefined));
+    const [r, rc] = await Promise.all(asked);
+    if (seq !== this._seq) return;
+    const before = this._rc;
+    if (rc) this._rc = rc;
+    if (r) this._pv = { now: r };
+    // Not drawn on purpose (null), or the drawing asked for is not this page: the plain drawing
+    this._drawn = { key, r: r && r.page === draw ? r : null };
+    if (!before && this._page === null) {
+      // The first look: a page of buttons, or an empty one to start with
+      const first = this._pageList().find((p) => p.places);
+      if (!first) this._kept.b = 1;
+      this._openPage(first?.id || "b1");
+      this._paint();
+      this._schedulePreview(0);
+      return;
+    }
+    this._paint(true);
+    // RoomControl's pages came or went: the page in sight can be another one now
+    if (!same(before, this._rc) && this._pageNow().draw !== pg.draw) this._schedulePreview(0);
+  }
+
+  _xClick(el) {
+    const { x, v } = el.dataset;
+    if (x === "page") this._openPage(v);
+    else if (x === "menu") this._menu = !this._menu;
+    else if (x === "slot") {
+      this._slot = v === "" ? null : /^\d+$/.test(v) ? Number(v) : v;
+      this._pick = false;
+      this._query = "";
+    } else if (x === "part") {
+      this._part = Number(v);
+      this._slot = this._pageNow().kind === "b" ? this._part * 6 : null;
+      this._pick = false;
+    } else if (x === "keep") this._pick = false;
+    else if (x === "other") this._pick = true;
+    if (!["page", "menu", "slot", "part", "keep", "other"].includes(x)) {
+      if (!this.admin) return;
+      this._menu = false;
+      if (x === "put") this._putItem(v);
+      else if (x === "remove") this._removeItem(this._slot);
+      else if (x === "add") this._addPage(v);
+      else if (x === "drop") this._dropPage();
+      else if (x === "own") {
+        if (this._rcOwn(this._pageNow())) {
+          this._openPage(this._page);
+          this._changed();
+        }
+      } else if (x === "eye") {
+        this._rcArrange([], (_order, hidden) => (hidden.has(v) ? hidden.delete(v) : hidden.add(v)));
+        this._changed();
+      } else if (x === "step") {
+        const [part, key, by] = JSON.parse(v);
+        const seen = this._rcPart(part).items.filter((i) => !i.away).map((i) => i.key);
+        const other = seen[seen.indexOf(key) + by];
+        this._rcArrange([part], (order) => {
+          const keys = order[part];
+          const [a, b] = [keys.indexOf(key), keys.indexOf(other)];
+          [keys[a], keys[b]] = [other, key];
+        });
+        this._changed();
+      } else if (x === "rc") {
+        const field = CARDS.find((c) => c.id === "custom").fields.find((f) => f.key === "custom_roomcontrol");
+        const chosen = field.get(this._draft);
+        field.set(this._draft, chosen.includes(v) ? chosen.filter((p) => p !== v) : [...chosen, v]);
+        this._changed();
+      } else if (x === "follow") {
+        for (const key of CARDS.find((c) => c.id === v).keys) {
+          this._follow.add(key);
+          this._draft[key] = clone(this._data.profile[key]);
+        }
+        this._kept = {};
+        this._openPage("home");
+        this._refresh();
+        this._render();
+        this._schedulePreview(0);
+      }
+      return;
+    }
+    if (x !== "menu") this._menu = false;
+    this._paint();
+    if (x === "page" || x === "part") this._schedulePreview(0);
+    if (x === "slot" && v !== "" && matchMedia("(max-width: 999px)").matches) this.querySelector(".x-side").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  _xInput(el, live) {
+    const pg = this._pageNow();
+    const what = el.dataset.xc;
+    if (what === "query") {
+      this._query = el.value;
+      const list = this.querySelector("[data-xlist]");
+      list.innerHTML = this._choiceList(pg);
+      for (const icon of list.querySelectorAll("[data-xicon]")) Object.assign(icon, { hass: this._hass, stateObj: this._hass.states[icon.dataset.xicon] });
+    } else if (what === "label") {
+      (pg.kind === "b" ? page : epage)(this._draft, pg.n).label = el.value;
+      this._refresh();
+      if (!live) this._paint();
+    } else if (live) return;
+    else if (what === "scope") this._scope = el.value;
+    else if (what === "place" && el.value === "part") {
+      const other = pg.part === "room" ? "house" : "room";
+      const { key } = this._items(pg)[this._slot];
+      this._rcArrange(["room", "house"], (order) => {
+        order[pg.part] = order[pg.part].filter((k) => k !== key);
+        order[other] = [...order[other].filter((k) => k !== key), key];
+      });
+      this._slot = null;
+      this._changed();
+    } else if (what === "place") this._moveItem(this._slot, Number(el.value));
+  }
+
+  // Drag a filled place to another one to swap them, or off the screen to take it away; for a mouse and a finger.
+  _dragStart(ev) {
+    const el = ev.target.closest?.(".x-place.full");
+    if (!el || ev.button || !this.admin || !/^\d+$/.test(el.dataset.v)) return;
+    this._drag = { from: Number(el.dataset.v), x: ev.clientX, y: ev.clientY, name: this._items()[Number(el.dataset.v)], go: false };
+    el.releasePointerCapture?.(ev.pointerId);
+  }
+
+  _dragMove(ev) {
+    const d = this._drag;
+    if (!d || (!d.go && Math.hypot(ev.clientX - d.x, ev.clientY - d.y) < 8)) return;
+    if (!d.go) {
+      d.go = true;
+      d.ghost = document.createElement("div");
+      d.ghost.className = "x-ghost";
+      d.ghost.textContent = d.name.name || this._name(d.name.entity);
+      this.appendChild(d.ghost);
+    }
+    ev.preventDefault();
+    Object.assign(d.ghost.style, { left: `${ev.clientX}px`, top: `${ev.clientY}px` });
+    const at = this.getRootNode().elementFromPoint(ev.clientX, ev.clientY);
+    d.to = at?.closest?.(".x-place") || null;
+    d.off = !at?.closest?.(".x-main svg.pv-screen");
+    for (const el of this.querySelectorAll(".x-place")) el.classList.toggle("aim", el === d.to);
+  }
+
+  _dragEnd(cancelled) {
+    const d = this._drag;
+    this._drag = null;
+    if (!d?.go) return;
+    d.ghost.remove();
+    for (const el of this.querySelectorAll(".x-place.aim")) el.classList.remove("aim");
+    this._dragged = true; // the click that follows is not a tap
+    setTimeout(() => (this._dragged = false), 60);
+    if (cancelled) return;
+    if (d.to && /^\d+$/.test(d.to.dataset.v)) this._moveItem(d.from, Number(d.to.dataset.v));
+    else if (d.off) this._removeItem(d.from);
   }
 
   // ----- live preview ----------------------------------------------------
@@ -3951,6 +5012,10 @@ class NSPanelEasyEditor extends HTMLElement {
 
   async _loadPreview() {
     if (!this._data || !this._hass) return;
+    if (this._custom) {
+      if (this._tab === "settings") await this._loadStage();
+      return;
+    }
     const source = this._mode === "profile" ? { profile_id: this._id } : { entry_id: this._id };
     const base = { type: "nspanel_easy/preview/render", page: this._pvPage, ...source };
     if (this._pvFirmware) base.firmware = this._pvFirmware;
@@ -3983,13 +5048,16 @@ class NSPanelEasyEditor extends HTMLElement {
 
   _openCardFromPreview(cardId) {
     this._tab = "settings";
+    if (this._custom && cardId === "climate") this._xClick({ dataset: { x: "page", v: "climate" } });
+    if (this._custom && cardId === "home") this._xClick({ dataset: { x: "slot", v: "" } });
+    if (this._custom && !this.querySelector(`[data-card="${cardId}"]`)) return;
     this._open.add(cardId);
     this._render();
     this.querySelector(`[data-card="${cardId}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
   _renderCard(card, open) {
-    const panel = this._mode === "panel";
+    const panel = this._mode === "panel" && !this._custom; // there a change itself makes it the panel's own
     const own = panel && card.keys.some((k) => this._own.has(k));
     const chip = panel ? `<span class="chip ${own ? "warn" : "ok"}">${esc(this._t(own ? "own_chip" : "from_profile"))}</span>` : "";
     const editable = this.admin && (!panel || own);
@@ -4019,45 +5087,55 @@ class NSPanelEasyEditor extends HTMLElement {
   }
 
   _mountFields() {
-    const haveSelector = Boolean(customElements.get("ha-selector"));
-    for (const slot of this.querySelectorAll("[data-field]")) {
+    for (const slot of this.querySelectorAll("[data-field]:empty")) {
       const [cardId, index] = slot.dataset.field.split(":");
-      const card = CARDS.find((c) => c.id === cardId);
-      const field = card.fields[Number(index)];
-      const disabled = slot.dataset.editable !== "1";
-      const label = this._t(`f_${field.key}`);
-      const value = field.get(this._draft);
-      const changed = (v) => {
-        field.set(this._draft, v);
-        this._refresh();
-      };
-      if (haveSelector) {
-        const el = document.createElement("ha-selector");
-        el.hass = this._hass;
-        el.selector = field.object
-          ? this._objectSelector(field.object)
-          : field.labels
-          ? {
-              select: {
-                ...field.selector.select,
-                options: field.selector.select.options.map((v) => ({ value: v, label: this._t(field.labels[v]) })),
-              },
-            }
-          : field.selector;
-        el.value = value;
-        el.label = label;
-        el.disabled = disabled;
-        el.required = false;
-        el.addEventListener("value-changed", (ev) => {
-          ev.stopPropagation();
-          el.value = ev.detail.value;
-          changed(ev.detail.value);
-        });
-        slot.appendChild(el);
-      } else {
-        slot.appendChild(this._fallbackField(field, label, value, disabled, changed));
+      const field = CARDS.find((c) => c.id === cardId).fields[Number(index)];
+      this._mountField(slot, field, this._t(`f_${field.key}`), this._draft, slot.dataset.editable !== "1");
+    }
+    for (const slot of this.querySelectorAll("[data-xf]:empty")) {
+      const [what, key] = slot.dataset.xf.split(":");
+      if (what === "hw") this._mountField(slot, X_HARDWARE[key], this._t(`x_hw_${key}`), this._draft, !this.admin);
+      else {
+        // A field of the button on the chosen place, which stays the same object until another place is chosen
+        const field = { ...plain(key, X_BUTTON[key]), key, set: (item, v) => (v === "" || v === null || v === undefined || v === false ? delete item[key] : (item[key] = v)) };
+        this._mountField(slot, field, this._t(`o_f_${key}`), this._items()[this._slot], !this.admin);
       }
     }
+  }
+
+  /** One field of "target" (the settings, or a button in them). */
+  _mountField(slot, field, label, target, disabled) {
+    const value = field.get(target);
+    const changed = (v) => {
+      field.set(target, v);
+      this._refresh();
+    };
+    if (!customElements.get("ha-selector")) {
+      slot.appendChild(this._fallbackField(field, label, value, disabled, changed));
+      return;
+    }
+    const el = document.createElement("ha-selector");
+    el.hass = this._hass;
+    el.selector = field.object
+      ? this._objectSelector(field.object)
+      : field.labels
+        ? {
+            select: {
+              ...field.selector.select,
+              options: field.selector.select.options.map((v) => ({ value: v, label: this._t(field.labels[v]) })),
+            },
+          }
+        : field.selector;
+    el.value = value;
+    el.label = label;
+    el.disabled = disabled;
+    el.required = false;
+    el.addEventListener("value-changed", (ev) => {
+      ev.stopPropagation();
+      el.value = ev.detail.value;
+      changed(ev.detail.value);
+    });
+    slot.appendChild(el);
   }
 
   /** Plain inputs when Home Assistant's selectors are not available. */
@@ -4508,10 +5586,16 @@ class NSPanelEasyEditor extends HTMLElement {
       this._openCardFromPreview(hit.dataset.pvCard);
       return;
     }
+    const part = ev.target.closest("[data-x]");
+    if (part) {
+      if (!this._dragged && !part.disabled) this._xClick(part);
+      return;
+    }
     const el = ev.target.closest("button");
     if (!el || el.disabled) return;
     if (el.dataset.pvFw) {
       this._pvFirmware = el.dataset.pvFw;
+      this._render();
       this._schedulePreview(0);
       return;
     }
@@ -4558,6 +5642,9 @@ class NSPanelEasyEditor extends HTMLElement {
         this._name_ = this._data.name;
         this._areas_ = [...(this._data.areas || [])];
       } else this._own = new Set(this._baseOwn);
+      this._follow.clear();
+      this._kept = {};
+      this._openPage(this._page || "home");
       this._render();
       this._schedulePreview(0);
     } else if (el.dataset.eact === "save") {
@@ -4602,6 +5689,10 @@ class NSPanelEasyEditor extends HTMLElement {
   }
 
   async _onChange(ev) {
+    if (ev.target.dataset?.xc) {
+      this._xInput(ev.target, false);
+      return;
+    }
     if (ev.target.id === "eroom") {
       if (ev.target.value) this._areas_ = [...(this._areas_ || []), ev.target.value];
       this._render();
@@ -4666,6 +5757,15 @@ class NSPanelEasyEditor extends HTMLElement {
     }
   }
 
+  _panelSaved(result) {
+    this._data = result;
+    this._base = clone(result.effective);
+    this._draft = clone(result.effective);
+    this._baseOwn = new Set(Object.keys(result.overrides));
+    this._own = new Set(this._baseOwn);
+    this._follow.clear();
+  }
+
   async _save() {
     this._saving = true;
     this._refresh();
@@ -4684,6 +5784,14 @@ class NSPanelEasyEditor extends HTMLElement {
         this._name_ = this._data.name;
         this._base = clone(result.settings);
         this._draft = clone(result.settings);
+        this._main._toast(this._t("saved_profile"));
+      } else if (this._custom && this._scope === "profile") {
+        // What changed goes to the profile, for all its panels; this panel follows it there again
+        const changed = [...new Set(CARDS.flatMap((c) => c.keys))].filter((k) => !same(this._draft[k], this._base[k]) && !this._follow.has(k));
+        const settings = Object.fromEntries(changed.map((k) => [k, this._draft[k] ?? null]));
+        if (changed.length) await this._ws({ type: "nspanel_easy/profiles/save", profile_id: this._data.profile_id, settings });
+        const reset = [...this._baseOwn].filter((k) => changed.includes(k) || !this._own.has(k));
+        this._panelSaved(await this._ws({ type: "nspanel_easy/panel/overrides", entry_id: this._id, set: {}, reset }));
         this._main._toast(this._t("saved_profile"));
       } else {
         const set = {};
@@ -4708,15 +5816,12 @@ class NSPanelEasyEditor extends HTMLElement {
         }
         const reset = [...this._baseOwn].filter((k) => !this._own.has(k));
         const result = await this._ws({ type: "nspanel_easy/panel/overrides", entry_id: this._id, set, reset });
-        this._data = result;
-        this._base = clone(result.effective);
-        this._draft = clone(result.effective);
-        this._baseOwn = new Set(Object.keys(result.overrides));
-        this._own = new Set(this._baseOwn);
+        this._panelSaved(result);
         this._main._toast(this._t("saved_panel"));
       }
     } catch (err) {
-      this._main._toast(this._t("save_failed", { error: err?.message || err?.code || err }));
+      const late = err?.code === "screensaver_too_late";
+      this._main._toast(late ? this._t("x_too_late") : this._t("save_failed", { error: err?.message || err?.code || err }));
     } finally {
       this._saving = false;
       this._render();
@@ -4844,6 +5949,66 @@ const STYLE = `
   .savebar span { margin-right: auto; color: var(--tone-on); font-weight: 500; }
   .tile.info { background: color-mix(in srgb, #3b82f6 20%, transparent); color: #3b82f6; }
   .tile.purple { background: color-mix(in srgb, #8b5cf6 20%, transparent); color: #8b5cf6; }
+  .page:has(.x) { max-width: 1280px; }
+  .page:has(.x) h2 { font-size: 18px; font-weight: 500; margin: 0 0 8px; }
+  .page:has(.x) h3 { font-size: 14px; font-weight: 500; margin: 14px 0 2px; color: var(--secondary-text-color); }
+  .page .x-h { margin: 24px 0 12px; }
+  .x { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-bottom: 16px; }
+  .x p { margin: 0 0 8px; }
+  .x-card, .x-side { padding: 16px; }
+  .x-main .pv-housing { max-width: 580px; margin: 0 auto; padding-top: 4%; }
+  .x-main .pv-keys { aspect-ratio: 550 / 60; margin-top: 4%; }
+  [data-xpart="pages"] { position: relative; }
+  .x-pages { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 8px; }
+  .x-chips { justify-content: flex-start; margin: 8px 0; }
+  .x-pages button, .x-pull { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--divider-color);
+    background: var(--card-background-color); color: var(--primary-text-color); --mdc-icon-size: 20px; }
+  .x-pages button.on, .x-pull.on { border-color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 16%, var(--card-background-color)); font-weight: 500; }
+  .x-pages button.add, .x-chips button:not(.on) { border-style: dashed; color: var(--secondary-text-color); }
+  .x-pull { display: flex; margin: 0 auto 8px; border-color: transparent; background: none; font-size: 14px; color: var(--secondary-text-color); }
+  .x-menu { position: absolute; z-index: 5; left: 0; right: 0; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); max-width: 320px; margin: 0 auto; padding: 4px 16px; border: 1px solid var(--divider-color); border-radius: 12px; background: var(--card-background-color); }
+  .x-row { display: flex; align-items: center; gap: 12px; width: calc(100% + 16px); min-height: 48px; margin: 0 -8px; padding: 4px 8px; border: 0; border-radius: 10px;
+    background: none; color: var(--primary-text-color); text-align: left; }
+  .x-row:hover { background: color-mix(in srgb, var(--primary-color) 10%, transparent); }
+  .x-row ha-icon, .x-row ha-state-icon, .x-line > ha-icon { color: var(--secondary-text-color); flex: none; }
+  .x-row .grow, .x-line .grow { min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
+  .x-row small, .x-side small { color: var(--secondary-text-color); overflow-wrap: anywhere; }
+  .x-row.used { color: var(--secondary-text-color); }
+  .x-line { display: flex; align-items: center; gap: 8px; min-height: 48px; }
+  .x-line .icon { width: 44px; height: 44px; }
+  .x-line.off .grow { color: var(--secondary-text-color); text-decoration: line-through; }
+  .x-title { display: flex; align-items: center; gap: 10px; overflow-wrap: anywhere; }
+  .x-ha { background: var(--secondary-background-color); }
+  .x-stack { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+  .x-stack .namefield { margin: 0; }
+  .x-side select, .x-scope select, .x-under + .namefield input { min-height: 44px; max-width: 100%; }
+  details summary { cursor: pointer; min-height: 44px; display: list-item; line-height: 44px; }
+  .x-acts { display: flex; flex-wrap: wrap; gap: 0 20px; }
+  .x .link { min-height: 44px; }
+  .x-list { max-height: 520px; overflow-y: auto; padding: 0 8px; margin: 0 -8px; }
+  .x-side .search { margin-bottom: 4px; }
+  .x-under { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; padding-top: 8px; }
+  .x-under p { flex: 1 1 220px; margin: 8px 0; }
+  .x-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px 16px; margin-bottom: 12px; align-items: end; }
+  .x-place { cursor: pointer; outline: none; }
+  .x-place rect { fill: transparent; }
+  .x-place.empty rect { stroke: #8e98a8; stroke-width: 1.5; stroke-dasharray: 6 5; }
+  .x-place.empty path { stroke: #8e98a8; stroke-width: 2.5; stroke-linecap: round; }
+  .x-place.empty text { fill: #8e98a8; }
+  .x-place.full { cursor: grab; user-select: none; }
+  .x-place:hover rect { stroke: var(--primary-color); stroke-width: 2; }
+  .x-place.on rect, .x-place.aim rect, .x-place:focus-visible rect { stroke: #35b9ea; stroke-width: 3; stroke-dasharray: none; }
+  .x-place.on.empty path { stroke: #35b9ea; }
+  .x-place.aim rect { fill: #35b9ea55; }
+  .x-ghost { position: fixed; z-index: 20; transform: translate(-50%, -50%); pointer-events: none; padding: 12px 16px; border-radius: 10px; font-weight: 500;
+    background: var(--primary-color); color: var(--text-primary-color, #fff); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); }
+  .x-own { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 14px; }
+  .x-own button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 0; border-radius: 18px; color: inherit; --mdc-icon-size: 18px;
+    background: color-mix(in srgb, var(--tone-on) 22%, transparent); }
+  .x-scope { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .savebar:has(.x-scope) { flex-wrap: wrap; }
+  .page button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+  @media (min-width: 1000px) { .x { grid-template-columns: minmax(0, 1fr) 400px; align-items: start; } .x-side { min-height: 440px; } }
   .page:has(.split) { max-width: 1280px; }
   .split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .split-side { order: -1; }

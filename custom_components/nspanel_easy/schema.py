@@ -59,6 +59,7 @@ from .const import (
     HOUSING_COLORS,
 )
 from .custom_firmware import THEME_COLORS, THEMES
+from .custom_roompages import ARRANGED
 from .custom_roompages import PARTS as ROOMCONTROL_PARTS
 from .details import CONF_TAP_BEHAVIOR, TAP_DETAILS, TAP_TOGGLE
 from .entity_pages import (
@@ -109,6 +110,7 @@ GROUPS: dict[str, list[str]] = {
         "custom_stopwatch",
         "custom_wakeups",
         "custom_roomcontrol",
+        "custom_roomcontrol_layout",
         "custom_thermostat_relay",
         "custom_temp_offset",
         "custom_alarm_entity",
@@ -184,6 +186,7 @@ _FORMAT = vol.All(str, vol.Length(min=1, max=64))
 # An entity page keeps the place of each entity: an empty slot is {}.
 _COLOR = vol.All([vol.All(vol.Coerce(int), vol.Range(min=0, max=255))], vol.Length(min=3, max=3))
 _TEXT = vol.All(str, vol.Length(max=64))
+_KEYS = vol.All([vol.All(str, vol.Length(max=255))], vol.Length(max=200))
 _FONT = vol.All(vol.Coerce(int), vol.Range(min=0, max=20))
 _BUTTON = vol.Schema(
     {
@@ -282,7 +285,10 @@ SETTINGS_SCHEMA = vol.Schema(
                 vol.Schema(
                     {
                         vol.Optional("label", default=""): vol.All(str, vol.Length(max=32)),
-                        vol.Optional("buttons", default=list): vol.All([_BUTTON], vol.Length(max=BUTTONS_PER_PAGE)),
+                        vol.Optional("buttons", default=list): vol.All(
+                            [vol.Any(_BUTTON, {})],  # {}: a place left empty (ADR 0045)
+                            vol.Length(max=BUTTONS_PER_PAGE),
+                        ),
                     }
                 )
             ],
@@ -413,6 +419,10 @@ SETTINGS_SCHEMA = vol.Schema(
         vol.Optional("custom_stopwatch"): bool,
         vol.Optional("custom_wakeups"): bool,
         vol.Optional("custom_roomcontrol"): vol.Any(None, [vol.In(ROOMCONTROL_PARTS)]),  # None: as in general
+        vol.Optional("custom_roomcontrol_layout"): {
+            vol.Optional("hidden"): _KEYS,
+            vol.Optional("order"): {vol.In(ARRANGED): _KEYS},
+        },
         vol.Optional("custom_thermostat_relay"): vol.In([0, 1, 2]),
         vol.Optional("custom_temp_offset"): vol.All(vol.Coerce(float), vol.Range(min=-10, max=10)),
         vol.Optional("custom_alarm_entity"): vol.Any("", vol.Match(r"^alarm_control_panel\.\w+$")),

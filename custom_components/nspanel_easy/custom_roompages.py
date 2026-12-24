@@ -7,7 +7,7 @@ profile, and only pages the person left free are used. RoomControl's entities ar
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime
 from typing import Any
 
@@ -35,6 +35,9 @@ ROOM, HOUSE, CLIMATE, ENERGY, UPCOMING, DEPARTURE, SMOKE = PARTS = (
     "departure",
     "smoke",
 )
+CONF_LAYOUT = "custom_roomcontrol_layout"  # {"hidden": [key], "order": {part: [key]}}: what a person hid or moved
+ARRANGED = (ROOM, HOUSE, ENERGY, DEPARTURE)  # the parts with an order; a button can move between room and house
+PART = "roomcontrol"  # in a page of `apply`: the part that filled it
 SOURCES = "roomcontrol_sources"  # in the settings of `apply`: entities whose attributes the pages show
 GENERAL = "general"  # RoomControl's device for the whole house
 PREFIX = f"{PLATFORM}_"
@@ -48,6 +51,8 @@ TEXTS: dict[str, dict[str, str]] = {
     "en": {
         "lights": "Lights",
         "all_lights": "All lights",
+        "room": "Room",
+        "climate_page": "Thermostat",
         "house": "House",
         "energy": "Energy",
         "upcoming": "Coming up",
@@ -100,6 +105,8 @@ TEXTS: dict[str, dict[str, str]] = {
     "nl": {
         "lights": "Verlichting",
         "all_lights": "Alle lampen",
+        "room": "Kamer",
+        "climate_page": "Thermostaat",
         "house": "Huis",
         "energy": "Energie",
         "upcoming": "Straks",
@@ -150,6 +157,17 @@ TEXTS: dict[str, dict[str, str]] = {
         "media": "Speelt",
     },
 }
+# The places of the utilities page, in the order of ut.GROUPS.
+ENERGY_ICONS = {
+    "grid": "mdi:transmission-tower",
+    "solar": "mdi:solar-power",
+    "today": "mdi:counter",
+    "price": "mdi:currency-eur",
+    "cheapest": "mdi:clock-outline",
+    "car": "mdi:car-electric",
+    "use_now": "mdi:leaf",
+    "home": "mdi:home-lightning-bolt-outline",
+}
 KIND_ICONS = {
     "slot": "mdi:lightbulb-outline",
     "covers": "mdi:curtains",
@@ -182,6 +200,35 @@ def parts(hass: HomeAssistant, settings: Mapping[str, Any]) -> list[str]:
     return [part for part in PARTS if part in (own or [])]
 
 
+# ----- what a person hid or moved -----
+
+
+def hidden(settings: Mapping[str, Any]) -> set[str]:
+    return set((settings.get(CONF_LAYOUT) or {}).get("hidden") or [])
+
+
+def arrange(settings: Mapping[str, Any], found: Mapping[str, Iterable[str]]) -> dict[str, list[str]]:
+    """The keys of each part in the person's order, hidden ones and ones that are away included.
+
+    A key the person never moved comes after the one it follows by default, so something new in RoomControl shows up
+    where it belongs and nothing else changes place.
+    """
+    chosen = (settings.get(CONF_LAYOUT) or {}).get("order") or {}
+    moved: set[str] = set()
+    result: dict[str, list[str]] = {}
+    for part in found:
+        result[part] = [key for key in dict.fromkeys(chosen.get(part) or []) if key not in moved]
+        moved.update(result[part])
+    for part, keys in found.items():
+        order, before = result[part], -1
+        for key in keys:
+            if key not in moved:
+                order.insert(before + 1, key)
+            if key in order:
+                before = order.index(key)
+    return result
+
+
 # ----- RoomControl's entities -----
 
 
@@ -211,25 +258,35 @@ def _tile(entry: er.RegistryEntry, name: str = "", *, confirm: bool = False) -> 
 
 
 def room_tiles(
-    hass: HomeAssistant, area_id: str, settings: Mapping[str, Any], climates: list[str]
-) -> list[dict[str, Any]]:
-    """The buttons of a room, the most used first. No locks: a tap on one would unlock the door."""
+    hass: HomeAssistant, area_id: str, settings: Mapping[str, Any], climates: Mapping[str, str]
+) -> dict[str, dict[str, Any]]:
+    """The buttons of a room by key, the most used first. No locks: a tap on one would unlock the door.
+
+    The key is the unique ID without the room, so a choice in a profile counts for the same button in every room, and
+    a new name changes nothing.
+    """
     entries = {(e.domain, e.unique_id): e for e in _device_entities(hass, area_id)}
     prefix = f"{PREFIX}{area_id}"
 
     def group(domain: str, start: str) -> list[er.RegistryEntry]:
         return [e for (d, unique_id), e in entries.items() if d == domain and unique_id.startswith(start)]
 
-    tiles: list[dict[str, Any]] = []
+    tiles: dict[str, dict[str, Any]] = {}
+
+    def add(entry: er.RegistryEntry, name: str = "", *, confirm: bool = False) -> None:
+        tiles[f"{entry.domain}:{entry.unique_id.removeprefix(prefix)}"] = _tile(entry, name, confirm=confirm)
+
     bundles, covers = group("light", f"{prefix}_group_"), group("cover", f"{prefix}_covergroup_")
     if light := entries.get(("light", prefix)):
-        tiles.append(_tile(light, text("all_lights" if bundles else "lights", settings)))
-    tiles += [_tile(e) for e in bundles]
+        add(light, text("all_lights" if bundles else "lights", settings))
+    for entry in bundles:
+        add(entry)
     if every := entries.get(("cover", f"{prefix}_covers")):
-        tiles.append(_tile(every))
+        add(every)
         covers = covers if len(covers) > 1 else []  # one group is the same as all of them
-    tiles += [_tile(e) for e in covers]
-    tiles += [{"entity": entity, "name": ""} for entity in climates]
+    for entry in covers:
+        add(entry)
+    tiles |= {key: {"entity": entity, "name": ""} for key, entity in climates.items()}
     for domain, suffix, confirm in (
         ("fan", "_fans", False),
         ("select", "_schedule", False),
@@ -237,22 +294,22 @@ def room_tiles(
         ("switch", "_manual", False),
         ("button", "_lock_all", True),
     ):
-        if entry := entries.get((domain, prefix + suffix)):
-            tiles.append(_tile(entry, confirm=confirm))
+        if one := entries.get((domain, prefix + suffix)):
+            add(one, confirm=confirm)
     return tiles
 
 
-def house_tiles(hass: HomeAssistant) -> list[dict[str, Any]]:
+def house_tiles(hass: HomeAssistant) -> dict[str, dict[str, Any]]:
     """The modes of the whole house. Vacation asks first: it also arms the alarm."""
     found = _device_entities(hass, GENERAL)
     order = ("all_dim", "leave", "vacation", "late_home_", "general_schedule")
-    return [
-        _tile(entry, confirm=key == "vacation")
+    return {
+        f"{entry.domain}:{entry.unique_id.removeprefix(PREFIX)}": _tile(entry, confirm=key == "vacation")
         for key in order
         for entry in found
         if entry.domain in ("switch", "select")
         and (entry.unique_id.startswith(PREFIX + key) if key.endswith("_") else entry.unique_id == PREFIX + key)
-    ]
+    }
 
 
 def room_light(hass: HomeAssistant, area_id: str | None) -> str:
@@ -288,6 +345,11 @@ def smoke_source(hass: HomeAssistant, area_id: str | None) -> str:
         ),
         "",
     )
+
+
+def _name(hass: HomeAssistant, entity: str) -> str:
+    state = hass.states.get(entity)
+    return state.name if state else entity
 
 
 # ----- pages of text -----
@@ -330,15 +392,22 @@ def upcoming_rows(state: State | None, settings: Mapping[str, Any]) -> list[dict
     return rows or [_row(text("nothing", settings), icon="mdi:check")]
 
 
+def departure_actions(hass: HomeAssistant, settings: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    rows = {}
+    if _entity(hass, "button", f"{PREFIX}{ALL_OFF}"):
+        rows[ALL_OFF] = _row(text(ALL_OFF, settings), text("not_lights", settings), "mdi:power", ALL_OFF)
+    if locks(hass):
+        rows[LOCK_ALL] = _row(text(LOCK_ALL, settings), icon="mdi:lock", action=LOCK_ALL)
+    return rows
+
+
 def departure_rows(hass: HomeAssistant, state: State | None, settings: Mapping[str, Any]) -> list[dict[str, Any]]:
     """What is still open or on in the house, and two buttons under it that ask first."""
     if not _known(state):
         return [_row(text("gone", settings))]
-    actions = []
-    if _entity(hass, "button", f"{PREFIX}{ALL_OFF}"):
-        actions.append(_row(text(ALL_OFF, settings), text("not_lights", settings), "mdi:power", ALL_OFF))
-    if locks(hass):
-        actions.append(_row(text(LOCK_ALL, settings), icon="mdi:lock", action=LOCK_ALL))
+    found, hide = departure_actions(hass, settings), hidden(settings)
+    order = arrange(settings, {DEPARTURE: found})[DEPARTURE]
+    actions = [found[key] for key in order if key in found and key not in hide]
     room = cf.CUSTOM_ENTITY_ROWS - len(actions)
     items = _items(state)
     rows = []
@@ -357,7 +426,7 @@ def _number(value: Any, unit: str, decimals: int, settings: Mapping[str, Any]) -
 
 
 def energy_groups(hass: HomeAssistant, now: str, car: str, moment: str, settings: Mapping[str, Any]) -> dict[str, Any]:
-    """The groups of the utilities page, from what RoomControl's energy, car and "good moment" entities know."""
+    """The groups of the utilities page by key, from what RoomControl's energy, car and "good moment" entities know."""
 
     def read(entity: str) -> tuple[Mapping[str, Any], str]:
         state = hass.states.get(entity) if entity else None
@@ -369,28 +438,29 @@ def energy_groups(hass: HomeAssistant, now: str, car: str, moment: str, settings
     grid, solar = cf.as_number(a.get("grid_w")), cf.as_number(a.get("solar_w"))
     level = ev.get("battery_level", ev.get("battery_level_estimate"))
 
-    def group(key: str, icon: str, value1: str, value2: str = "", flow: float | None = None) -> dict[str, Any]:
-        sign = 0 if flow is None else (flow > 0) - (flow < 0)
-        label = text(key, settings)
-        return {"label": label, "icon": icon, "text1": value1 or "-", "text2": value2, "flow": sign}
-
     groups: dict[str, Any] = {}
+
+    def group(key: str, value1: str, value2: str = "", flow: float | None = None) -> None:
+        sign = 0 if flow is None else (flow > 0) - (flow < 0)
+        shown = {"label": text(key, settings), "icon": ENERGY_ICONS[key]}
+        groups[key] = {**shown, "text1": value1 or "-", "text2": value2, "flow": sign}
+
     if now:
-        groups["grid"] = group("grid", "mdi:transmission-tower", _number(grid, "W", 0, settings), flow=grid)
-        groups["home"] = group("home", "mdi:home-lightning-bolt-outline", _number(house, "W", 0, settings))
-        groups["group01"] = group("solar", "mdi:solar-power", _number(solar, "W", 0, settings), flow=solar)
+        group("grid", _number(grid, "W", 0, settings), flow=grid)
+        group("home", _number(house, "W", 0, settings))
+        group("solar", _number(solar, "W", 0, settings), flow=solar)
         used, cost = _number(a.get("today_kwh"), "kWh", 1, settings), _number(a.get("today_cost"), "€", 2, settings)
-        groups["group02"] = group("today", "mdi:counter", used, cost)
+        group("today", used, cost)
     if now or car:
-        groups["group03"] = group("price", "mdi:currency-eur", _number(price, "€", 2, settings))
-        groups["group04"] = group("cheapest", "mdi:clock-outline", start, f"- {end}" if end else "")
+        group("price", _number(price, "€", 2, settings))
+        group("cheapest", start, f"- {end}" if end else "")
     if car:
         percent = _number(level, "%", 0, settings)
-        groups["group05"] = group("car", "mdi:car-electric", _number(power, "kW", 1, settings), percent)
+        group("car", _number(power, "kW", 1, settings), percent)
     if moment:
         advice = text("yes" if good == "on" else "no", settings) if good else ""
         surplus = _number(sun.get("surplus_w"), "W", 0, settings)
-        groups["group06"] = group("use_now", "mdi:leaf", advice, surplus)
+        group("use_now", advice, surplus)
     return groups
 
 
@@ -404,6 +474,26 @@ def _title(hass: HomeAssistant, area_id: str) -> str:
     return area.name if area else ""
 
 
+def _climate_key(hass: HomeAssistant, entity: str) -> str:
+    entry = er.async_get(hass).async_get(entity)
+    return f"climate:{entry.id if entry else entity}"
+
+
+def _tiles(
+    hass: HomeAssistant, settings: Mapping[str, Any], area_id: str | None, chosen: list[str]
+) -> tuple[dict[str, str], dict[str, dict[str, dict[str, Any]]]]:
+    """The climate for the climate page (when the person has none) and the buttons of a room and of the house."""
+    found = room_climates(hass, area_id) if CLIMATE in chosen and area_id else []
+    climates = {_climate_key(hass, entity): entity for entity in found}
+    own = climate_entity(settings)
+    main = {} if own else dict(list(climates.items())[:1])  # the first has the climate page, the others a button
+    others = {key: entity for key, entity in climates.items() if key not in main and entity != own}
+    room = {key: {"entity": entity, "name": ""} for key, entity in others.items()}
+    if ROOM in chosen and area_id:
+        room = room_tiles(hass, area_id, settings, others)
+    return main, {ROOM: room, HOUSE: house_tiles(hass) if HOUSE in chosen else {}}
+
+
 def apply(hass: HomeAssistant, settings: dict[str, Any], area_id: str | None) -> dict[str, Any]:
     """The settings of a panel with the chosen parts of RoomControl on the pages that are free."""
     chosen = parts(hass, settings)
@@ -412,42 +502,137 @@ def apply(hass: HomeAssistant, settings: dict[str, Any], area_id: str | None) ->
     result = dict(settings)
     sources: list[str] = []
     slots = cf.CUSTOM_GRID_SLOTS
-    climates = room_climates(hass, area_id) if CLIMATE in chosen and area_id else []
-    if climates and not climate_entity(settings):  # the first has the climate page, the others a button
-        result[CONF_CLIMATE] = climates[0]
-    others = [entity for entity in climates if entity != climate_entity(result)]
-    room = [{"entity": entity, "name": ""} for entity in others]
-    if ROOM in chosen and area_id:
-        room = room_tiles(hass, area_id, settings, others)
-    house = house_tiles(hass) if HOUSE in chosen else []
+    hide = hidden(settings)
+    main, tiles = _tiles(hass, settings, area_id, chosen)
+    for key, entity in main.items():
+        if key not in hide:
+            result[CONF_CLIMATE] = entity
+    known = {key: tile for key, tile in (tiles[ROOM] | tiles[HOUSE]).items() if key not in hide}
+    order = arrange(settings, tiles)
+    room, house = ([known[key] for key in order[part] if key in known] for part in (ROOM, HOUSE))
     own = list(settings.get(CONF_BUTTON_PAGES) or [])[: cf.grid_page_count(settings)]
     free = cf.CUSTOM_GRID_PAGES - len(own)
-    pages = [{"label": _title(hass, area_id or ""), "buttons": room[i : i + slots]} for i in range(0, len(room), slots)]
+    title = _title(hass, area_id or "")
+    pages = [{"label": title, "buttons": room[i : i + slots], PART: ROOM} for i in range(0, len(room), slots)]
     if house:  # the house goes before a second page of the room
-        pages = [*pages[: max(free - 1, 1)], {"label": text("house", settings), "buttons": house[:slots]}]
+        page = {"label": text("house", settings), "buttons": house[:slots], PART: HOUSE}
+        pages = [*pages[: max(free - 1, 1)], page]
     if pages[:free]:
         result[CONF_BUTTON_PAGES] = own + pages[:free]
 
     rows = []
     if UPCOMING in chosen and area_id and (entity := _entity(hass, "sensor", f"{PREFIX}{area_id}_upcoming")):
         sources.append(entity)
-        rows.append({"label": text("upcoming", settings), "entities": upcoming_rows(hass.states.get(entity), settings)})
+        items = upcoming_rows(hass.states.get(entity), settings)
+        rows.append({"label": text("upcoming", settings), "entities": items, PART: UPCOMING})
     if DEPARTURE in chosen and (entity := _entity(hass, "sensor", f"{PREFIX}departure")):
         sources.append(entity)
         items = departure_rows(hass, hass.states.get(entity), settings)
-        rows.append({"label": text("departure", settings), "entities": items})
+        rows.append({"label": text("departure", settings), "entities": items, PART: DEPARTURE})
     if rows:
         kept = list(settings.get(CONF_ENTITY_PAGES) or [])[: cf.entity_page_count(settings)]
         result[CONF_ENTITY_PAGES] = [*kept, *rows][: cf.CUSTOM_ENTITY_PAGES]
 
-    if ENERGY in chosen and not ut.enabled(settings):
-        now, car = (_entity(hass, "sensor", PREFIX + key) for key in ("energy_now", "ev_charging"))
-        moment = _entity(hass, "binary_sensor", f"{PREFIX}good_moment")
-        if found := [e for e in (now, car, moment) if e]:
-            sources += found
-            groups = energy_groups(hass, now, car, moment, settings)
-            result[ut.CONF_UTILITIES] = {"enabled": True, "title": text("energy", settings), "groups": groups}
+    found, groups = _energy(hass, settings, chosen)
+    if any(key not in hide for key in groups):
+        sources += found
+        places = (key for key in arrange(settings, {ENERGY: ENERGY_ICONS})[ENERGY] if key in ENERGY_ICONS)
+        shown = {name: groups[key] for name, key in zip(ut.GROUPS, places, strict=True) if key in groups.keys() - hide}
+        result[ut.CONF_UTILITIES] = {"enabled": True, "title": text("energy", settings), "groups": shown}
     result[SOURCES] = sources
+    return result
+
+
+def _energy(hass: HomeAssistant, settings: Mapping[str, Any], chosen: list[str]) -> tuple[list[str], dict[str, Any]]:
+    """The entities and the groups for the utilities page, when the person does not use that page."""
+    if ENERGY not in chosen or ut.enabled(settings):
+        return [], {}
+    now, car = (_entity(hass, "sensor", PREFIX + key) for key in ("energy_now", "ev_charging"))
+    moment = _entity(hass, "binary_sensor", f"{PREFIX}good_moment")
+    return [e for e in (now, car, moment) if e], energy_groups(hass, now, car, moment, settings)
+
+
+def overview(
+    hass: HomeAssistant, settings: dict[str, Any], areas: list[str | None], icon: Callable[[str], str]
+) -> list[dict[str, Any]]:
+    """What RoomControl fills in, for the settings: per part its pages on the panel and its buttons or groups by key.
+
+    A profile can serve several rooms: then the buttons of all of them are there, and the pages are those of the first.
+    """
+    chosen = parts(hass, settings)
+    if not chosen:
+        return []
+    hide, shown = hidden(settings), apply(hass, settings, areas[0] if areas else None)
+    of_areas = [_tiles(hass, settings, area, chosen) for area in areas or [None]]
+    entities = {key: tile for _main, tiles in of_areas for part in tiles.values() for key, tile in part.items()}
+    names = {
+        key: {"name": tile["name"] or _name(hass, tile["entity"]), "icon": icon(tile["entity"])}
+        for key, tile in entities.items()
+    }
+
+    def rooms(key: str) -> str:
+        """The rooms that have this button, when not all rooms of the profile do."""
+        having = [
+            area or "" for area, (main, tiles) in zip(areas, of_areas, strict=False) if key in {**main, **tiles[ROOM]}
+        ]
+        return ", ".join(_title(hass, area) for area in having) if 0 < len(having) < len(areas) else ""
+
+    order: dict[str, list[str]] = {ROOM: [], HOUSE: list(of_areas[0][1][HOUSE])}
+    for _main, tiles in of_areas:  # the default order of all rooms together
+        order[ROOM] = arrange({CONF_LAYOUT: {"order": {ROOM: order[ROOM]}}}, {ROOM: tiles[ROOM]})[ROOM]
+    order = arrange(settings, order)
+    actions = departure_actions(hass, settings) if DEPARTURE in chosen else {}
+    order |= arrange(settings, {DEPARTURE: actions})
+    names |= {key: {"name": row["text"], "icon": row["icon"]} for key, row in actions.items()}
+    _found, groups = _energy(hass, settings, chosen)
+    order |= {ENERGY: [k for k in arrange(settings, {ENERGY: ENERGY_ICONS})[ENERGY] if k in ENERGY_ICONS]}
+    names |= {key: {"name": group["label"], "icon": group["icon"]} for key, group in groups.items()}
+    order[CLIMATE] = []
+    for main, _part in of_areas:
+        for key, entity in main.items():
+            order[CLIMATE].append(key)
+            names[key] = {"name": _name(hass, entity), "icon": icon(entity)}
+
+    def rows(part: str) -> list[dict[str, str]]:
+        """The lines RoomControl fills in now, without the ones that are a button."""
+        return [
+            {"name": row["text"], "value": row["value"], "icon": row["icon"]}
+            for page in shown.get(CONF_ENTITY_PAGES) or []
+            if page.get(PART) == part
+            for row in page["entities"]
+            if not row["action"]
+        ]
+
+    titles = {
+        ROOM: _title(hass, (areas[0] if areas else None) or "") or text("room", settings),
+        CLIMATE: text("climate_page", settings),
+        **{part: text(part, settings) for part in (HOUSE, ENERGY, UPCOMING, DEPARTURE)},
+    }
+    first = {**of_areas[0][1][ROOM], **of_areas[0][1][HOUSE]}
+    result: list[dict[str, Any]] = []
+    for part in (ROOM, HOUSE, CLIMATE, ENERGY, UPCOMING, DEPARTURE):
+        items = [
+            {
+                **{"key": key, "hidden": key in hide, **names.get(key, {"away": True}), "rooms": rooms(key)},
+                **({"tile": first[key]} if key in first else {}),  # the button on the drawn pages
+            }
+            for key in dict.fromkeys(order.get(part, []))
+        ]
+        lines = rows(part)
+        if not lines and all(item.get("away") for item in items):
+            continue
+        setting = CONF_BUTTON_PAGES if part in (ROOM, HOUSE) else CONF_ENTITY_PAGES
+        filled = [(n, page) for n, page in enumerate(shown.get(setting) or [], start=1) if page.get(PART) == part]
+        found: dict[str, Any] = {
+            "part": part,
+            "title": titles[part],
+            "pages": [n for n, _page in filled],
+            "items": items,
+        }
+        if part in (ROOM, HOUSE):
+            wanted = sum(key in first and key not in hide for key in order[part])
+            found["left_out"] = wanted - sum(len(page["buttons"]) for _n, page in filled)  # no place on the panel
+        result.append({**found, "rows": lines})
     return result
 
 

@@ -7,8 +7,9 @@
   0.13.0, which is not released yet; older firmware ignores it.
 
 **Changed**
-- Custom firmware: dimming with the alarm uses the panel's own action for it when the firmware has it (the next firmware
-  release), so it leaves the panel's brightness entity alone. Older firmware dims as before.
+- Custom firmware: from firmware 0.12.4, which is not released yet, dimming with the alarm uses the panel's own entity
+  *Display brightness dimmed* instead of the night brightness of the profile, and leaves *Display brightness* alone.
+  Older firmware still dims to the night brightness. The night times use the night brightness on all firmware.
 
 **Fixed**
 - *Now on the panel* follows a kitchen timer whose time is set on the panel, with firmware 0.13.0.

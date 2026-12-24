@@ -48,13 +48,14 @@ integration speaks only the NSPanel Easy contract.
   and highest value), gaps filled, with highest, lowest and mean formatted as the value; `graph_now` follows the
   value while the page is open. Any other tap on a home value opens its details page.
 - Screen (firmware ADR 0031): `custom_night_brightness`, `custom_night_from` and `custom_night_to` map to `night`
-  (the panel switches by itself). With `custom_night_alarm` the night brightness also applies while the chosen alarm is
-  `armed_home` or `armed_night`. A panel with the action `night_now` (firmware ADR 0043) gets it on every change of the
-  alarm and with every full configuration, and `settings` always holds the day brightness, which the panel shares with
-  its own brightness entity. Older firmware gets the night brightness as the day brightness in `settings`, because a
-  `night` window cannot cover all 24 hours. An alarm that becomes unavailable changes nothing on the
-  screen. The existing wake-up sensors call `wake` when one turns on. Child lock and cleaning mode are entities of the
-  panel itself (a switch and a button), so they need no driver.
+  (the panel switches by itself). With `custom_night_alarm` the screen also dims while the chosen alarm is `armed_home`
+  or `armed_night`. A panel with the action `night_now` (firmware 0.12.4, its ADR 0043) gets it on every change of the
+  alarm and with every full configuration. It then dims to its own entity "Display brightness dimmed", not to
+  `custom_night_brightness`, and `settings` always holds the day brightness, which the panel shares with its entity
+  "Display brightness". Older firmware gets the night brightness as the day brightness in `settings`, because a `night`
+  window cannot cover all 24 hours. An alarm that becomes unavailable changes nothing on the screen. The existing
+  wake-up sensors call `wake` when one turns on. Child lock and cleaning mode are entities of the panel itself (a switch
+  and a button), so they need no driver.
 - Timer, thermostat and alarm (firmware ADR 0032-0034): `custom_timer` maps to `timer_page`, timer events are
   logged; `custom_thermostat_relay` and `custom_temp_offset` map to `thermostat` and `calibration`;
   `custom_alarm_entity` maps to `alarm` (state in the display language, arm modes the alarm supports, disarm while

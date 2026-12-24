@@ -14,6 +14,10 @@
   The domain stays `nspanel_easy`: panels, profiles, entities, actions and automations are unchanged (ADR 0034).
 - The GitHub repository is now `wizzard722/nspanel-control`.
 
+**Fixed**
+- Custom firmware: a chip, button or home value without an icon of its own showed "!", "?" or "i", on the panel and in
+  the preview. It now gets the icon of its kind of entity (a light, a switch, an open cover), as on NSPanel Easy.
+
 ## v0.31.0 – Preview of the custom firmware
 
 **New**

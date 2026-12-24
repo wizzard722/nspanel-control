@@ -142,6 +142,7 @@ UNAVAILABLE = ("unavailable", "unknown")
 Call = tuple[str, dict[str, Any]]
 StateGetter = Callable[[str], str | None]
 AttrGetter = Callable[[str, str], Any]
+IconGetter = Callable[[str, str], str]  # (entity, own icon) -> mdi icon name
 
 # Weather condition -> MDI icon, for the home page.
 WEATHER_ICONS = {
@@ -175,12 +176,17 @@ def slot_state(entity: str, get_state: StateGetter) -> int:
     return 1 if state in ON_STATES else 0
 
 
+def _glyph(entity: str, item: Mapping[str, Any], get_icon: IconGetter) -> str:
+    """The icon on the screen: the item's own, else the entity's; "?" when the font has neither."""
+    return icon_char(item.get("icon")) or icon_char(get_icon(entity, "")) or icon_char("mdi:help-circle-outline")
+
+
 def _slot(
     page: int,
     slot: int,
     button: Mapping[str, Any] | None,
     get_state: StateGetter,
-    get_attr: AttrGetter,
+    get_icon: IconGetter,
     friendly_name: Callable[[str], str],
     theme: Mapping[str, Any],
 ) -> Call:
@@ -190,7 +196,7 @@ def _slot(
         empty = {"icon": "", "label": "", "state": 0, "color_on": 0, "color_off": 0}
         return ("slot", {"page": page, "slot": slot, **empty})
     state_entity = str(button.get("state_entity") or "") if is_entity(button.get("state_entity")) else entity
-    icon = icon_char(button.get("icon")) or icon_char(get_attr(entity, "icon")) or icon_char("mdi:help-circle-outline")
+    icon = _glyph(entity, button, get_icon)
     on_color = button.get("icon_color") or theme.get("accent")
     return (
         "slot",
@@ -264,14 +270,14 @@ def grid_page_count(settings: Mapping[str, Any]) -> int:
 
 
 def slot_calls(
-    settings: Mapping[str, Any], get_state: StateGetter, get_attr: AttrGetter, friendly_name: Callable[[str], str]
+    settings: Mapping[str, Any], get_state: StateGetter, get_icon: IconGetter, friendly_name: Callable[[str], str]
 ) -> list[Call]:
     t = theme(settings)
     calls: list[Call] = []
     home = settings.get(CONF_HOME_BUTTONS) or []
     for index in range(CUSTOM_HOME_SLOTS):
         button = home[index] if index < len(home) and isinstance(home[index], Mapping) else None
-        calls.append(_slot(0, index + 1, button, get_state, get_attr, friendly_name, t))
+        calls.append(_slot(0, index + 1, button, get_state, get_icon, friendly_name, t))
     pages = settings.get("button_pages", [])
     for page_index in range(grid_page_count(settings)):
         page = pages[page_index]
@@ -279,7 +285,7 @@ def slot_calls(
         buttons = page.get("buttons", [])
         for index in range(CUSTOM_GRID_SLOTS):
             button = buttons[index] if index < len(buttons) and isinstance(buttons[index], Mapping) else None
-            calls.append(_slot(page_index + 1, index + 1, button, get_state, get_attr, friendly_name, t))
+            calls.append(_slot(page_index + 1, index + 1, button, get_state, get_icon, friendly_name, t))
     return calls
 
 
@@ -371,7 +377,11 @@ def value_text(value: Any, unit: Any, decimals: int | None, settings: Mapping[st
 
 
 def home_value_calls(
-    settings: Mapping[str, Any], get_state: StateGetter, get_attr: AttrGetter, get_decimals: DecimalsGetter
+    settings: Mapping[str, Any],
+    get_state: StateGetter,
+    get_attr: AttrGetter,
+    get_icon: IconGetter,
+    get_decimals: DecimalsGetter,
 ) -> list[Call]:
     """The 4 values on home: icon, its colour and the formatted state; unused ones empty (hidden)."""
     t = theme(settings)
@@ -383,16 +393,14 @@ def home_value_calls(
         if not is_entity(entity):
             calls.append(("home_value", {"index": index, "icon": "", "value": "", "color": 0}))
             continue
-        icon = (
-            icon_char(value.get("icon")) or icon_char(get_attr(entity, "icon")) or icon_char("mdi:information-outline")
-        )
+        icon = _glyph(entity, value, get_icon)
         text = value_text(get_state(entity), get_attr(entity, "unit_of_measurement"), get_decimals(entity), settings)
         color = rgb565(value.get("icon_color") or t.get("text_color"))
         calls.append(("home_value", {"index": index, "icon": icon, "value": text, "color": color}))
     return calls
 
 
-def chip_calls(settings: Mapping[str, Any], get_state: StateGetter, get_attr: AttrGetter) -> list[Call]:
+def chip_calls(settings: Mapping[str, Any], get_state: StateGetter, get_icon: IconGetter) -> list[Call]:
     """The 7 chips: shown while their entity is on (off when inverted), else hidden."""
     t = theme(settings)
     chips = settings.get(CONF_CHIPS) or []
@@ -401,9 +409,7 @@ def chip_calls(settings: Mapping[str, Any], get_state: StateGetter, get_attr: At
         chip = chips[index - 1] if index - 1 < len(chips) and isinstance(chips[index - 1], Mapping) else {}
         entity = str(chip.get("entity") or "")
         shown = is_entity(entity) and (get_state(entity) in ON_STATES) != bool(chip.get("inverted"))
-        icon = ""
-        if shown:
-            icon = icon_char(chip.get("icon")) or icon_char(get_attr(entity, "icon")) or icon_char("mdi:alert-circle")
+        icon = _glyph(entity, chip, get_icon) if shown else ""
         color = rgb565(chip.get("icon_color") or t.get("accent")) if icon else 0
         calls.append(("chip", {"index": index, "icon": icon, "color": color}))
     return calls
@@ -440,12 +446,13 @@ def home_calls(
     settings: Mapping[str, Any],
     get_state: StateGetter,
     get_attr: AttrGetter,
+    get_icon: IconGetter,
     get_decimals: DecimalsGetter,
     relays: Mapping[str, str] | None = None,
 ) -> list[Call]:
     return [
-        *home_value_calls(settings, get_state, get_attr, get_decimals),
-        *chip_calls(settings, get_state, get_attr),
+        *home_value_calls(settings, get_state, get_attr, get_icon, get_decimals),
+        *chip_calls(settings, get_state, get_icon),
         *hw_bar_calls(settings, get_state, relays or {}),
     ]
 
@@ -470,7 +477,6 @@ def entity_page_count(settings: Mapping[str, Any]) -> int:
     return count
 
 
-IconGetter = Callable[[str, str], str]  # (entity, own icon) -> mdi icon name
 ValueFormatter = Callable[[str], str]  # entity -> formatted state
 
 
@@ -760,6 +766,7 @@ def config_calls(
     weather: str,
     get_state: StateGetter,
     get_attr: AttrGetter,
+    get_icon: IconGetter,
     friendly_name: Callable[[str], str],
     version: str,
     relays: Mapping[str, str] | None = None,
@@ -771,10 +778,10 @@ def config_calls(
         settings_call(settings, relays),
         theme_call(settings),
         ("grid_pages", {"count": grid_page_count(settings)}),
-        *slot_calls(settings, get_state, get_attr, friendly_name),
+        *slot_calls(settings, get_state, get_icon, friendly_name),
         *home_text_calls(settings, weather, get_state, get_attr),
         ("home_text", {"field": "room", "value": room}),
-        *home_calls(settings, get_state, get_attr, get_decimals or (lambda _e: None), relays),
+        *home_calls(settings, get_state, get_attr, get_icon, get_decimals or (lambda _e: None), relays),
         screensaver_call(settings),
         night_call(settings),
         *feature_calls(settings),

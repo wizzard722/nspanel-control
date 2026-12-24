@@ -162,7 +162,7 @@ def test_grid_and_slot_calls() -> None:
     }
     assert cf.grid_page_count(settings) == 3
     get = _states({"light.hal": "on", "binary_sensor.a": "off"})
-    calls = cf.slot_calls(settings, get, _attrs({("light.a", "icon"): "mdi:lamp"}), lambda e: f"Name {e}")
+    calls = cf.slot_calls(settings, get, lambda e, own: own or "mdi:lamp", lambda e: f"Name {e}")
     home = [data for action, data in calls if action == "slot" and data["page"] == 0]
     assert len(home) == cf.CUSTOM_HOME_SLOTS
     assert home[0]["label"] == "Hal"
@@ -242,19 +242,24 @@ def test_home_values_chips_and_bars() -> None:
             "light.hal": "on",
         }
     )
-    attrs = _attrs({("sensor.power", "unit_of_measurement"): "W", ("sensor.hum", "icon"): "mdi:water-percent"})
+    attrs = _attrs({("sensor.power", "unit_of_measurement"): "W"})
+
+    def icon(entity: str, own: str) -> str:
+        return own or {"sensor.hum": "mdi:water-percent"}.get(entity, "mdi:window-closed")
+
     values = [
-        data for _, data in cf.home_value_calls(settings, get, attrs, lambda e: 0 if e == "sensor.power" else None)
+        data
+        for _, data in cf.home_value_calls(settings, get, attrs, icon, lambda e: 0 if e == "sensor.power" else None)
     ]
     assert len(values) == 4
     assert values[0] == {"index": 1, "icon": icon_char("mdi:flash"), "value": "1234 W", "color": rgb565([255, 0, 0])}
     assert values[1]["icon"] == icon_char("mdi:water-percent")
     assert values[1]["value"] == "54"
     assert values[2]["icon"] == values[3]["icon"] == ""
-    chips = [data for _, data in cf.chip_calls(settings, get, attrs)]
+    chips = [data for _, data in cf.chip_calls(settings, get, icon)]
     assert len(chips) == 7
     assert chips[0]["icon"] == icon_char("mdi:door-open")
-    assert chips[1]["icon"] == icon_char("mdi:alert-circle")  # inverted: shown while off
+    assert chips[1]["icon"] == icon_char("mdi:window-closed")  # inverted: shown while off
     assert chips[2]["icon"] == "" and chips[2]["color"] == 0
     relays = {"relay1": "switch.nspanel_relay_1"}
     assert cf.hw_bar_calls(settings, get, relays) == [("hw_bar", {"side": "right", "state": 1})]
@@ -454,7 +459,7 @@ def test_night_call() -> None:
 
 
 def test_config_calls_end_with_config_done() -> None:
-    calls = cf.config_calls({}, "", _states({}), _attrs({}), str, "7")
+    calls = cf.config_calls({}, "", _states({}), _attrs({}), lambda _e, own: own, str, "7")
     assert calls[0][0] == "settings"
     assert calls[1][0] == "theme"
     assert calls[2] == ("grid_pages", {"count": 0})
@@ -560,6 +565,16 @@ async def test_setup_sends_configuration(
     hass.states.async_set("light.plafond", "off")
     await hass.async_block_till_done()
     assert custom_calls["slot_state"][-1].data == {"page": 1, "slot": 1, "state": 0}
+
+    # An icon that follows the state goes along when it changes
+    hass.states.async_set("cover.rolluik", "open", {"device_class": "shutter"})
+    await hass.async_block_till_done()
+    assert custom_calls["slot"][-1].data["icon"] == icon_char("mdi:window-shutter-open")
+    sent = len(custom_calls["slot"])
+    hass.states.async_set("cover.rolluik", "closed", {"device_class": "shutter"})
+    await hass.async_block_till_done()
+    assert len(custom_calls["slot"]) == sent + 1
+    assert custom_calls["slot"][-1].data["icon"] == icon_char("mdi:window-shutter")
 
     # A profile change is applied live
     store = coordinator.profiles

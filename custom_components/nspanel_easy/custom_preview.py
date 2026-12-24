@@ -27,7 +27,7 @@ from .const import BUTTON_PAGES, CONF_CHIPS, CONF_HOME_VALUES
 from .custom_layout import LayoutError, async_layout
 from .custom_release import CUSTOM_REF
 from .hardware import CONF_HOME_BUTTONS
-from .preview import async_get_preview_data, housing_color
+from .preview import async_get_preview_data, entity_icon, housing_color
 from .preview_pages import glyph_icon, rgb565_hex
 from .settings import is_entity, resolve_weather
 from .utilities import enabled as utilities_enabled
@@ -215,6 +215,10 @@ async def async_render(
         state = hass.states.get(entity)
         return state.attributes.get(attribute) if state else None
 
+    def get_icon(entity: str, own: str) -> str:
+        entities.add(entity)
+        return entity_icon(hass.states.get(entity), size["icon_rules"], own)
+
     def friendly_name(entity: str) -> str:
         state = hass.states.get(entity)
         return state.name if state else ""
@@ -225,7 +229,16 @@ async def async_render(
 
     weather = resolve_weather(settings, sorted(hass.states.async_entity_ids("weather")))
     calls = cf.config_calls(
-        settings, weather, get_state, get_attr, friendly_name, "", panel, decimals, str(panel.get("room") or "")
+        settings,
+        weather,
+        get_state,
+        get_attr,
+        get_icon,
+        friendly_name,
+        "",
+        panel,
+        decimals,
+        str(panel.get("room") or ""),
     )
     colors = {role: rgb565_hex(rgb565(cf.theme(settings)[key])) for role, key in _ROLE_KEYS.items()}
     language = str(settings.get(cf.CONF_LANGUAGE) or "en")

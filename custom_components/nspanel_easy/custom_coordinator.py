@@ -48,6 +48,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         super().__init__(*args, **kwargs)
         self._state_unsub: Callable[[], None] | None = None
         self._slots: dict[str, list[tuple[int, int]]] = {}
+        self._slot_icons: dict[tuple[int, int], str] = {}  # as last sent
         self._config_version = 0
         self._icon_rules: Any = {}
         self._rows: dict[str, list[tuple[int, int, Mapping[str, Any]]]] = {}
@@ -159,11 +160,13 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         weather = s.resolve_weather(cfg, sorted(self.hass.states.async_entity_ids("weather")))
         self._config_version += 1
         relays = panel_entities(self.hass, self.device_id, cfg)
+        self._icon_rules = (await async_get_preview_data(self.hass))["icon_rules"]
         calls = cf.config_calls(
             cfg,
             weather,
             self._state,
             self._get_attr,
+            self._icon,
             self._friendly_name,
             str(self._config_version),
             relays,
@@ -172,7 +175,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         )
         for action, data in calls[:-1]:  # config_done last, after the pages
             await self._call(action, data, 0)
-        self._icon_rules = (await async_get_preview_data(self.hass))["icon_rules"]
+        self._slot_icons = {(d["page"], d["slot"]): d["icon"] for action, d in calls if action == "slot"}
         for action, data in cf.entity_page_calls(cfg, self._icon, self._format, self._friendly_name):
             await self._call(action, data, 0)
         await self._send_weather(cfg, weather)
@@ -485,8 +488,16 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         if entity in self._wake and self._state(entity) in ON_STATES:
             await self._call("wake", {}, 0)  # wake on motion (firmware ADR 0031)
         state = cf.slot_state(entity, self._state)
-        for page, slot in self._slots.get(entity, []):
-            await self._call("slot_state", {"page": page, "slot": slot, "state": state}, 0)
+        if slots := self._slots.get(entity):
+            calls = cf.slot_calls(self.settings, self._state, self._icon, self._friendly_name)
+            sent = {(data["page"], data["slot"]): data for action, data in calls if action == "slot"}
+            for page, slot in slots:
+                data = sent[page, slot]
+                if data["icon"] != self._slot_icons.get((page, slot)):  # such as a cover that opened
+                    self._slot_icons[page, slot] = data["icon"]
+                    await self._call("slot", data, 0)
+                else:
+                    await self._call("slot_state", {"page": page, "slot": slot, "state": state}, 0)
         if home_text:
             for action, data in cf.home_text_calls(self.settings, weather, self._state, self._get_attr):
                 await self._call(action, data, 0)
@@ -512,6 +523,6 @@ class CustomPanelCoordinator(NSPanelCoordinator):
                 await self._call(*cf.utility_call(index, group, cfg, self._state, self._get_attr, self._decimals), 0)
         if home:
             relays = panel_entities(self.hass, self.device_id, self.settings)
-            calls = cf.home_calls(self.settings, self._state, self._get_attr, self._decimals, relays)
+            calls = cf.home_calls(self.settings, self._state, self._get_attr, self._icon, self._decimals, relays)
             for action, data in calls:
                 await self._call(action, data, 0)

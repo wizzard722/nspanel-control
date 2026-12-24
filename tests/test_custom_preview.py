@@ -86,6 +86,22 @@ async def test_home(hass: HomeAssistant, layout: None) -> None:
     assert "b_more" not in items
 
 
+async def test_icons_without_an_own_icon(hass: HomeAssistant, layout: None) -> None:
+    """Entities without an icon attribute get the icon of their kind, not "!" or "?"."""
+    hass.states.async_set("switch.airco", "on")
+    hass.states.async_set("light.bureau", "on")
+    hass.states.async_set("light.odd", "on", {"icon": "mdi:not-in-the-font"})
+    settings = {
+        "chips": [{"entity": "switch.airco"}],
+        "home_values": [{"entity": "light.bureau"}],
+        "button_pages": [{"buttons": [{"entity": "light.bureau"}, {"entity": "light.odd"}]}],
+    }
+    home = await _items(hass, settings)
+    assert (home["c1"]["icon"], home["v1i"]["icon"]) == ("mdi:light-switch", "mdi:lightbulb")
+    grid = await _items(hass, settings, "buttonpage01")
+    assert (grid["gs1i"]["icon"], grid["gs2i"]["icon"]) == ("mdi:lightbulb", "mdi:help-circle-outline")
+
+
 async def test_home_bars_theme_and_grid_button(hass: HomeAssistant, layout: None) -> None:
     hass.states.async_set("light.hal", "on")
     hass.states.async_set("sensor.wifi", "WIFI:x")

@@ -4608,7 +4608,7 @@ class NSPanelEasyEditor extends HTMLElement {
       if (pg.id === "home") {
         if (name === "qr" || name === "alarm") {
           id = name;
-          empty = name === "alarm" ? !(this._draft.custom_alarm_button && this._draft.custom_alarm_entity) : !r.items.some((i) => i.name === name);
+          empty = !r.items.some((i) => i.name === name);
         } else {
           const drawn = r.items.find((i) => i.name === name);
           const value = drawn?.card?.startsWith("home_value_") ? Number(drawn.card.slice(-1)) - 1 : r.sketch && drawn ? Number(name.slice(1)) - 1 : null;
@@ -4626,9 +4626,10 @@ class NSPanelEasyEditor extends HTMLElement {
       const on = this._slot === id;
       const number = typeof id === "number";
       const label = number ? (empty ? this._t("x_empty_place", { n: id + 1 }) : `${list[id]?.name || this._name(list[id]?.entity)}, ${this._t("x_place", { n: id + 1 })}`) : this._t(`x_slot_${id}`);
-      const word = empty && !number ? `<text x="${x + w / 2 + 12}" y="${y + h / 2}" font-size="15" text-anchor="middle" dominant-baseline="central">${esc(this._t(`x_short_${id}`))}</text>` : "";
-      const cx = word ? x + 24 : x + w / 2;
-      const cy = y + h / 2;
+      const half = w < 100; // the alarm and the QR code share one place
+      const word = empty && !number ? `<text x="${x + w / 2 + (half ? 0 : 12)}" y="${y + h / 2 + (half ? 14 : 0)}" font-size="${half ? 13 : 15}" text-anchor="middle" dominant-baseline="central">${esc(this._t(`x_short_${id}`))}</text>` : "";
+      const cx = word && !half ? x + 24 : x + w / 2;
+      const cy = y + h / 2 - (word && half ? 9 : 0);
       return `<g class="x-place ${empty ? "empty" : "full"} ${on ? "on" : ""}" role="button" tabindex="0" aria-label="${esc(label)}" aria-pressed="${on}" data-x="slot" data-v="${id}">
         <rect x="${x + 1}" y="${y + 1}" width="${w - 2}" height="${h - 2}" rx="9" />${empty ? `<path d="M${cx - 9} ${cy}h18M${cx} ${cy - 9}v18" />${word}` : ""}</g>`;
     });

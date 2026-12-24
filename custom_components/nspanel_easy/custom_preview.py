@@ -167,6 +167,7 @@ SAVER_PICTURE_MIN = 10
 
 # The bar in the button of a dimmable lamp (ADR 0040): on a dark and on a light theme
 DIM_BAR_DARK, DIM_BAR_LIGHT = [127, 102, 60], [251, 209, 101]
+HALF_BUTTON = 63  # the width of the alarm and the QR code button on home when both are there
 DIM_BAR_MIN = 4  # pixels, so that 1% shows
 RETRY_S = 60  # after a failed download; the page asks every 2 seconds
 
@@ -312,12 +313,22 @@ def drawable(settings: Mapping[str, Any], page: str) -> bool:
     return page in editor_pages(settings) or page.removesuffix(SECOND) in GRIDS
 
 
-def places(layout: Mapping[str, Any], page: str) -> dict[str, list[int]]:
-    """Where the person can put something on a page, empty or not: name of the part -> x, y, w, h (ADR 0045)."""
+def _button_places(place: Any, count: int) -> list[list[int]]:
+    """The place on home for the alarm and the QR code button: one has all of it, two have a half each."""
+    x, y, w, h = place
+    return [[x, y, w, h]] if count < 2 else [[x, y, HALF_BUTTON, h], [x + w - HALF_BUTTON, y, HALF_BUTTON, h]]
+
+
+def places(layout: Mapping[str, Any], page: str, buttons: Sequence[str] = ()) -> dict[str, list[int]]:
+    """Where the person can put something on a page, empty or not: name of the part -> x, y, w, h (ADR 0045).
+
+    ``buttons``: those that share the last place on home.
+    """
     tiles = layout.get("tiles") or {}
     if page == "home":
         found = {f"v{number}": tile for number, tile in enumerate(tiles.get("home", []), start=1)}
-        return found | {name: tiles[name] for name in ("qr", "alarm") if name in tiles}
+        shared = _button_places(tiles["qr"], len(buttons)) if "qr" in tiles else []
+        return found | dict(zip(buttons, shared, strict=False))
     if page.removesuffix(SECOND) not in GRIDS:
         return {}
     slots = cf.CUSTOM_GRID_SLOTS if GRIDS[page.removesuffix(SECOND)] else cf.CUSTOM_HOME_SLOTS
@@ -506,16 +517,13 @@ class _Screen:
 
     def home_buttons(self, buttons: Sequence[tuple[str, str, int, str]]) -> None:
         """The buttons for the alarm and the QR code page: one with its name, or both as an icon in half the place."""
-        place: Any = self.tiles["qr"]  # one tile, not a list of them
-        x, y, w, h = place
-        for name, icon, color, label in buttons:
-            if both := len(buttons) > 1:
-                w = 63
-            self.box(name, (x, y, w, h), 8, self.color["tile"], self.color["nav"])
+        both = len(buttons) > 1
+        shared = _button_places(self.tiles["qr"], len(buttons))
+        for place, (name, icon, color, label) in zip(shared, buttons, strict=False):
+            self.box(name, place, 8, self.color["tile"], self.color["nav"])
             self.comps |= {f"{name}_{part}": {**self.comps[f"qr_{part}"], "name": f"{name}_{part}"} for part in PARTS}
             if both:
-                self.comps[f"{name}_icon"] |= {"x": x + 14, "y": y + 13, "w": 34, "h": 34}
-                x += 71
+                self.comps[f"{name}_icon"] |= {"x": place[0] + 14, "y": place[1] + 13, "w": 34, "h": 34}
             self.text(f"{name}_icon", icon, color)
             if not both:
                 self.text(f"{name}_label", label)
@@ -913,6 +921,7 @@ async def async_render(
     shown = ring.index(page) if page in ring else -1
     total = len(ring)
     tiles: list[int] = []
+    shown_buttons = ["qr"] if _before(panel, ALARM_BUTTON_VERSION) else ["alarm", "qr"]
     bluetooth = panel.get("bluetooth") and not _before(panel, BLUETOOTH_ICON_VERSION)
     outdoor = str(settings.get("outdoor_temp_entity") or "") or weather
     indoor = str(settings.get("indoor_temp_entity") or "") or str(panel.get("temperature") or "")
@@ -1047,6 +1056,8 @@ async def async_render(
                 icon = button["icon"] or icon_char("mdi:qrcode")
                 openers.append(("qr", icon, screen.color["text"], button["label"]))
             screen.home_buttons(openers)
+            # Without a button both can be added; next to one the other is added from the list of fixed places
+            shown_buttons = [opener[0] for opener in openers] or shown_buttons
             screen.top(panel_state["texts"].get("room", ""), total, shown, len(panel_state["chips"]))
         else:
             number = GRIDS[page.removesuffix(SECOND)]
@@ -1083,6 +1094,6 @@ async def async_render(
         "housing": housing_color(settings),
         "font": "Inter",
         "items": items,
-        "places": places(layout, page),
+        "places": places(layout, page, shown_buttons),
         "entities": sorted(e for e in entities if is_entity(e)),
     }

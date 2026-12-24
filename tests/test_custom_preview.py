@@ -614,10 +614,11 @@ async def test_background_picture(hass: HomeAssistant, aioclient_mock: AiohttpCl
 async def test_places(hass: HomeAssistant, layout: None) -> None:
     """Where the settings page lets a person put something, empty places included (ADR 0045)."""
 
-    async def names(page: str) -> list[str]:
-        return list((await cp.async_render(hass, {}, page, NOW))["places"])
+    async def names(page: str, **panel: Any) -> list[str]:
+        return list((await cp.async_render(hass, {}, page, NOW, panel))["places"])
 
-    assert await names("home") == ["v1", "v2", "v3", "v4", "v5", "qr"]  # an alarm button once the layout has it
+    assert await names("home") == ["v1", "v2", "v3", "v4", "v5", "alarm", "qr"]
+    assert await names("home", firmware=(0, 13, 21)) == ["v1", "v2", "v3", "v4", "v5", "qr"]  # no alarm button yet
     assert await names("buttonpage01") == ["g1", "g2", "g3", "g4", "g5", "g6"]
     assert await names("buttonpage01-2") == ["g1", "g2"]
     assert await names("homebuttons-2") == ["g1"]
@@ -672,12 +673,15 @@ async def test_alarm_button(hass: HomeAssistant, layout: None) -> None:
     assert cp.live_pages(settings) == ["home"] and "alarm" in cp.editor_pages(settings)
     old = await _items(hass, settings, firmware=(0, 13, 21))
     assert "alarm" not in old and "dots" in old
+    assert (await cp.async_render(hass, settings, "home", NOW))["places"]["alarm"] == [298, 179, 134, 59]
     # With the button for the QR code: both are an icon in half the place
     settings["qrcode"] = {"title": "Guests", "value": "WIFI:S:guest;;", "home_button": True}
     items = await _items(hass, settings)
     assert [(items[n]["x"], items[n]["w"], items[f"{n}_icon"]["x"]) for n in ("alarm", "qr")] == [
         *((298, 63, 312), (369, 63, 383)),
     ]
+    places = (await cp.async_render(hass, settings, "home", NOW))["places"]
+    assert (places["alarm"], places["qr"]) == ([298, 179, 63, 59], [369, 179, 63, 59])
     assert not {"alarm_label", "qr_label"} & set(items)
 
 

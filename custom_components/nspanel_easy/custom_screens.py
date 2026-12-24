@@ -28,6 +28,7 @@ CLIMATE_PAGE, MEDIA_PAGE = "37", "39"  # their numbers in the page event
 CLIMATE_MODES = 4
 CLIMATE_ROWS = 3
 SECURE_COLOR = [111, 211, 154]  # the mockups' green: a door that is closed, a lock that is locked
+SECURE_COLOR_LIGHT = [38, 112, 70]  # the same on a light theme, where the mockups' green is hard to read
 _CLOSED_CLASSES = ("door", "garage_door", "opening", "window", "lock")
 
 WORDS: dict[str, dict[str, str]] = {
@@ -149,6 +150,7 @@ def home_value_label_calls(
 ) -> list[cf.Call]:
     """The name above each value on home, and the value's colour: its own, green when closed or locked, else -1."""
     calls: list[cf.Call] = []
+    secure_color = SECURE_COLOR_LIGHT if sum(cf.theme(settings)["tile"]) > 384 else SECURE_COLOR
     for index in range(1, len(settings.get(CONF_HOME_VALUES) or []) + 1):
         if not (value := cf.home_value(settings, index)):
             continue
@@ -157,7 +159,7 @@ def home_value_label_calls(
         secure = state == "locked" or (state == "off" and get_attr(entity, "device_class") in _CLOSED_CLASSES)
         own = value.get("label_color")
         if own is None or own == DEFAULT_COLOR:  # the profile page fills in this one
-            own = SECURE_COLOR if secure else None
+            own = secure_color if secure else None
         label = str(value.get("name") or friendly_name(entity) or entity)
         calls.append(
             ("home_value_label", {"index": index, "label": label, "color": rgb565(own) if own is not None else -1})

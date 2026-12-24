@@ -85,6 +85,10 @@ def test_home_value_labels() -> None:
         {"index": 2, "label": "Power", "color": -1},
         {"index": 4, "label": "lock.door", "color": rgb565([1, 2, 3])},
     ]
+    # A darker green on a light theme, also one with own colours
+    light = {"home_values": values, "custom_theme": {"base": "dunes", "accent": [1, 2, 3]}}
+    calls = cs.home_value_label_calls(light, states.get, lambda _e, _n: "door", str)
+    assert calls[0][1]["color"] == rgb565(cs.SECURE_COLOR_LIGHT)
 
 
 def test_status() -> None:

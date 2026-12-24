@@ -468,8 +468,8 @@ async def test_preview_of_a_shared_profile(
 
 async def test_background_picture(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
     """A theme with a picture: only when the display file has it, and only on the pages that show it."""
-    pages = [{**p, "background": True} if p["name"] == "home" else p for p in LAYOUT["pages"]]
-    aioclient_mock.get(URL, json={**LAYOUT, "pages": pages, "backgrounds": ["dunes"]})
+    backgrounds = [name for name in LAYOUT["backgrounds"] if name != "polder"]
+    aioclient_mock.get(URL, json={**LAYOUT, "backgrounds": backgrounds})
 
     async def picture(theme: str, page: str = "home") -> str | None:
         result = await cp.async_render(hass, {"custom_theme": theme}, page, NOW)
@@ -480,4 +480,5 @@ async def test_background_picture(hass: HomeAssistant, aioclient_mock: AiohttpCl
     assert await picture("dunes") == "/nspanel_easy/frontend/pictures/background-dunes.png"
     assert await picture("polder") is None
     assert await picture("linen") is None
-    assert await picture("dunes", "buttonpage01") is None
+    assert await picture("dunes", "buttonpage01") == await picture("dunes")
+    assert await picture("dunes", "climate") is None

@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from . import custom_alarm as ca
 from . import utilities as ut
 from .const import (
     BUTTON_PAGES,
@@ -233,14 +234,25 @@ def theme_call(settings: Mapping[str, Any]) -> Call:
     return ("theme", data)
 
 
-def settings_call(settings: Mapping[str, Any], relays: Mapping[str, str] | None = None) -> Call:
-    """The settings action. A hardware button switches its relay itself when it has no entity or its own relay."""
+def _night_brightness(settings: Mapping[str, Any]) -> int:
+    return int(settings.get(CONF_NIGHT_BRIGHTNESS, 20) or 20)
+
+
+def settings_call(
+    settings: Mapping[str, Any], relays: Mapping[str, str] | None = None, get_state: StateGetter = lambda _e: None
+) -> Call:
+    """The settings action. A hardware button switches its relay itself when it has no entity or its own relay.
+
+    While the alarm dims the screen, the day brightness is the night brightness: a `night` window cannot cover all 24
+    hours (the firmware limits it to 23:59, exclusive).
+    """
     hw = hardware_settings(settings)
     relays = relays or {}
     relays_local = {
         side: str((hw.get(side) or {}).get("entity") or "") in ("", relays.get(relay, "-"))
         for side, relay in (("left", "relay1"), ("right", "relay2"))
     }
+    day = int(settings.get(CONF_BRIGHTNESS, 100) or 100)
     return (
         "settings",
         {
@@ -248,7 +260,7 @@ def settings_call(settings: Mapping[str, Any], relays: Mapping[str, str] | None 
             "date_format": str(settings.get("date_format") or "%A %e %B"),
             "language": str(settings.get(CONF_LANGUAGE) or "en"),
             "sleep_s": int(settings.get(CONF_SLEEP_S, 60) or 0),
-            "brightness": int(settings.get(CONF_BRIGHTNESS, 100) or 100),
+            "brightness": _night_brightness(settings) if ca.dims(settings, get_state) else day,
             "relay1_local": relays_local["left"],
             "relay2_local": relays_local["right"],
             "home_after_s": int(settings.get(CONF_HOME_AFTER_S, 60) or 0),
@@ -740,7 +752,7 @@ def night_call(settings: Mapping[str, Any]) -> Call:
     return (
         "night",
         {
-            "brightness": int(settings.get(CONF_NIGHT_BRIGHTNESS, 20) or 20),
+            "brightness": _night_brightness(settings),
             "from_min": _minutes(settings.get(CONF_NIGHT_FROM)),
             "to_min": _minutes(settings.get(CONF_NIGHT_TO)),
         },
@@ -776,7 +788,7 @@ def config_calls(
 ) -> list[Call]:
     """Everything the panel needs after it starts, ending with config_done."""
     return [
-        settings_call(settings, relays),
+        settings_call(settings, relays, get_state),
         theme_call(settings),
         ("grid_pages", {"count": grid_page_count(settings)}),
         *slot_calls(settings, get_state, get_icon, friendly_name),

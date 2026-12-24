@@ -48,7 +48,9 @@ integration speaks only the NSPanel Easy contract.
   and highest value), gaps filled, with highest, lowest and mean formatted as the value; `graph_now` follows the
   value while the page is open. Any other tap on a home value opens its details page.
 - Screen (firmware ADR 0031): `custom_night_brightness`, `custom_night_from` and `custom_night_to` map to `night`
-  (the panel switches by itself); the existing wake-up sensors call `wake` when one turns on. Child lock and
+  (the panel switches by itself). With `custom_night_alarm` the night brightness also applies while the chosen alarm is
+  `armed_home`: the driver then sends it as the day brightness in `settings`, because a `night` window cannot cover all
+  24 hours. The existing wake-up sensors call `wake` when one turns on. Child lock and
   cleaning mode are entities of the panel itself (a switch and a button), so they need no driver.
 - Timer, thermostat and alarm (firmware ADR 0032-0034): `custom_timer` maps to `timer_page`, timer events are
   logged; `custom_thermostat_relay` and `custom_temp_offset` map to `thermostat` and `calibration`;

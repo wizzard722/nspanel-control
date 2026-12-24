@@ -76,6 +76,49 @@ def test_feature_calls() -> None:
     ]
 
 
+def test_dims() -> None:
+    house = {"custom_alarm_entity": "alarm_control_panel.house"}
+    on = {**house, "custom_night_alarm": True, "custom_brightness": 90, "custom_night_brightness": 15}
+    for settings, state, brightness in (
+        (on, "armed_home", 15),
+        (on, "armed_away", 90),
+        (on, "disarmed", 90),
+        (on, "triggered", 90),
+        (on, None, 90),
+        ({**on, "custom_night_alarm": False}, "armed_home", 90),
+        ({**on, "custom_alarm_entity": ""}, "armed_home", 90),
+    ):
+        assert cf.settings_call(settings, None, lambda _e, s=state: s)[1]["brightness"] == brightness
+
+
+async def test_screen_dims_while_armed_home(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    panel_device: dr.DeviceEntry,
+    custom_calls: dict[str, list[ServiceCall]],
+    hass_storage_profiles: Any,
+) -> None:
+    from .conftest import PREFIX
+
+    for action in ALARM_ACTIONS:
+        async_mock_service(hass, "esphome", f"{PREFIX}_{action}")
+    dr.async_get(hass).async_update_device(panel_device.id, model=cf.CUSTOM_MODEL, sw_version="0.1.0")
+    alarm = "alarm_control_panel.house"
+    hass.states.async_set(alarm, "armed_home")
+    store = await async_get_profile_store(hass)
+    await store.async_update_settings("p1", {"custom_alarm_entity": alarm, "custom_night_alarm": True})
+    await _setup(hass, config_entry)
+    assert custom_calls["settings"][-1].data["brightness"] == 20
+    sent = len(custom_calls["settings"])
+    hass.states.async_set(alarm, "unavailable")
+    await hass.async_block_till_done()
+    assert len(custom_calls["settings"]) == sent
+    for state, brightness in (("disarmed", 100), ("armed_home", 20), ("triggered", 100)):
+        hass.states.async_set(alarm, state)
+        await hass.async_block_till_done()
+        assert custom_calls["settings"][-1].data["brightness"] == brightness
+
+
 ALARM_ACTIONS = ("alarm", "alarm_open", "countdown", "countdown_cancel", "timer_page", "thermostat", "calibration")
 
 

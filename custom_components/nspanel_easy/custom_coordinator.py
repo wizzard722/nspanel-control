@@ -537,6 +537,10 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             await self._call(*cf.qrcode_call(cfg, self._qr_value(cfg)), 0)
         if entity == ca.alarm_entity(cfg):
             await self._call(*self._alarm_call(entity), 0)
+            # An unavailable alarm keeps the brightness, so a restart at night does not light up the room.
+            if cfg.get(ca.CONF_NIGHT_ALARM) and self._state(entity) not in (None, *cf.UNAVAILABLE):
+                relays = panel_entities(self.hass, self.device_id, cfg)
+                await self._call(*cf.settings_call(cfg, relays, self._state), 0)
             if (countdown := ca.countdown_call(self._state(entity), cfg, self._language())) is not None:
                 await self._call(*countdown, 0)
             if self._state(entity) == "triggered":

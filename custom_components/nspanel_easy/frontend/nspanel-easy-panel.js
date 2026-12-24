@@ -2192,6 +2192,7 @@ Object.assign(TEXTS.en, {
   f_custom_night_brightness: "Brightness at night",
   f_custom_night_from: "Night from (same as until = no night)",
   f_custom_night_to: "Night until",
+  f_custom_night_alarm: "Also night brightness while the alarm is Armed home (choose the alarm below)",
   f_custom_timer: "Kitchen timer page",
   f_custom_thermostat_relay: "Thermostat on the panel switches",
   o_thermo_none: "Nothing (no thermostat)",
@@ -2501,6 +2502,7 @@ Object.assign(TEXTS.nl, {
   f_custom_night_brightness: "Helderheid 's nachts",
   f_custom_night_from: "Nacht vanaf (gelijk aan tot = geen nacht)",
   f_custom_night_to: "Nacht tot",
+  f_custom_night_alarm: "Ook dimmen als het alarm op Armed Home staat (kies hieronder het alarm)",
   f_custom_timer: "Kookwekkerpagina",
   f_custom_thermostat_relay: "Thermostaat op het paneel schakelt",
   o_thermo_none: "Niets (geen thermostaat)",
@@ -3206,7 +3208,7 @@ const CARDS = [
     id: "custom",
     icon: "mdi:palette-swatch-outline",
     tone: "info",
-    keys: ["custom_theme", "custom_language", "custom_sleep_s", "custom_brightness", "custom_home_after_s", "custom_idle_s", "custom_night_brightness", "custom_night_from", "custom_night_to", "custom_timer", "custom_thermostat_relay", "custom_temp_offset", "custom_alarm_entity", "custom_alarm_exit_s", "custom_alarm_entry_s"],
+    keys: ["custom_theme", "custom_language", "custom_sleep_s", "custom_brightness", "custom_home_after_s", "custom_idle_s", "custom_night_brightness", "custom_night_from", "custom_night_to", "custom_night_alarm", "custom_timer", "custom_thermostat_relay", "custom_temp_offset", "custom_alarm_entity", "custom_alarm_exit_s", "custom_alarm_entry_s"],
     fields: [
       {
         key: "custom_theme",
@@ -3229,6 +3231,7 @@ const CARDS = [
       { ...plain("custom_night_brightness", { number: { min: 1, max: 100, mode: "slider", unit_of_measurement: "%" } }), get: (s) => s.custom_night_brightness ?? 20 },
       { ...plain("custom_night_from", { time: {} }), get: (s) => s.custom_night_from || "00:00" },
       { ...plain("custom_night_to", { time: {} }), get: (s) => s.custom_night_to || "00:00" },
+      { ...plain("custom_night_alarm", { boolean: {} }), get: (s) => !!s.custom_night_alarm },
       { ...plain("custom_timer", { boolean: {} }), get: (s) => !!s.custom_timer },
       {
         key: "custom_thermostat_relay",

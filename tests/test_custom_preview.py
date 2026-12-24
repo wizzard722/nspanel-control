@@ -465,14 +465,14 @@ async def test_live_offline_and_no_layout(
     freezer: FrozenDateTimeFactory,
 ) -> None:
     aioclient_mock.get(URL, status=500)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
     client = await hass_ws_client(hass)
 
     async def ask(kind: str = "panel/live", **data: Any) -> dict[str, Any]:
         await client.send_json_auto_id({"type": f"{DOMAIN}/{kind}", "entry_id": config_entry.entry_id, **data})
         return await client.receive_json()
 
-    assert await hass.config_entries.async_setup(config_entry.entry_id)
-    await hass.async_block_till_done()
     assert (await ask())["result"]["error"] == "layout"
     # The page asks every 2 seconds: GitHub is not asked again within a minute.
     assert (await ask())["result"]["error"] == "layout"
@@ -504,6 +504,8 @@ async def test_preview_of_a_shared_profile(
         name="Dev",
         model=CUSTOM_MODEL,
     )
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
     client = await hass_ws_client(hass)
 
     async def render(page: str = "home", profile: str = "p1", **data: Any) -> dict[str, Any]:
@@ -512,8 +514,6 @@ async def test_preview_of_a_shared_profile(
         )
         return (await client.receive_json())["result"]
 
-    assert await hass.config_entries.async_setup(config_entry.entry_id)
-    await hass.async_block_till_done()
     only_easy = await render(firmware="custom")
     assert (only_easy["firmware"], only_easy["firmwares"]) == ("easy", ["easy"])
 

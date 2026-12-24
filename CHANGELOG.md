@@ -1,10 +1,11 @@
 # Changelog
 
-## Unreleased
+## v0.33.0 – Dim with the alarm
 
 **New**
-- Custom firmware: the screen can also take its night brightness while the alarm is *Armed home*, whatever the time. The
-  switch is in the *Custom firmware* card, below the night times, and uses the alarm chosen in that card.
+- Custom firmware: the screen can also take its night brightness while the alarm is *Armed home* or *Armed
+  night*, whatever the time. The switch is in the *Custom firmware* card, below the night times, and uses the alarm
+  chosen in that card.
 
 **Changed**
 - Custom firmware: a panel goes back to the home page by itself after 60 seconds without a touch, instead of never. The

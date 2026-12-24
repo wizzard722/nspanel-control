@@ -81,6 +81,7 @@ def test_dims() -> None:
     on = {**house, "custom_night_alarm": True, "custom_brightness": 90, "custom_night_brightness": 15}
     for settings, state, brightness in (
         (on, "armed_home", 15),
+        (on, "armed_night", 15),
         (on, "armed_away", 90),
         (on, "disarmed", 90),
         (on, "triggered", 90),

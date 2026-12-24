@@ -8,7 +8,7 @@
  * and the profile, panel, preview and diagnostics commands listed in the README.
  */
 
-const VERSION = "0.32.0";
+const VERSION = "0.33.0";
 // NSPanel Easy documentation of each add-on (upstream docs site).
 const UPSTREAM_DOCS = "https://edwardtfn.github.io/NSPanel-Easy/";
 const ADDON_DOCS = {
@@ -2192,7 +2192,7 @@ Object.assign(TEXTS.en, {
   f_custom_night_brightness: "Brightness at night",
   f_custom_night_from: "Night from (same as until = no night)",
   f_custom_night_to: "Night until",
-  f_custom_night_alarm: "Also night brightness while the alarm is Armed home (choose the alarm below)",
+  f_custom_night_alarm: "Also night brightness while the alarm is Armed home or Armed night (choose the alarm below)",
   f_custom_timer: "Kitchen timer page",
   f_custom_thermostat_relay: "Thermostat on the panel switches",
   o_thermo_none: "Nothing (no thermostat)",
@@ -2502,7 +2502,7 @@ Object.assign(TEXTS.nl, {
   f_custom_night_brightness: "Helderheid 's nachts",
   f_custom_night_from: "Nacht vanaf (gelijk aan tot = geen nacht)",
   f_custom_night_to: "Nacht tot",
-  f_custom_night_alarm: "Ook dimmen als het alarm op Armed Home staat (kies hieronder het alarm)",
+  f_custom_night_alarm: "Ook dimmen als het alarm op Armed Home of Armed Night staat (kies hieronder het alarm)",
   f_custom_timer: "Kookwekkerpagina",
   f_custom_thermostat_relay: "Thermostaat op het paneel schakelt",
   o_thermo_none: "Niets (geen thermostaat)",

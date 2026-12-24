@@ -67,6 +67,7 @@ PAGE_NAMES = {
     "37": "climate",
     "38": "diagnostics",
     "39": "media",
+    "41": "stopwatch",
 }
 
 # layout.json has no text alignment (the generator's "xcen").

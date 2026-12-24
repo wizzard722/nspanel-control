@@ -8,7 +8,7 @@
  * and the profile, panel, preview and diagnostics commands listed in the README.
  */
 
-const VERSION = "0.32.0";
+const VERSION = "0.33.0";
 // NSPanel Easy documentation of each add-on (upstream docs site).
 const UPSTREAM_DOCS = "https://edwardtfn.github.io/NSPanel-Easy/";
 const ADDON_DOCS = {
@@ -182,6 +182,7 @@ const TEXTS = {
     live_p_details: "Details",
     live_p_graph: "Graph",
     live_p_timer: "Kitchen timer",
+    live_p_stopwatch: "Stopwatch",
     live_p_countdown: "Countdown",
     live_p_thermostat: "Thermostat",
     live_p_diagnostics: "Diagnostics",
@@ -352,6 +353,7 @@ const TEXTS = {
     live_p_details: "Details",
     live_p_graph: "Grafiek",
     live_p_timer: "Kookwekker",
+    live_p_stopwatch: "Stopwatch",
     live_p_countdown: "Aftellen",
     live_p_thermostat: "Thermostaat",
     live_p_diagnostics: "Diagnose",
@@ -840,7 +842,7 @@ class NSPanelEasyPanel extends HTMLElement {
     if (page.startsWith("buttonpage")) return this._t("live_p_buttons", { n: Number(page.slice(10, 12)) }) + (page.endsWith("-2") ? " (7-8)" : "");
     if (page.startsWith("entitypage")) return this._t("live_p_entities", { n });
     if (page.startsWith("weather")) return this._t("live_p_weather", { n });
-    if (["utilities", "qrcode", "screensaver", "climate", "media", "light", "cover", "fan", "switch", "media_player", "alarm", "boot", "notification", "details", "graph", "timer", "countdown", "thermostat", "diagnostics"].includes(page)) {
+    if (["utilities", "qrcode", "screensaver", "climate", "media", "light", "cover", "fan", "switch", "media_player", "alarm", "boot", "notification", "details", "graph", "timer", "stopwatch", "countdown", "thermostat", "diagnostics"].includes(page)) {
       return this._t(`live_p_${page}`);
     }
     return page;
@@ -2208,7 +2210,9 @@ Object.assign(TEXTS.en, {
   f_custom_night_brightness: "Brightness at night",
   f_custom_night_from: "Night from (same as until = no night)",
   f_custom_night_to: "Night until",
+  f_custom_night_alarm: "Also night brightness while the alarm is Armed home or Armed night (choose the alarm below)",
   f_custom_timer: "Kitchen timer page",
+  f_custom_stopwatch: "Stopwatch page (firmware 0.13.0)",
   f_custom_thermostat_relay: "Thermostat on the panel switches",
   o_thermo_none: "Nothing (no thermostat)",
   o_thermo_relay1: "Relay 1",
@@ -2521,7 +2525,9 @@ Object.assign(TEXTS.nl, {
   f_custom_night_brightness: "Helderheid 's nachts",
   f_custom_night_from: "Nacht vanaf (gelijk aan tot = geen nacht)",
   f_custom_night_to: "Nacht tot",
+  f_custom_night_alarm: "Ook dimmen als het alarm op Armed Home of Armed Night staat (kies hieronder het alarm)",
   f_custom_timer: "Kookwekkerpagina",
+  f_custom_stopwatch: "Stopwatchpagina (firmware 0.13.0)",
   f_custom_thermostat_relay: "Thermostaat op het paneel schakelt",
   o_thermo_none: "Niets (geen thermostaat)",
   o_thermo_relay1: "Relais 1",
@@ -3231,7 +3237,7 @@ const CARDS = [
     id: "custom",
     icon: "mdi:palette-swatch-outline",
     tone: "info",
-    keys: ["custom_theme", "custom_language", "custom_sleep_s", "custom_brightness", "custom_home_after_s", "custom_idle_s", "custom_night_brightness", "custom_night_from", "custom_night_to", "custom_timer", "custom_thermostat_relay", "custom_temp_offset", "custom_media_entity", "custom_alarm_entity", "custom_alarm_exit_s", "custom_alarm_entry_s"],
+    keys: ["custom_theme", "custom_language", "custom_sleep_s", "custom_brightness", "custom_home_after_s", "custom_idle_s", "custom_night_brightness", "custom_night_from", "custom_night_to", "custom_night_alarm", "custom_timer", "custom_stopwatch", "custom_thermostat_relay", "custom_temp_offset", "custom_media_entity", "custom_alarm_entity", "custom_alarm_exit_s", "custom_alarm_entry_s"],
     fields: [
       {
         key: "custom_theme",
@@ -3254,7 +3260,9 @@ const CARDS = [
       { ...plain("custom_night_brightness", { number: { min: 1, max: 100, mode: "slider", unit_of_measurement: "%" } }), get: (s) => s.custom_night_brightness ?? 20 },
       { ...plain("custom_night_from", { time: {} }), get: (s) => s.custom_night_from || "00:00" },
       { ...plain("custom_night_to", { time: {} }), get: (s) => s.custom_night_to || "00:00" },
+      { ...plain("custom_night_alarm", { boolean: {} }), get: (s) => !!s.custom_night_alarm },
       { ...plain("custom_timer", { boolean: {} }), get: (s) => !!s.custom_timer },
+      { ...plain("custom_stopwatch", { boolean: {} }), get: (s) => !!s.custom_stopwatch },
       {
         key: "custom_thermostat_relay",
         selector: { select: { options: ["0", "1", "2"], mode: "dropdown" } },

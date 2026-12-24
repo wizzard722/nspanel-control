@@ -11,6 +11,7 @@ import math
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from . import custom_alarm as ca
 from . import utilities as ut
 from .const import (
     BUTTON_PAGES,
@@ -44,6 +45,7 @@ CONF_NIGHT_BRIGHTNESS = "custom_night_brightness"
 CONF_NIGHT_FROM = "custom_night_from"  # "HH:MM"; equal to custom_night_to (or unset) = no night brightness
 CONF_NIGHT_TO = "custom_night_to"
 CONF_TIMER = "custom_timer"  # kitchen timer page in the page ring
+CONF_STOPWATCH = "custom_stopwatch"  # stopwatch page in the page ring (firmware 0.13.0)
 CONF_THERMOSTAT_RELAY = "custom_thermostat_relay"  # 0 = no thermostat on the panel, 1 or 2 = its relay
 CONF_TEMP_OFFSET = "custom_temp_offset"
 CONF_IDLE_S = "custom_idle_s"  # clock screensaver after this many seconds without a touch (0 = off)
@@ -248,14 +250,28 @@ def theme_call(settings: Mapping[str, Any]) -> Call:
     return ("theme", data)
 
 
-def settings_call(settings: Mapping[str, Any], relays: Mapping[str, str] | None = None, tiles: bool = False) -> Call:
-    """The settings action. A hardware button switches its relay itself when it has no entity or its own relay."""
+def _night_brightness(settings: Mapping[str, Any]) -> int:
+    return int(settings.get(CONF_NIGHT_BRIGHTNESS, 20) or 20)
+
+
+def settings_call(
+    settings: Mapping[str, Any],
+    relays: Mapping[str, str] | None = None,
+    get_state: StateGetter = lambda _e: None,
+    tiles: bool = False,
+) -> Call:
+    """The settings action. A hardware button switches its relay itself when it has no entity or its own relay.
+
+    While the alarm dims the screen, the day brightness is the night brightness: a `night` window cannot cover all 24
+    hours (the firmware limits it to 23:59, exclusive).
+    """
     hw = hardware_settings(settings)
     relays = relays or {}
     relays_local = {
         side: str((hw.get(side) or {}).get("entity") or "") in ("", relays.get(relay, "-"))
         for side, relay in (("left", "relay1"), ("right", "relay2"))
     }
+    day = int(settings.get(CONF_BRIGHTNESS, 100) or 100)
     return (
         "settings",
         {
@@ -263,7 +279,7 @@ def settings_call(settings: Mapping[str, Any], relays: Mapping[str, str] | None 
             "date_format": str(settings.get("date_format") or "%A %e %B"),
             "language": str(settings.get(CONF_LANGUAGE) or "en"),
             "sleep_s": int(settings.get(CONF_SLEEP_S, 60) or 0),
-            "brightness": int(settings.get(CONF_BRIGHTNESS, 100) or 100),
+            "brightness": _night_brightness(settings) if ca.dims(settings, get_state) else day,
             "relay1_local": relays_local["left"],
             "relay2_local": relays_local["right"],
             "home_after_s": int(settings.get(CONF_HOME_AFTER_S, 60) or 0),
@@ -778,7 +794,7 @@ def night_call(settings: Mapping[str, Any]) -> Call:
     return (
         "night",
         {
-            "brightness": int(settings.get(CONF_NIGHT_BRIGHTNESS, 20) or 20),
+            "brightness": _night_brightness(settings),
             "from_min": _minutes(settings.get(CONF_NIGHT_FROM)),
             "to_min": _minutes(settings.get(CONF_NIGHT_TO)),
         },
@@ -794,6 +810,11 @@ def feature_calls(settings: Mapping[str, Any]) -> list[Call]:
         ("thermostat", {"relay": relay if relay in (1, 2) else 0}),
         ("calibration", {"offset": max(-10.0, min(offset or 0.0, 10.0))}),
     ]
+
+
+def stopwatch_call(settings: Mapping[str, Any]) -> Call:
+    """The stopwatch page (firmware ADR 0044); firmware before 0.13.0 does not have this action."""
+    return ("stopwatch_page", {"enabled": bool(settings.get(CONF_STOPWATCH))})
 
 
 def screensaver_call(settings: Mapping[str, Any]) -> Call:
@@ -819,7 +840,7 @@ def config_calls(
     """
     tiles = fmt is not None
     return [
-        settings_call(settings, relays, tiles),
+        settings_call(settings, relays, get_state, tiles),
         theme_call(settings),
         ("grid_pages", {"count": grid_page_count(settings)}),
         *slot_calls(settings, get_state, get_icon, friendly_name, tiles),

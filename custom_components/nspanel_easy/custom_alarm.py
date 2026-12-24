@@ -6,7 +6,7 @@ Assistant checks the code. While the alarm is arming (or pending after a trigger
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from .hardware import Call
@@ -15,6 +15,7 @@ from .settings import is_entity
 CONF_ALARM = "custom_alarm_entity"
 CONF_EXIT_S = "custom_alarm_exit_s"  # seconds of the countdown while arming
 CONF_ENTRY_S = "custom_alarm_entry_s"  # seconds of the countdown while pending (after a trigger)
+CONF_NIGHT_ALARM = "custom_night_alarm"  # night brightness while the alarm is armed home or night
 DEFAULT_DELAY_S = 30
 MODES = 4
 
@@ -85,6 +86,12 @@ GREY = 0x8410
 def alarm_entity(settings: Mapping[str, Any]) -> str:
     entity = settings.get(CONF_ALARM)
     return str(entity) if is_entity(entity) and str(entity).startswith("alarm_control_panel.") else ""
+
+
+def dims(settings: Mapping[str, Any], get_state: Callable[[str], str | None]) -> bool:
+    """Whether the alarm asks for the night brightness now, whatever the time."""
+    entity = alarm_entity(settings) if settings.get(CONF_NIGHT_ALARM) else ""
+    return bool(entity) and get_state(entity) in ("armed_home", "armed_night")
 
 
 def _language(language: str) -> str:

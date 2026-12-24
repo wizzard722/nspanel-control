@@ -10,13 +10,29 @@
 - The preview and *Now on the panel* draw those screens: home, the home buttons, the button pages, climate and media,
   with the cross that goes back to home.
 - A home value and a climate page value can have a name of their own (custom firmware).
-- Custom firmware panels get the display file of firmware release v0.12.0; the HMI editor follows its layout.
+- Custom firmware panels get the display file of firmware release v0.13.0; the HMI editor follows its layout.
 - The mockups are in `docs/mockups/`, and the preview and *Now on the panel* draw the housing like them: the real
   sizes, with the two flat buttons (ADR 0033).
+- Custom firmware: a switch in the *Custom firmware* card puts the stopwatch page on the panel. It needs firmware
+  0.13.0, which is not released yet; older firmware ignores it.
+- The preview and *Now on the panel* draw the kitchen timer of firmware 0.13.0, with hours, minutes and seconds, and the
+  stopwatch.
 
 **Changed**
 - Custom firmware: the default theme is `graphite`, the dark colours of the mockups, instead of dark blue. A panel
   without a theme of its own changes colour; *Dark blue* can still be picked.
+
+**Fixed**
+- *Now on the panel* follows a kitchen timer whose time is set on the panel, with firmware 0.13.0.
+
+## v0.33.0 – Dim with the alarm
+
+**New**
+- Custom firmware: the screen can also take its night brightness while the alarm is *Armed home* or *Armed
+  night*, whatever the time. The switch is in the *Custom firmware* card, below the night times, and uses the alarm
+  chosen in that card.
+
+**Changed**
 - Custom firmware: a panel goes back to the home page by itself after 60 seconds without a touch, instead of never. The
   time is in the *Custom firmware* card; a time that was set before stays, also 0 (never).
 

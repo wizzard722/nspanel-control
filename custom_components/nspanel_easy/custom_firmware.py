@@ -11,6 +11,7 @@ import math
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from homeassistant.components.light import brightness_supported
 from homeassistant.core import State
 
 from . import utilities as ut
@@ -389,12 +390,40 @@ def slot_relay_calls(settings: Mapping[str, Any], relays: Mapping[str, str]) -> 
         for page, slot, button in used_slots(settings)
         if not button.get("confirm")
     }
-    pages = [(0, CUSTOM_HOME_SLOTS), *((p, CUSTOM_GRID_SLOTS) for p in range(1, grid_page_count(settings) + 1))]
     return [
         ("slot_relay", {"page": page, "slot": slot, "relay": own.get((page, slot), 0)})
-        for page, slots in pages
-        for slot in range(1, slots + 1)
+        for page, slot in all_slots(settings)
     ]
+
+
+def dim_level(button: Mapping[str, Any], get_state: StateGetter, get_attr: AttrGetter) -> int:
+    """The brightness a slide over the button starts from (0 = off); -1 when sliding does not dim it.
+
+    A button that asks first does not dim, because sliding would skip the question.
+    """
+    entity = str(button.get("entity") or "")
+    state = get_state(entity) if entity.startswith("light.") else None
+    if state not in ("on", "off") or button.get("confirm"):
+        return -1
+    if not brightness_supported(get_attr(entity, "supported_color_modes")):
+        return -1
+    brightness = as_number(get_attr(entity, "brightness")) if state == "on" else None
+    return 0 if brightness is None else min(100, max(1, round(brightness / 2.55)))
+
+
+def slot_dim_calls(settings: Mapping[str, Any], get_state: StateGetter, get_attr: AttrGetter) -> list[Call]:
+    """For every slot whether a slide over it dims a lamp, and from which brightness (ADR 0039)."""
+    levels = {(page, slot): dim_level(button, get_state, get_attr) for page, slot, button in used_slots(settings)}
+    return [
+        ("slot_dim", {"page": page, "slot": slot, "brightness": levels.get((page, slot), -1)})
+        for page, slot in all_slots(settings)
+    ]
+
+
+def all_slots(settings: Mapping[str, Any]) -> list[tuple[int, int]]:
+    """Page and slot of the home buttons and of the grid pages in use, the empty slots too."""
+    pages = [(0, CUSTOM_HOME_SLOTS), *((p, CUSTOM_GRID_SLOTS) for p in range(1, grid_page_count(settings) + 1))]
+    return [(page, slot) for page, slots in pages for slot in range(1, slots + 1)]
 
 
 def used_slots(settings: Mapping[str, Any]) -> list[tuple[int, int, Mapping[str, Any]]]:

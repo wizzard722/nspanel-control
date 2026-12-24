@@ -65,6 +65,8 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         self._state_unsub: Callable[[], None] | None = None
         self._slots: dict[str, list[tuple[int, int]]] = {}
         self._slot_icons: dict[tuple[int, int], str] = {}  # as last sent
+        self._slot_dims: dict[tuple[int, int], int] = {}  # as last sent
+        self._dim_wanted: dict[str, int] = {}  # lamp being dimmed -> the brightness asked for last
         self._config_version = 0
         self._icons: ha_icons.Icons | None = None
         self._rows: dict[str, list[tuple[int, int, Mapping[str, Any]]]] = {}
@@ -251,6 +253,8 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         elif event_type in ("tap", "hw_button"):
             if (click := cf.click_data(data)) is not None:
                 await self._handle_button_click(click)
+        elif event_type == "dim":
+            await self._dim(data)
         elif event_type == "page":
             self.current_page = str(data.get("page") or "")
             if self._details and self.current_page != self._own_page(self._details[0], DETAILS_PAGE):
@@ -340,6 +344,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         if self._has_action("slot_relay"):
             for action, data in cf.slot_relay_calls(cfg, relays):
                 await self._call(action, data, 0)
+        await self._send_dims(cfg, force=True)
         if tiles:
             await self._send_tile_texts(cfg)
             for entity, domain in ((cs.ring_climate(cfg, relays), "climate"), (cs.media_entity(cfg), "media_player")):
@@ -433,6 +438,46 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             calls += cs.home_value_label_calls(cfg, self._state, self._get_attr, self._friendly_name)
         for action, data in calls:
             await self._call(action, data, 0)
+
+    # ----- sliding over a button dims its lamp (ADR 0039) -----
+
+    async def _send_dims(self, cfg: Mapping[str, Any], *, force: bool = False) -> None:
+        """Which buttons dim, and the brightness to start from; only what changed, unless forced."""
+        if not self._has_action("slot_dim"):
+            return
+        for action, data in cf.slot_dim_calls(cfg, self._state, self._get_attr):
+            place = (data["page"], data["slot"])
+            if force or self._slot_dims.get(place) != data["brightness"]:
+                self._slot_dims[place] = data["brightness"]
+                await self._call(action, data, 0)
+
+    async def _dim(self, data: Mapping[str, Any]) -> None:
+        """A slide over a button. One call at a time per lamp, then the newest value, so a slow lamp keeps up."""
+        try:
+            place, value = (int(data.get("page", -1)), int(data.get("slot", 0))), int(data.get("value", 0))
+        except (TypeError, ValueError):
+            return
+        button = next((b for page, slot, b in cf.used_slots(self.settings) if (page, slot) == place), {})
+        if value < 1 or cf.dim_level(button, self._state, self._get_attr) < 0:
+            return
+        entity = str(button["entity"])
+        running = entity in self._dim_wanted
+        self._dim_wanted[entity] = min(value, 100)
+        if running:
+            return
+        sent = 0
+        try:
+            while (level := self._dim_wanted[entity]) != sent:
+                sent = level
+                try:
+                    await self.hass.services.async_call(
+                        "light", "turn_on", {"entity_id": entity, "brightness_pct": level}, blocking=True
+                    )
+                except HomeAssistantError as err:
+                    self._record("action_failed", f"light.turn_on {entity}: {err}", error=True)
+        finally:
+            del self._dim_wanted[entity]
+        self._record("button", f"dim {entity} {sent}%")
 
     def _own_page(self, entity: str, default: str) -> str:
         """The number of the page that shows the details of an entity."""
@@ -995,6 +1040,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
                     await self._call("slot", data, 0)
                 else:
                     await self._call("slot_state", {"page": page, "slot": slot, "state": data["state"]}, 0)
+            await self._send_dims(self.settings)
         if tiles:
             await self._send_tile_texts(self.settings, entity)
             for ring_entity in self._ring_entities(self.settings).get(entity, []):

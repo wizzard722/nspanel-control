@@ -53,6 +53,7 @@ OWN_PAGES = {"climate": cs.CLIMATE_PAGE, "media_player": cs.MEDIA_PAGE}
 TIMER_PAGE = "34"
 DETAIL_SENSOR, PAGE_SENSOR = OPEN_PAGE_SENSORS = ("_detailed_entity", "_current_page")  # what the panel has open
 SLIDER_CHECK_S = 2  # after a touch of the slider: the value the fan really took, also when its state did not change
+ALARM_CHECK_S = 4  # an alarm that did not react by then has refused the mode or the code
 SETTLE_S = 5  # after a reconnect or a change of RoomControl: one configuration for everything that comes with it
 
 
@@ -363,7 +364,8 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         for action, data in utilities:
             await self._call(action, data, 0)
         if alarm := ca.alarm_entity(cfg):
-            await self._call(*self._alarm_call(alarm), 0)
+            await self._send_alarm(alarm)
+            await self._resume_alarm(alarm)
         stopwatch = cf.stopwatch_call(cfg)
         if self._has_action(stopwatch[0]):
             await self._call(*stopwatch, 0)
@@ -545,6 +547,10 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             await self._send_slider(entity)
 
     async def _show_details(self, entity_id: str, back: str, name: str, icon: str) -> None:
+        if entity_id == ca.alarm_entity(self.settings):
+            await self._call("alarm_open", {}, 0)  # the alarm has a page of its own
+            self._record("details", f"open {entity_id}")
+            return
         if self._icons is None:
             self._icons = await ha_icons.async_load(self.hass)
         domain = entity_id.split(".")[0]
@@ -676,15 +682,42 @@ class CustomPanelCoordinator(NSPanelCoordinator):
 
     # ----- alarm (firmware ADR 0035) -----
 
-    def _alarm_call(self, entity: str) -> tuple[str, dict[str, Any]]:
+    async def _send_alarm(self, entity: str, error: str = "") -> None:
+        """The alarm page, with why the last mode was refused (firmware 0.13.16)."""
         state = self.hass.states.get(entity)
-        title = self._friendly_name(entity) or entity
-        return ca.alarm_call(title, state.state if state else None, state.attributes if state else {}, self._language())
+        value, attributes = (state.state, state.attributes) if state else (None, {})
+        title, language = self._friendly_name(entity) or entity, self._language()
+        has_info = self._has_action("alarm_info")
+        await self._call(*ca.alarm_call(title, value, attributes, language, has_info), 0)
+        if has_info:
+            await self._call(*ca.info_call(value, attributes, icon_char(self._icon(entity, "")), language, error), 0)
+
+    async def _resume_alarm(self, entity: str) -> None:
+        """After a reconnect: the open alarm page, or what is left of the countdown.
+
+        Older firmware would open a countdown again that the user has hidden. After a restart of Home Assistant
+        the alarm's state looks new, so the countdown can then be too long.
+        """
+        state = self.hass.states.get(entity)
+        if state is None or not self._has_action("alarm_info"):
+            return
+        if state.state == "triggered":
+            await self._call("alarm_open", {}, 0)
+        passed = (dt_util.utcnow() - state.last_changed).total_seconds()
+        if call := ca.seconds_left(ca.countdown_call(state.state, self.settings, self._language()), passed):
+            await self._call(*call, 0)
+
+    async def _check_alarm(self, entity: str, mode: str) -> None:
+        await asyncio.sleep(ALARM_CHECK_S)
+        if entity == ca.alarm_entity(self.settings) and not ca.reached(mode, self._state(entity)):
+            self._record("action_failed", f"{mode} {entity}: the alarm did not react", error=True)
+            await self._send_alarm(entity, "refused")
 
     async def _alarm_mode(self, data: Mapping[str, Any]) -> None:
         """A mode chosen on the alarm page: the alarm's service, with the code typed (checked by the alarm)."""
         entity = ca.alarm_entity(self.settings)
-        service = ca.service(str(data.get("mode") or ""))
+        mode = str(data.get("mode") or "")
+        service = ca.service(mode)
         if not entity or service is None:
             return
         payload: dict[str, Any] = {"entity_id": entity}
@@ -694,9 +727,12 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             await self.hass.services.async_call("alarm_control_panel", service, payload, blocking=True)
         except HomeAssistantError as err:
             self._record("action_failed", f"{service} {entity}: {err}", error=True)
-            await self._call(*self._alarm_call(entity), 0)  # show the state again, e.g. after a wrong code
+            key = err.translation_key
+            wrong = "wrong_code" if key == "invalid_code" else "no_code" if key == "code_arm_required" else "refused"
+            await self._send_alarm(entity, wrong)
             return
         self._record("button", f"{service} {entity} (alarm page)")  # the code is never logged
+        self.entry.async_create_background_task(self.hass, self._check_alarm(entity, mode), "nspanel_custom_alarm")
 
     # ----- alarm clocks of RoomControl (ADR 0036, firmware ADR 0045) -----
 
@@ -1079,7 +1115,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         if entity == cf.qrcode_entity(cfg):
             await self._call(*cf.qrcode_call(cfg, self._qr_value(cfg)), 0)
         if entity == ca.alarm_entity(cfg):
-            await self._call(*self._alarm_call(entity), 0)
+            await self._send_alarm(entity)
             # An unavailable alarm keeps the brightness, so a restart at night does not light up the room.
             if cfg.get(ca.CONF_NIGHT_ALARM) and (dimmed := ca.dims(cfg, self._state)) is not None:
                 if self._has_action("night_now"):
@@ -1087,8 +1123,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
                 else:
                     relays = panel_entities(self.hass, self.device_id, cfg)
                     await self._call(*cf.settings_call(cfg, relays, dimmed, self._has_tiles()), 0)
-            if (countdown := ca.countdown_call(self._state(entity), cfg, self._language())) is not None:
-                await self._call(*countdown, 0)
+            await self._call(*ca.countdown_call(self._state(entity), cfg, self._language()), 0)
             if self._state(entity) == "triggered":
                 await self._call("alarm_open", {}, 0)
         if indexes := self._utilities.get(entity):

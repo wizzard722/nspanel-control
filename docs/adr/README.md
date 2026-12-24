@@ -46,3 +46,4 @@ set the status to *Proposed* until it is accepted.
 | [0039](0039-slide-to-dim.md) | Sliding over a lamp's button dims it | Accepted |
 | [0040](0040-dim-bar.md) | A bar in a lamp's button shows its brightness | Accepted |
 | [0041](0041-slider-for-a-fan.md) | The speed of a fan is a slider on the details page | Accepted |
+| [0042](0042-alarm-page-with-answers.md) | The alarm page says why a code is refused | Accepted |

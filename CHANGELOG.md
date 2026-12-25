@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.0.5 – Reset a panel and see every chip
 
 - **Reset a panel** with one button, at the bottom of its settings, on both firmwares. It asks first. All settings of that
   panel go except the language, also from its screen: it then only shows the time and the date. The panel leaves its

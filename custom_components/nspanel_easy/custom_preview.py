@@ -1067,9 +1067,7 @@ async def async_render(
             )
             if _before(panel, SMALL_CHIP_VERSION):
                 screen.comps |= {f"c{n}": {**screen.comps[f"c{n}"], "font": "Icons32"} for n in range(1, 9)}
-            # In the editor a chip that was chosen is always there, faint while the panel does not show it.
-            faint = _mix(screen.color["bg"], screen.color["muted"], 60) if panel.get("editor") else None
-            chips = [chip for chip in cf.chips(settings, get_state, get_attr, get_icon, faint) if chip[1]]
+            chips = [chip for chip in cf.chips(settings, get_state, get_attr, get_icon) if chip[1]]
             panel_state["chips"] = [(icon, color) for _entity, icon, color in chips]
             if bluetooth:  # it takes the first place, the chips move up
                 panel_state["chips"].insert(0, (icon_char("mdi:bluetooth"), screen.color["muted"]))

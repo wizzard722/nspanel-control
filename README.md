@@ -91,7 +91,7 @@ integration entry only points there. Settings belong to a profile; a panel can h
 | | Outdoor/indoor temperature colour | Text colour of the temperatures on the home page. |
 | Home value 1–4 | Icon, icon and text colour, Graph (min, max) | Per home value; with *Graph*, a tap on the value opens a graph of the last 24 hours (5-minute means from the recorder). |
 | | Weather pages: maximum first | The weather pages (today and the next four days) show the maximum temperature before the minimum. |
-| Chips | Chips | Up to 7 status icons at the top. |
+| Chips | Chips | Up to 7 status icons at the top. NSPanel Easy shows one while its entity is on; on custom firmware it is always there, grey while the entity is off. |
 | Button page 1–4 | Page title | Title at the top. |
 | | Buttons | Up to 8 buttons: entity, name, icon, colour, confirm, state from another entity and own actions on a tap (run in addition). A short press toggles (light, switch, cover, scene, script, ...). |
 | Home page buttons | Buttons, Icon size | The 7 buttons of the home page (entity, name, icon, confirm). |
@@ -99,7 +99,7 @@ integration entry only points there. Settings belong to a profile; a panel can h
 | Colours, units and fonts | Date/time colour, temperature unit, decimal separator, sizes, housing colour (black or white, for the drawings) | The panel-wide display options. |
 | Entity page 1–4 | Page title, Entities | Up to 8 entities with their value (rounded as in Home Assistant, states translated). |
 | Entity pages: display | Value alignment, Show icons | As the blueprint's entity page options. |
-| Climate | Main climate entity, Climate chip | Chip on the home page and the climate page. The panel's own thermostat is left to the panel. On custom firmware the chip takes a place that none of your own 7 chips uses at that moment. |
+| Climate | Main climate entity, Climate chip | Chip on the home page and the climate page. The panel's own thermostat is left to the panel. On custom firmware the chip takes a place that none of your own 7 chips uses. |
 | | Climate page buttons | Two own buttons on the climate page (entity, icon, colour). |
 | Panel sensor, relays and thermostat | Calibration reference | A room sensor or climate the panel calibrates its own temperature sensor against (the panel does the calibration itself). |
 | | Own thermostat regulates on the reference | The panel's thermostat (Climate add-on) uses the reference directly. |

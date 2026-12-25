@@ -290,7 +290,7 @@ async def test_panel_with_the_screens(
     assert coordinator.details_entity is None
     # The chip of the main climate entity follows what it does
     await change("climate.a", "heat", {**CLIMATE, "hvac_action": "idle"})
-    assert not any(c.data["icon"] for c in calls["chip"][-7:])
+    assert calls["chip"][-7].data["icon"] and not calls["chip"][-6].data["icon"]
     await change("climate.a", "heat", {**CLIMATE, "hvac_action": "heating"})
     assert calls["chip"][-6].data["icon"] == icon_char("mdi:thermometer-lines")
     # A row of an entity page with a climate entity opens its page; other rows and an absent entity do nothing

@@ -31,8 +31,8 @@ integration speaks only the NSPanel Easy contract.
 
 - Both firmwares work side by side; a profile can be used for panels with either firmware.
 - Home maps one to one (firmware ADR 0026): the 7 home buttons to slots, the 4 home values to `home_value`, the 7
-  chips to `chip` (shown while on, or off when inverted), the hardware button bars to `hw_bar` (a bar of the panel's
-  own relay is left to the panel), and the panel's area name to the top bar.
+  chips to `chip` (in colour while on, or off when inverted, else grey), the hardware button bars to `hw_bar` (a
+  bar of the panel's own relay is left to the panel), and the panel's area name to the top bar.
 - Entity pages, the weather page and the screensaver (firmware ADR 0027): the entity pages map to `entity_pages`,
   `entity_page` and `entity_row` (values formatted as on NSPanel Easy, unavailable as "-"), the forecast to 5
   `weather_day` calls (sent again when the weather entity changes), and `custom_idle_s` to `screensaver`.

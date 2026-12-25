@@ -67,6 +67,7 @@ CUSTOM_ENTITY_PAGES = 4
 CUSTOM_ENTITY_ROWS = 8
 ENTITY_TAP_PAGE = 11  # tap event page of the first entity page
 CUSTOM_WEATHER_DAYS = 5
+WEATHER_NOW_ACTION = "weather_now"  # the weather page as the weather card of Home Assistant (ADR 0051)
 DAY_NAMES = {
     "en": ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
     "nl": ("ma", "di", "wo", "do", "vr", "za", "zo"),
@@ -744,14 +745,20 @@ def row_action(settings: Mapping[str, Any], data: Mapping[str, Any]) -> str:
     return str(tapped_row(settings, data).get("action") or "")
 
 
-def _temp(number: float, unit: str, settings: Mapping[str, Any]) -> str:
+def _temp(number: float, unit: str, settings: Mapping[str, Any], short: bool = False) -> str:
+    if short:
+        return degrees(number, settings, 0)
     return f"{round(number)}{'' if settings.get('compact_unit_display') else ' '}{unit}"
 
 
 def weather_day_calls(
-    settings: Mapping[str, Any], days: list[list[dict[str, Any]]], first_weekday: int, temp_unit: str
+    settings: Mapping[str, Any],
+    days: list[list[dict[str, Any]]],
+    first_weekday: int,
+    temp_unit: str,
+    short: bool = False,
 ) -> list[Call]:
-    """The 5 days of the weather page from the forecast slots of each day (0 = today)."""
+    """The 5 days of the weather page from the forecast slots of each day (0 = today); ``short``: "11°", no unit."""
     if settings.get(CONF_WEATHER_PAGE) is False:
         days = []  # without a first day the firmware leaves the page out of the page ring
     language = str(settings.get(CONF_LANGUAGE) or "en")
@@ -767,8 +774,8 @@ def weather_day_calls(
         extra = (
             f"{sum(rain):.1f}".replace(".", str(settings.get(CONF_DECIMAL_SEPARATOR) or ".")) + " mm" if rain else ""
         )
-        high = _temp(max(highs), temp_unit, settings) if highs else ""
-        low = _temp(min(lows), temp_unit, settings) if lows else ""
+        high = _temp(max(highs), temp_unit, settings, short) if highs else ""
+        low = _temp(min(lows), temp_unit, settings, short) if lows else ""
         if settings.get("weather_forecast_max_first") is False:
             high, low = low, high
         data = {
@@ -781,6 +788,23 @@ def weather_day_calls(
         }
         calls.append(("weather_day", data))
     return calls
+
+
+def weather_now_call(
+    settings: Mapping[str, Any], condition: str | None, state: str, source: str, value: Any, unit: str, today: Call
+) -> Call:
+    """The top of the weather page: the weather now, all of the chosen weather entity, and the range of ``today``."""
+    data = dict.fromkeys(("icon", "state", "source", "temp", "range"), "")
+    if settings.get(CONF_WEATHER_PAGE) is not False and condition:
+        high, low = today[1]["high"], today[1]["low"]
+        data |= {
+            "icon": icon_char(WEATHER_ICONS.get(condition, "")),
+            "state": state,
+            "source": source,
+            "temp": temperature(value, {**settings, CONF_TEMPERATURE_UNIT: unit}),
+            "range": f"{high} / {low}" if high != low else "",  # without a forecast both are the weather now
+        }
+    return (WEATHER_NOW_ACTION, data)
 
 
 def as_number(value: Any) -> float | None:

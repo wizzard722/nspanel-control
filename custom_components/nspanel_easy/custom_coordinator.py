@@ -995,7 +995,13 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         if not days[0] and state is not None:
             days[0] = [{"condition": state.state, "temperature": state.attributes.get("temperature")}]
         unit = str((state.attributes.get("temperature_unit") if state else None) or cfg.get("temperature_unit") or "°C")
-        for action, data in cf.weather_day_calls(cfg, days, now.weekday(), unit):
+        card = self._has_action(cf.WEATHER_NOW_ACTION)
+        calls = cf.weather_day_calls(cfg, days, now.weekday(), unit, card)
+        if card:
+            condition, temp = (state.state, state.attributes.get("temperature")) if state else (None, None)
+            text, source = (self._format(weather), self._friendly_name(weather)) if state else ("", "")
+            calls.insert(0, cf.weather_now_call(cfg, condition, text, source, temp, unit, calls[0]))
+        for action, data in calls:
             await self._call(action, data, 0)
 
     def _qr_value(self, cfg: Mapping[str, Any]) -> str:

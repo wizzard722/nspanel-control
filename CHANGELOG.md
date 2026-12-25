@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Weather page as the weather card of Home Assistant** (panels with the custom firmware, once their firmware has it): the
+  weather now with the name of the weather entity you chose, its temperature and today's high and low, above the five days.
+
 ## v1.0.5 – Reset a panel and see every chip
 
 - **Reset a panel** with one button, at the bottom of its settings, on both firmwares. It asks first. All settings of that

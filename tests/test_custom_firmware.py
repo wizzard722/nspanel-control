@@ -394,6 +394,29 @@ def test_weather_days() -> None:
     assert cf.screensaver_call({"custom_idle_s": 30}) == ("screensaver", {"idle_s": 30})
 
 
+def test_weather_now() -> None:
+    settings = {"decimal_separator": ","}
+    days = [[{"condition": "cloudy", "temperature": 11.4, "templow": 9.6}]]
+    today = cf.weather_day_calls(settings, days, 4, "°C", True)[0]
+    assert (today[1]["high"], today[1]["low"]) == ("11°", "10°")
+    assert cf.weather_now_call(settings, "cloudy", "Bewolkt", "KNMI", 12.2, "°C", today) == (
+        "weather_now",
+        {
+            "icon": icon_char("mdi:weather-cloudy"),
+            "state": "Bewolkt",
+            "source": "KNMI",
+            "temp": "12,2 °C",
+            "range": "11° / 10°",
+        },
+    )
+    only_now = cf.weather_day_calls(settings, [[{"condition": "cloudy", "temperature": 12.2}]], 4, "°C", True)[0]
+    assert cf.weather_now_call(settings, "cloudy", "Bewolkt", "KNMI", 12.2, "°C", only_now)[1]["range"] == ""
+    # Without the page, or a weather entity, everything is empty
+    hidden = cf.weather_now_call({"custom_weather": False}, "cloudy", "Bewolkt", "KNMI", 12.2, "°C", today)
+    assert not any(hidden[1].values())
+    assert not any(cf.weather_now_call(settings, None, "", "", None, "°C", today)[1].values())
+
+
 def test_qrcode() -> None:
     settings = {
         "qrcode": {"title": "Guests", "value": "WIFI:S:guest;;", "text": "Guest Wi-Fi", "entity": "input_text.qr"}
@@ -711,6 +734,29 @@ async def test_entity_pages_and_weather_follow_their_entities(
     hass.states.async_set("weather.home", "rainy", {"temperature": 6, "supported_features": 1})
     await hass.async_block_till_done()
     assert len(custom_calls["weather_day"]) == sent + cf.CUSTOM_WEATHER_DAYS
+
+
+async def test_weather_now_is_of_the_chosen_weather(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    custom_device: dr.DeviceEntry,
+    custom_calls: dict[str, list[ServiceCall]],
+    hass_storage_profiles: Any,
+) -> None:
+    now_calls = async_mock_service(hass, "esphome", f"{PREFIX}_weather_now")
+    hass.states.async_set("weather.aaa", "sunny", {"temperature": 30, "friendly_name": "Other"})
+    hass.states.async_set("weather.knmi", "cloudy", {"temperature": 12.2, "friendly_name": "KNMI"})
+    hass.states.async_set("sensor.garden", "3.0")
+    store = await async_get_profile_store(hass)
+    await store.async_update_settings("p1", {"weather_entity": "weather.knmi", "outdoor_temp_entity": "sensor.garden"})
+    await _setup(hass, config_entry)
+    assert now_calls[-1].data["source"] == "KNMI"
+    assert now_calls[-1].data["temp"] == "12.2 °C"
+    assert now_calls[-1].data["icon"] == icon_char("mdi:weather-cloudy")
+    assert custom_calls["weather_day"][0].data["high"] == "12°"
+    hass.states.async_set("weather.knmi", "rainy", {"temperature": 9, "friendly_name": "KNMI"})
+    await hass.async_block_till_done()
+    assert now_calls[-1].data["temp"] == "9.0 °C"
 
 
 async def test_weather_without_forecast(

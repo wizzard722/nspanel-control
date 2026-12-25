@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.0.7 – Tidy up double profiles
 
 - **Taking over from the blueprint again no longer makes the same profile twice.** The list shows which automations were
   taken over before and no longer ticks them. When nothing changed, the profile of the first time is used; when something

@@ -10,6 +10,7 @@ from collections.abc import Callable, Mapping
 from datetime import datetime
 from typing import Any
 
+from homeassistant.core import State
 from homeassistant.util import dt as dt_util
 
 from . import custom_firmware as cf
@@ -20,6 +21,7 @@ from .page_values import CONF_CLIMATE_VALUES, DEFAULT_COLOR
 from .panel_hardware import ON_STATES
 from .settings import is_entity
 from .utilities import rgb565
+from .weather_pages import day_slots
 
 FEATURE_ACTION = "slot_info"  # a panel with this action has the new screens
 CONF_MEDIA = "custom_media_entity"  # media player of the media page in the page ring
@@ -175,6 +177,28 @@ def status_call(settings: Mapping[str, Any], weather_text: str, day: list[dict[s
     known = bool(highs) and (len(day) > 1 or min(lows) < max(highs))
     span = f"{cf.degrees(min(lows), settings, 0)} / {cf.degrees(max(highs), settings, 0)}" if known else ""
     return ("home_text", {"field": "status", "value": " · ".join(part for part in (weather_text, span) if part)})
+
+
+def weather_calls(
+    settings: Mapping[str, Any],
+    state: State | None,
+    text: str,
+    source: str,
+    forecast: list[dict[str, Any]],
+    now: datetime,
+    card: bool,
+) -> list[cf.Call]:
+    """The weather page; ``card``: as the weather card of Home Assistant, with the weather now on top (ADR 0051)."""
+    days = [day_slots(forecast, index, now) for index in range(cf.CUSTOM_WEATHER_DAYS)]
+    condition, attributes = (state.state, state.attributes) if state else (None, {})
+    if not days[0] and state is not None:
+        days[0] = [{"condition": condition, "temperature": attributes.get("temperature")}]
+    unit = str(attributes.get("temperature_unit") or settings.get("temperature_unit") or "°C")
+    calls = cf.weather_day_calls(settings, days, now.weekday(), unit, card)
+    if card:
+        top = cf.weather_now_call(settings, condition, text, source, attributes.get("temperature"), unit, calls[0])
+        calls.insert(0, top)
+    return calls
 
 
 # ----- the climate page -----

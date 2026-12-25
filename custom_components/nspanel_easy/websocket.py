@@ -45,7 +45,7 @@ from .page import CONF_ADMIN_ONLY, PAGE_SETTINGS
 from .preview import PAGES, async_get_preview_data, async_render, panel_entities
 from .profiles import ProfileStore, async_get_profile_store
 from .schema import EDITABLE_KEYS, GROUPS, SETTINGS_SCHEMA, editable
-from .settings import BLANK, merge_settings
+from .settings import BLANK, merge_settings, resolve_weather
 from .utilities import CONF_UTILITIES
 
 # The pages of both firmwares; which ones are drawn depends on the panel.
@@ -702,13 +702,14 @@ async def ws_preview_render(hass: HomeAssistant, connection: ActiveConnection, m
             own["wakeups"] = coordinator.wakeups or []
         packs = custom_preview.packs(own)  # older firmware fills the places of home in order
         own["editor"] = True
-        page = msg["page"] if custom_preview.drawable(settings, msg["page"]) else "home"
+        weather = resolve_weather(settings, sorted(hass.states.async_entity_ids("weather")))
+        page = msg["page"] if custom_preview.drawable(settings, msg["page"], weather) else "home"
         try:
             render = await custom_preview.async_render(hass, settings, page, panel=own)
         except LayoutError as err:
             connection.send_error(msg["id"], "unavailable", str(err))
             return
-        pages = custom_preview.editor_pages(settings)
+        pages = custom_preview.editor_pages(settings, weather)
         shown = {"firmware": firmware, "firmwares": firmwares, "pages": pages, "packs": packs}
         connection.send_result(msg["id"], {**render, **shown, "pull": custom_preview.pull_page(settings, own)})
         return
@@ -742,7 +743,8 @@ async def _custom_live(
     panel |= custom_preview.panel_firmware(hass, entry.data[CONF_DEVICE_ID])
     if isinstance(entry.runtime_data, CustomPanelCoordinator):
         panel["wakeups"] = entry.runtime_data.wakeups
-    result["pages"] = custom_preview.live_pages(settings, panel)
+    weather = resolve_weather(settings, sorted(hass.states.async_entity_ids("weather")))
+    result["pages"] = custom_preview.live_pages(settings, panel, weather)
     result["pull"] = custom_preview.pull_page(settings, panel)
     opened = str(getattr(entry.runtime_data, "details_entity", None) or "")  # a page opened from a tile
     if page == "climate" and page not in (*result["pages"], result["pull"]) and not opened.startswith("climate."):

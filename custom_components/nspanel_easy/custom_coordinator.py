@@ -988,20 +988,12 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         """The 5 days of the weather page, from the weather entity's forecast."""
         _kind, forecast = await wp.async_forecast(self.hass, weather) if weather else (None, [])
         now = dt_util.now()
-        days = [wp.day_slots(forecast, index, now) for index in range(cf.CUSTOM_WEATHER_DAYS)]
         state = self.hass.states.get(weather) if weather else None
+        text, source = (self._format(weather), self._friendly_name(weather)) if state else ("", "")
         if self._has_tiles():
-            await self._call(*cs.status_call(cfg, self._format(weather) if weather else "", days[0]), 0)
-        if not days[0] and state is not None:
-            days[0] = [{"condition": state.state, "temperature": state.attributes.get("temperature")}]
-        unit = str((state.attributes.get("temperature_unit") if state else None) or cfg.get("temperature_unit") or "°C")
+            await self._call(*cs.status_call(cfg, text, wp.day_slots(forecast, 0, now)), 0)
         card = self._has_action(cf.WEATHER_NOW_ACTION)
-        calls = cf.weather_day_calls(cfg, days, now.weekday(), unit, card)
-        if card:
-            condition, temp = (state.state, state.attributes.get("temperature")) if state else (None, None)
-            text, source = (self._format(weather), self._friendly_name(weather)) if state else ("", "")
-            calls.insert(0, cf.weather_now_call(cfg, condition, text, source, temp, unit, calls[0]))
-        for action, data in calls:
+        for action, data in cs.weather_calls(cfg, state, text, source, forecast, now, card):
             await self._call(action, data, 0)
 
     def _qr_value(self, cfg: Mapping[str, Any]) -> str:
@@ -1074,7 +1066,9 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         return self._details[0] if self._details else None
 
     def _remote_component(self, page: str, name: str) -> str | None:
-        return custom_preview.remote_component(page, name)
+        component = custom_preview.remote_component(page, name)
+        off = self.settings.get(cf.CONF_WEATHER_PAGE) is False
+        return None if off and component == f"page:{custom_preview.WEATHER}" else component
 
     def _remote_page(self, page: str) -> str:
         return custom_preview.button_page(page)

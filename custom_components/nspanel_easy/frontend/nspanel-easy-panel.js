@@ -8,7 +8,7 @@
  * and the profile, panel, preview and diagnostics commands listed in the README.
  */
 
-const VERSION = "1.0.5";
+const VERSION = "1.0.6";
 // What a panel with the custom firmware can show of RoomControl (custom_roompages.py), and the general choice.
 const ROOMCONTROL_PARTS = ["room", "house", "climate", "energy", "upcoming", "departure", "smoke"];
 let roomControlDefault = [];
@@ -176,6 +176,7 @@ const TEXTS = {
     live_p_buttons: "Button page {n}",
     live_p_entities: "Entity page {n}",
     live_p_weather: "Weather page {n}",
+    live_p_weather_page: "Weather page",
     live_p_utilities: "Utilities",
     live_p_qrcode: "QR code",
     live_p_screensaver: "Screensaver",
@@ -354,6 +355,7 @@ const TEXTS = {
     live_p_buttons: "Knoppenpagina {n}",
     live_p_entities: "Entiteitpagina {n}",
     live_p_weather: "Weerpagina {n}",
+    live_p_weather_page: "Weerpagina",
     live_p_utilities: "Hulpprogramma's",
     live_p_qrcode: "QR-code",
     live_p_screensaver: "Screensaver",
@@ -477,6 +479,10 @@ const screenSvg = (r, live = false, over = "", keys = "<span></span><span></span
       content = `<rect x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="1" fill="${esc(it.fill)}" />`;
     } else if (it.picture) {
       content = `<image href="${esc(it.picture)}" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" />`;
+    } else if (it.layers) {
+      // A weather icon: one shape on top of the other, in a box of 24 x 24
+      const part = (l) => `<path d="${esc(l.path)}" fill="${esc(l.color)}" transform="translate(${l.at[0]} ${l.at[1]}) scale(${l.at[2]})" />`;
+      content = `<svg x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" viewBox="0 0 24 24">${it.layers.map(part).join("")}</svg>`;
     } else if (it.icon) {
       const size = Math.min(it.w, it.h, Math.max(it.size || 24, 20));
       const x = it.align === "left" ? it.x : it.align === "right" ? it.x + it.w - size : it.x + (it.w - size) / 2;
@@ -897,6 +903,7 @@ class NSPanelEasyPanel extends HTMLElement {
     if (page.startsWith("homebuttons")) return this._t("live_p_homebuttons");
     if (page.startsWith("buttonpage")) return this._t("live_p_buttons", { n: Number(page.slice(10, 12)) }) + (page.endsWith("-2") ? " (7-8)" : "");
     if (page.startsWith("entitypage")) return this._t("live_p_entities", { n });
+    if (page === "weather") return this._t("live_p_weather_page");
     if (page.startsWith("weather")) return this._t("live_p_weather", { n });
     if (page.startsWith("wakeups")) return this._t("live_p_wakeups");
     if (["utilities", "qrcode", "screensaver", "climate", "media", "light", "cover", "fan", "switch", "media_player", "alarm", "boot", "notification", "details", "graph", "timer", "stopwatch", "wakeup", "wakeup_opt", "settings", "countdown", "thermostat", "diagnostics"].includes(page)) {
@@ -2267,7 +2274,7 @@ Object.assign(TEXTS.en, {
   pv_change: "With your change",
   pv_hint: "Tap a button, chip or value to open its setting. Swipe to go to another page.",
   pv_note: "Layout of NSPanel Easy {release}; fonts and button pictures are close, not exact.",
-  pv_note_custom: "Layout of the custom firmware {release}; fonts are close, not exact. The entity, weather, utilities, QR code, graph and message pages are not drawn yet.",
+  pv_note_custom: "Layout of the custom firmware {release}; fonts are close, not exact. The entity, utilities, QR code, graph and message pages are not drawn yet.",
   pv_no_layout: "The screen layout of the custom firmware could not be downloaded from GitHub.",
   pv_fw_easy: "NSPanel Easy",
   pv_fw_custom: "Custom firmware",
@@ -2357,7 +2364,7 @@ Object.assign(TEXTS.en, {
   x_climate_values: "Values with the thermostat (max. 3)",
   x_climate_note: "Only for a thermostat you choose here.",
   x_about_utilities: "The values of this page are in the cards at the bottom. Once removed, the page can not be added here again.",
-  x_about_weather: "The weather of today and the next four days. Remove this page and the weather stays on the home page.",
+  x_about_weather: "The weather now, today and the next four days, from the weather entity you choose on the home page. Remove this page and the weather stays on the home page.",
   x_about_timer: "The kitchen timer has a page of its own. You set the time on the panel.",
   x_about_stopwatch: "The stopwatch has a page of its own. You start and stop it on the panel.",
   x_about_wakeups: "The RoomControl alarm clocks of this panel's room. You set them on the panel. Remove this page and an alarm clock still rings on the panel.",
@@ -2757,7 +2764,7 @@ Object.assign(TEXTS.nl, {
   pv_change: "Met je wijziging",
   pv_hint: "Tik op een knop, chip of waarde om de instelling te openen. Swipe om naar een andere pagina te gaan.",
   pv_note: "Indeling van NSPanel Easy {release}; lettertypen en knopafbeeldingen lijken, maar zijn niet exact.",
-  pv_note_custom: "Indeling van de eigen firmware {release}; lettertypen lijken, maar zijn niet exact. De pagina's met entiteiten, het weer, de hulpprogramma's, de QR-code, een grafiek of een melding worden nog niet getekend.",
+  pv_note_custom: "Indeling van de eigen firmware {release}; lettertypen lijken, maar zijn niet exact. De pagina's met entiteiten, de hulpprogramma's, de QR-code, een grafiek of een melding worden nog niet getekend.",
   pv_no_layout: "De schermindeling van de eigen firmware kon niet van GitHub gehaald worden.",
   pv_fw_easy: "NSPanel Easy",
   pv_fw_custom: "Eigen firmware",
@@ -2847,7 +2854,7 @@ Object.assign(TEXTS.nl, {
   x_climate_values: "Waarden bij de thermostaat (max. 3)",
   x_climate_note: "Alleen bij een thermostaat die je hier zelf kiest.",
   x_about_utilities: "De waarden van deze pagina staan in de kaarten onderaan. Na het weghalen kun je de pagina hier niet opnieuw toevoegen.",
-  x_about_weather: "Het weer van vandaag en de vier dagen erna. Haal je deze pagina weg, dan blijft het weer op de startpagina staan.",
+  x_about_weather: "Het weer van nu, vandaag en de vier dagen erna, van de weerbron die je op de startpagina kiest. Haal je deze pagina weg, dan blijft het weer op de startpagina staan.",
   x_about_timer: "De kookwekker heeft een eigen pagina. De tijd stel je in op het paneel.",
   x_about_stopwatch: "De stopwatch heeft een eigen pagina. Je start en stopt hem op het paneel.",
   x_about_wakeups: "De RoomControl-wekkers van de kamer van dit paneel. Je stelt ze in op het paneel. Haal je deze pagina weg, dan gaat een wekker nog steeds af op het paneel.",
@@ -4327,7 +4334,7 @@ class NSPanelEasyEditor extends HTMLElement {
     for (let n = 1; n <= this._ownPages("e"); n++) {
       list.push({ id: `e${n}`, kind: "e", n, label: s.entity_pages?.[n - 1]?.label || this._t("x_list", { n }) });
     }
-    if (s.custom_weather !== false && this._hasWeather()) list.push({ id: "weather", kind: "own", key: "custom_weather", label: this._t("pv_page_weather") });
+    if (s.custom_weather !== false && this._hasWeather()) list.push({ id: "weather", kind: "own", key: "custom_weather", label: this._t("pv_page_weather"), draw: "weather" });
     if (s.utilities?.enabled) list.push({ id: "utilities", kind: "own", key: "utilities", label: this._t("pv_page_utilities") });
     for (const id of ["timer", "stopwatch", "wakeups"]) {
       if (s[`custom_${id}`]) list.push({ id, kind: "own", key: `custom_${id}`, label: this._t(`pv_page_${id}`), draw: id });

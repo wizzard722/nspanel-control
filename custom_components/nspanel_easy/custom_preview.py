@@ -3,8 +3,8 @@
 The places, fonts, theme roles and tiles come from the firmware's own ``layout/layout.json``; what is on the screen
 comes from the actions the integration sends to such a panel (``custom_firmware`` and ``custom_screens``), replayed
 here the way the firmware draws them (its ``draw_home``, ``draw_grid``, ``draw_timer``, ``draw_stopwatch``,
-``draw_wakeups``, ``draw_climate``, ``draw_media``, ``draw_alarm``, ``draw_details``, ``draw_cover`` and
-``draw_saver``).
+``draw_wakeups``, ``draw_weather``, ``draw_climate``, ``draw_media``, ``draw_alarm``, ``draw_details``,
+``draw_cover`` and ``draw_saver``).
 """
 
 from __future__ import annotations
@@ -51,6 +51,7 @@ FIRMWARES = (EASY, CUSTOM)
 # Settings page of the buttons -> the firmware's grid page. A page shows 6 slots; the rest is on its second part.
 GRIDS = {"homebuttons": 0, **{page: number for number, page in enumerate(BUTTON_PAGES, start=1)}}
 SECOND = "-2"
+WEATHER = "weather"  # as the weather card of Home Assistant (firmware ADR 0061)
 TILES = 6
 TIMER = "timer"  # the kitchen timer page (firmware ADR 0032)
 STOPWATCH = "stopwatch"  # firmware ADR 0044
@@ -63,7 +64,7 @@ DETAILS, COVER, SCREENSAVER = "details", "cover", "screensaver"
 PAGES = (
     "home",
     *(page + part for page in GRIDS for part in ("", SECOND)),
-    *(TIMER, STOPWATCH, *WAKEUP_PAGES, "climate", "media"),
+    *(WEATHER, TIMER, STOPWATCH, *WAKEUP_PAGES, "climate", "media"),
     *("alarm", DETAILS, COVER, SCREENSAVER),
 )
 
@@ -75,7 +76,7 @@ PAGE_NAMES = {
     "8": "boot",
     "9": "notification",
     **{str(10 + number): f"entitypage0{number}" for number in range(1, 5)},
-    "20": "weather01",
+    "20": WEATHER,
     "21": SCREENSAVER,
     "30": DETAILS,
     "31": "qrcode",
@@ -97,7 +98,7 @@ PAGE_NAMES = {
 
 # layout.json has no text alignment (the generator's "xcen").
 # shortcut: these follow tools/gen_pages.py by hand, drop them once layout.json has it.
-_RIGHT = re.compile(r"t_temp_out|t_status|t_hr\dv|t_mlen|t_mvol|t_stime|t_dsv")
+_RIGHT = re.compile(r"t_temp_out|t_status|t_hr\dv|t_mlen|t_mvol|t_stime|t_dsv|t_now|t_range")
 _CENTER = re.compile(r"g\d[jmk]|t_h(label|set|now)|t_t[hms][02]?|t_tc\d|t_sstate|b_w\w+|d\dl")
 _LEFT_ICON = re.compile(r"g\di|(qr|alarm)_icon")
 PARTS = ("icon", "label")  # of a button for a page on home
@@ -155,7 +156,7 @@ HUNDREDTHS_VERSION = (0, 13, 12)  # the stopwatch shows them
 DIM_BAR_VERSION = SMALL_BLUETOOTH_VERSION = (0, 13, 14)  # the bar in the button of a lamp; the icon as small as Wi-Fi
 COVER_BAR_VERSION = (0, 13, 15)  # the covered part in the button of a cover (ADR 0044)
 # These pages looked different before; without an entry a page is drawn for all firmware
-PAGE_VERSIONS = {"alarm": (0, 13, 22), SCREENSAVER: (0, 13, 18)}
+PAGE_VERSIONS = {"alarm": (0, 13, 22), SCREENSAVER: (0, 13, 18), WEATHER: (1, 0, 2)}
 ALARM_BUTTON_VERSION = (0, 13, 22)  # on home; the alarm page then leaves the page ring
 HOME_PLACES_VERSION = SMALL_CHIP_VERSION = (1, 0, 1)  # what is where on home; chips as small as Wi-Fi
 SLIDER_VERSION = (0, 13, 17)  # on the details page (ADR 0042)
@@ -265,8 +266,8 @@ def _part(page: str) -> int:
     return 1 if page.endswith(SECOND) else 0
 
 
-def live_pages(settings: Mapping[str, Any], panel: Mapping[str, Any] | None = None) -> list[str]:
-    """The drawn pages in the page ring that the panel has with these settings.
+def live_pages(settings: Mapping[str, Any], panel: Mapping[str, Any] | None = None, weather: str = "") -> list[str]:
+    """The drawn pages in the page ring that the panel has with these settings; ``weather``: its weather entity.
 
     The climate page is only in it on firmware before 0.13.6; see pull_page.
     """
@@ -277,6 +278,8 @@ def live_pages(settings: Mapping[str, Any], panel: Mapping[str, Any] | None = No
             pages.append(page)
         if (number, 1) in used:
             pages.append(page + SECOND)
+    if weather and settings.get(cf.CONF_WEATHER_PAGE) is not False and draws(WEATHER, panel or {}):
+        pages.append(WEATHER)
     if settings.get(cf.CONF_TIMER):
         pages.append(TIMER)
     if settings.get(cf.CONF_STOPWATCH):
@@ -305,9 +308,9 @@ def _example(settings: Mapping[str, Any], page: str) -> str:
     return next((entity for domain in domains for entity in entities if entity.startswith(f"{domain}.")), "")
 
 
-def editor_pages(settings: Mapping[str, Any]) -> list[str]:
+def editor_pages(settings: Mapping[str, Any], weather: str = "") -> list[str]:
     """The pages to choose from in the editor: also the button pages that are still empty."""
-    live = live_pages(settings) + [page for page in (DETAILS, COVER) if _example(settings, page)]
+    live = live_pages(settings, weather=weather) + [page for page in (DETAILS, COVER) if _example(settings, page)]
     if ca.alarm_entity(settings):
         live.append("alarm")
     if cf.rest_times(settings)[0]:
@@ -315,9 +318,9 @@ def editor_pages(settings: Mapping[str, Any]) -> list[str]:
     return [page for page in PAGES if page in live or page in BUTTON_PAGES or page == pull_page(settings, {})]
 
 
-def drawable(settings: Mapping[str, Any], page: str) -> bool:
+def drawable(settings: Mapping[str, Any], page: str, weather: str = "") -> bool:
     """Whether the editor can ask for this page: also the second part of a page of buttons, to fill its places."""
-    return page in editor_pages(settings) or page.removesuffix(SECOND) in GRIDS
+    return page in editor_pages(settings, weather) or page.removesuffix(SECOND) in GRIDS
 
 
 def _button_places(place: Any, count: int) -> list[list[int]]:
@@ -357,7 +360,7 @@ def _ring(
     return [
         *buttons,
         *["entities"] * cf.entity_page_count(settings),
-        *["weather"] * bool(weather and settings.get(cf.CONF_WEATHER_PAGE) is not False),
+        *[WEATHER] * bool(weather and settings.get(cf.CONF_WEATHER_PAGE) is not False),
         *["utilities"] * bool(utilities_enabled(settings)),
         *[page for page in drawn if page in (TIMER, STOPWATCH, *WAKEUP_PAGES)],
         *["thermostat"] * bool(settings.get(cf.CONF_THERMOSTAT_RELAY) and _before(panel, CLIMATE_PULL_VERSION)),
@@ -383,6 +386,7 @@ def remote_component(page: str, name: str) -> str | None:
         return {
             "t_hwl": "hw_bt_left",
             "t_hwr": "hw_bt_right",
+            **dict.fromkeys(("i_weather", "t_temp_out", "t_status"), f"page:{WEATHER}"),
             **dict.fromkeys(("qr", "qr_icon", "qr_label"), "page:qrcode"),
             **dict.fromkeys(("alarm", "alarm_icon", "alarm_label"), "page:alarm"),
         }.get(name)
@@ -670,6 +674,37 @@ class _Screen:
             self.text(f"t_hr{number}l", data[f"label{number}"], color["secondary"])
             self.text(f"t_hr{number}v", data[f"value{number}"])
 
+    def weather(self, calls: Sequence[cf.Call], icons: Mapping[str, Any]) -> None:
+        """The weather now, and five days; ``icons``: the shapes and colours in the firmware's layout."""
+
+        def icon(name: str, glyph: str) -> None:
+            place = {key: self.comps[name][key] for key in ("name", "x", "y", "w", "h")}
+            light = _luma(self.color["bg"]) > 313
+            if parts := icons.get("icons", {}).get(glyph):
+                layers = [
+                    {"path": icons["shapes"][shape], "color": icons["colors"][color][light], "at": at}
+                    for color, shape, *at in parts
+                ]
+                self.items.append({**place, "layers": layers})
+            elif found := glyph_icon(glyph):
+                paint = rgb565_hex(self.color["accent"])
+                self.items.append({**place, "icon": found, "color": paint, "size": 48, "align": "center"})
+
+        self.box("line", (12, 145, 426, 1), 0, self.color["nav"])
+        for action, data in calls:
+            if action == cf.WEATHER_NOW_ACTION:
+                icon("i_now", data["icon"])
+                for key in ("state", "source", "range"):
+                    self.text(f"t_{key}", data[key])
+                self.text("t_now", data["temp"])
+                continue
+            day = f"w{data['day']}"
+            icon(f"{day}i", data["icon"])
+            for part, key in (("d", "name"), ("h", "high"), ("l", "low"), ("p", "extra")):
+                if data[key]:
+                    self.text(day + part, data[key])
+                    self.items[-1]["align"] = "center"
+
     def media(self, data: Mapping[str, Any]) -> None:
         color = self.color
         self.box("i_mart", (18, 35, 112, 112), 8, color["nav"])
@@ -859,6 +894,8 @@ def _links(
         return {"": {"card": "custom"}}
     if page == SCREENSAVER:
         return {"": {"card": "custom"}}
+    if page == WEATHER:
+        return {"": {"card": "home", "entity": entity["weather"]}}
     if page in ("climate", "media", "alarm"):
         return {"": {"card": "page_values" if page == "climate" else "custom", "entity": entity[page]}}
     if page in (DETAILS, COVER):
@@ -940,7 +977,7 @@ async def async_render(
     language = str(settings.get(cf.CONF_LANGUAGE) or "en")
     qrcode = cf.qrcode_entity(settings)
     code = (get_state(qrcode) or "") if qrcode else ""
-    ring = _ring(settings, live_pages(settings, panel), weather, code, panel)
+    ring = _ring(settings, live_pages(settings, panel, weather), weather, code, panel)
     shown = ring.index(page) if page in ring else -1
     total = len(ring)
     tiles: list[int] = []
@@ -968,6 +1005,14 @@ async def async_render(
         texts = _WAKEUP_TEXTS.get(language, _WAKEUP_TEXTS["en"])
         screen.wakeups(panel.get(WAKEUPS) or [], WAKEUP_PAGES.index(page) * WAKEUP_ROWS, texts)
         screen.top(texts["title"], total, shown)
+    elif page == WEATHER:
+        screen = _Screen(layout, page, theme)
+        state = hass.states.get(weather) if weather else None
+        _kind, forecast = await async_forecast(hass, weather) if weather else (None, [])
+        text, source = (fmt(weather), friendly_name(weather)) if state else ("", "")
+        calls = cs.weather_calls(settings, state, text, source, forecast, now, True)
+        screen.weather(calls, layout.get("weather") or {})
+        screen.top("Weer" if language == "nl" else "Weather", total, shown)
     elif page in ("climate", "media"):
         domain = "media_player" if page == "media" else "climate"
         entity = str(panel.get("entity") or "")

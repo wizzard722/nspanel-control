@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -29,7 +29,7 @@ from custom_components.nspanel_easy.utilities import rgb565
 from .conftest import PREFIX
 
 URL = LAYOUT_URL.format(ref=LAYOUT_REF)
-# The firmware's layout.json (0.13.0), the pages that are drawn.
+# The firmware's layout.json (1.0.2), the pages that are drawn.
 LAYOUT: dict[str, Any] = json.loads((Path(__file__).parent / "fixtures" / "custom_layout.json").read_text())
 NOW = datetime(2026, 12, 23, 23, 26)
 DARK = cf.THEMES[cf.DEFAULT_THEME]
@@ -295,6 +295,7 @@ def test_localize() -> None:
         ("home", "t_hwr", "hw_bt_right"),
         ("home", "t_top", None),
         ("home", "t_time", None),
+        ("home", "i_weather", "page:weather"),
         ("buttonpage02", "g6s", "button06"),
         ("buttonpage02-2", "g2n", "button08"),
         ("buttonpage02", "t_top", "page:home"),
@@ -646,7 +647,7 @@ async def test_firmware_1_0(hass: HomeAssistant, layout: None, custom_device: dr
     assert panel["firmware"] == (1, 0, 0)
     needed = [value for name, value in vars(cp).items() if name.endswith("_VERSION") and value < (1, 0, 0)]
     assert len(needed) >= 9 and not any(cp._before(panel, version) for version in needed)
-    assert all(cp.draws(page, panel) for page in cp.PAGES)
+    assert all(cp.draws(page, panel) for page in cp.PAGES if page != "weather")  # new in 1.0.2
     settings = {"custom_alarm_entity": "alarm_control_panel.a", "custom_alarm_button": True, "custom_idle_s": 30}
     for page in ("home", "alarm", cp.SCREENSAVER):
         newest = await cp.async_render(hass, settings, page, NOW)
@@ -806,6 +807,44 @@ async def test_screensaver(hass: HomeAssistant, layout: None, custom_device: dr.
     hass.states.async_set("number.test_screensaver_picture_time", "1")
     assert (await page(**panel))["background_picture"].endswith("background-polder.png")
     assert cp.remote_component("screensaver", "saver") == "page:home"
+
+
+@pytest.mark.parametrize("theme", ["dark", "light"])
+async def test_weather_page(hass: HomeAssistant, layout: None, theme: str) -> None:
+    async def forecasts(call: ServiceCall) -> dict[str, Any]:
+        day = {"datetime": "2026-12-23T12:00:00+00:00", "condition": "exceptional", "temperature": 11, "templow": 10}
+        return {"weather.knmi": {"forecast": [{**day, "precipitation": 0.2}]}}
+
+    hass.services.async_register("weather", "get_forecasts", forecasts, supports_response=SupportsResponse.ONLY)
+    attributes = {"temperature": 12.2, "friendly_name": "KNMI", "supported_features": 1}
+    hass.states.async_set("weather.knmi", "cloudy", attributes)
+    light = theme == "light"
+    name = next(n for n, own in cf.THEMES.items() if (cp._luma(rgb565(own["background"])) > 313) == light)
+    settings = {"custom_language": "nl", "decimal_separator": ",", "custom_theme": name}
+    assert cp.live_pages(settings, weather="weather.knmi") == ["home", "weather"]
+    assert cp.drawable(settings, "weather", "weather.knmi") and not cp.drawable(settings, "weather")
+    assert cp.live_pages(settings, {"firmware": (1, 0, 1)}, "weather.knmi") == ["home"]  # it looked different
+    assert cp.live_pages({**settings, "custom_weather": False}, weather="weather.knmi") == ["home"]
+    items = await _items(hass, settings, "weather")
+    texts = {n: items[n]["text"] for n in ("t_top", "t_source", "t_now", "t_range", "w1d", "w1h", "w1l", "w1p")}
+    assert texts == {
+        "t_top": "Weer",
+        "t_source": "KNMI",
+        "t_now": "12,2 °C",
+        "t_range": "11° / 10°",
+        "w1d": "Vandaag",
+        "w1h": "11°",
+        "w1l": "10°",
+        "w1p": "0,2 mm",
+    }
+    assert items["t_now"]["align"] == "right" and items["w1d"]["align"] == "center"
+    colors = LAYOUT["weather"]["colors"]
+    assert [layer["color"] for layer in items["i_now"]["layers"]] == [
+        colors[color][light] for color in ("cloud_back", "cloud")
+    ]
+    assert items["w1i"]["icon"] == "mdi:alert-circle-outline"  # without layers: in one colour
+    assert "w2d" not in items and items["dots"]
+    assert items["t_now"]["entity"] == "weather.knmi"
 
 
 async def test_home_places(hass: HomeAssistant, layout: None) -> None:

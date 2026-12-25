@@ -1,9 +1,14 @@
 # Changelog
 
-## Unreleased
+## v1.0.6 – Weather page as the weather card
 
-- **Weather page as the weather card of Home Assistant** (panels with the custom firmware, once their firmware has it): the
-  weather now with the name of the weather entity you chose, its temperature and today's high and low, above the five days.
+- **The weather page looks like the weather card of Home Assistant** on panels with the custom firmware v1.0.2: the
+  weather now with the name of the weather entity you chose, its temperature and today's high and low, and below it five
+  days with icons in colour and the rain of each day (ADR 0051). Older firmware keeps the page it has.
+- The settings and "Now on the panel" draw that page, and a tap on the weather of the drawn home page opens it, as on
+  the panel.
+- The display file and the drawings now come from custom firmware v1.0.2. Update the firmware of a panel first; not yet
+  tested on a real panel.
 
 ## v1.0.5 – Reset a panel and see every chip
 

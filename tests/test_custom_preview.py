@@ -91,11 +91,12 @@ async def test_home(hass: HomeAssistant, layout: None) -> None:
     assert (items["v3l"]["text"], items["v3"]["entity"]) == ("Deur", "binary_sensor.door")
     assert items["v3t"]["color"] == cp.rgb565_hex(rgb565(cs.SECURE_COLOR))  # closed
     assert "v4" not in items and "v4t" not in items
-    # Chips from the right without gaps
-    assert (items["c1"]["icon"], items["c1"]["card"]) == ("mdi:lamp", "chips")
-    assert "c2" not in items
+    # Chips from the right, grey while their entity is not on
+    assert (items["c1"]["color"], items["c1"]["card"]) == (MUTED, "chips")
+    assert (items["c2"]["icon"], items["c2"]["color"], items["c2"]["card"]) == ("mdi:lamp", ACCENT, "chips")
+    assert "c3" not in items
     hass.states.async_set("climate.a", "cool", {"hvac_action": "cooling"})
-    chip = (await _items(hass, {**settings, "climate_entity": "climate.a"}))["c2"]
+    chip = (await _items(hass, {**settings, "climate_entity": "climate.a"}))["c3"]
     assert (chip["icon"], chip["card"], chip["entity"]) == ("mdi:snowflake", "climate", "climate.a")
     assert "i_close" not in items and items["i_wifi"]["x"] == 420
     # Home and the weather page

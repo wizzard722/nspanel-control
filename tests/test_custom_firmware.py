@@ -276,8 +276,10 @@ def test_home_values_chips_and_bars() -> None:
     chips = [data for _, data in cf.chip_calls(settings, get, attrs, icon)]
     assert len(chips) == 7
     assert chips[0]["icon"] == icon_char("mdi:door-open")
-    assert chips[1]["icon"] == icon_char("mdi:window-closed")  # inverted: shown while off
-    assert chips[2]["icon"] == "" and chips[2]["color"] == 0
+    assert chips[1]["icon"] == icon_char("mdi:window-closed")  # inverted: in colour while off
+    on, off = (rgb565(cf.theme({})[key]) for key in ("accent", "muted"))
+    assert [chip["color"] for chip in chips] == [on, on, off, 0, 0, 0, 0]
+    assert chips[2]["icon"] == icon_char("mdi:window-closed") and chips[3]["icon"] == ""
     relays = {"relay1": "switch.nspanel_relay_1"}
     assert cf.hw_bar_calls(settings, get, relays) == [("hw_bar", {"side": "right", "state": 1})]
     hidden = {**settings, "hardware": {**settings["hardware"], "bars_pages": []}}
@@ -316,7 +318,7 @@ def test_climate_chip(state: str, action: str | None, visibility: str | None, ic
     get = _states({"climate.a": state, "light.a": "off"})
     chips = cf.chip_calls(settings, get, _attrs({("climate.a", "hvac_action"): action}), lambda e, o: "mdi:lamp")
     # The first place without a chip of the profile
-    assert [data["icon"] for _, data in chips] == ["", icon_char(icon), "", "", "", "", ""]
+    assert [data["icon"] for _, data in chips] == [icon_char("mdi:lamp"), icon_char(icon), "", "", "", "", ""]
     assert "climate.a" in cf.home_entities(settings)
 
 
@@ -328,8 +330,7 @@ def test_climate_chip_leaves_the_profiles_chips() -> None:
         get = _states({"climate.a": "heat", **states})
         return [entity for entity, icon, _ in cf.chips(settings, get, _attrs({}), lambda e, o: "mdi:lamp") if icon]
 
-    assert shown(lamps) == list(lamps)  # all 7 are on: no room
-    assert shown({**lamps, "light.l3": "off"})[3] == "climate.a"
+    assert shown(lamps) == shown({**lamps, "light.l3": "off"}) == list(lamps)  # all 7 are in use: no room
 
 
 def test_entity_pages() -> None:

@@ -571,9 +571,9 @@ def home_value_calls(
 def chips(
     settings: Mapping[str, Any], get_state: StateGetter, get_attr: AttrGetter, get_icon: IconGetter
 ) -> list[tuple[str, str, int]]:
-    """Entity, icon and colour of the 7 chips: shown while their entity is on (off when inverted), else no icon.
+    """Entity, icon and colour of the 7 chips: in colour while their entity is on (off when inverted), else grey.
 
-    The chip of the main climate entity takes a place that is not in use, else one whose chip is hidden now.
+    The chip of the main climate entity takes the first place that is not in use.
     """
     t = theme(settings)
     chips = settings.get(CONF_CHIPS) or []
@@ -581,17 +581,19 @@ def chips(
     for index in range(1, CHIP_COUNT + 1):
         chip = chips[index - 1] if index - 1 < len(chips) and isinstance(chips[index - 1], Mapping) else {}
         entity = str(chip.get("entity") or "")
-        shown = is_entity(entity) and (get_state(entity) in ON_STATES) != bool(chip.get("inverted"))
-        icon = _glyph(entity, chip, get_icon) if shown else ""
-        color = rgb565(chip.get("icon_color") or t.get("accent")) if icon else 0
-        result.append((entity if is_entity(entity) else "", icon, color))
+        if not is_entity(entity):
+            result.append(("", "", 0))
+            continue
+        active = (get_state(entity) in ON_STATES) != bool(chip.get("inverted"))
+        color = (chip.get("icon_color") or t.get("accent")) if active else t.get("muted")
+        result.append((entity, _glyph(entity, chip, get_icon), rgb565(color)))
     climate = climate_entity(settings)
     if climate and (state := get_state(climate)):
         attributes = {"hvac_action": get_attr(climate, "hvac_action")}
         icon, rgb, visible = chip_style(settings, State(climate, state, attributes))
-        free = sorted((bool(entity), index) for index, (entity, shown_icon, _c) in enumerate(result) if not shown_icon)
-        if visible and free:
-            result[free[0][1]] = (climate, icon, rgb565(rgb))
+        free = next((index for index, (entity, _icon, _color) in enumerate(result) if not entity), None)
+        if visible and free is not None:
+            result[free] = (climate, icon, rgb565(rgb))
     return result
 
 

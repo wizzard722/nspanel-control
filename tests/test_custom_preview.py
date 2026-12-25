@@ -231,6 +231,9 @@ async def test_bluetooth(hass: HomeAssistant, layout: None, custom_device: dr.De
     items = await _items(hass, settings, bluetooth=True)
     assert (items["i_bt"]["icon"], items["i_bt"]["color"], "card" in items["i_bt"]) == ("mdi:bluetooth", MUTED, False)
     assert (items["i_bt"]["size"], items["i_bt"]["x"], "c1" in items) == (items["i_wifi"]["size"], 384, False)
+    # The place for the chips in the editor starts left of it
+    assert (await cp.async_render(hass, settings, "home", NOW, {"bluetooth": True}))["places"]["chips"][2] == 96
+    assert (await cp.async_render(hass, settings, "home", NOW))["places"]["chips"][2] == 128
     large = (await _items(hass, settings, bluetooth=True, firmware=(0, 13, 13)))["c1"]
     assert (large["icon"], large["size"]) == ("mdi:bluetooth", 32)
     assert [(items[f"c{n}"]["icon"], items[f"c{n}"]["card"]) for n in (2, 8)] == [("mdi:lamp", "chips")] * 2

@@ -569,11 +569,16 @@ def home_value_calls(
 
 
 def chips(
-    settings: Mapping[str, Any], get_state: StateGetter, get_attr: AttrGetter, get_icon: IconGetter
+    settings: Mapping[str, Any],
+    get_state: StateGetter,
+    get_attr: AttrGetter,
+    get_icon: IconGetter,
+    hidden_color: int | None = None,
 ) -> list[tuple[str, str, int]]:
     """Entity, icon and colour of the 7 chips: shown while their entity is on (off when inverted), else no icon.
 
     The chip of the main climate entity takes a place that is not in use, else one whose chip is hidden now.
+    ``hidden_color``: the editor shows the chips that are hidden now as well, in this colour.
     """
     t = theme(settings)
     chips = settings.get(CONF_CHIPS) or []
@@ -592,6 +597,10 @@ def chips(
         free = sorted((bool(entity), index) for index, (entity, shown_icon, _c) in enumerate(result) if not shown_icon)
         if visible and free:
             result[free[0][1]] = (climate, icon, rgb565(rgb))
+    if hidden_color is not None:
+        for index, (entity, shown_icon, _color) in enumerate(result):
+            if entity and not shown_icon:
+                result[index] = (entity, _glyph(entity, chips[index], get_icon), hidden_color)
     return result
 
 

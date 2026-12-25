@@ -94,6 +94,11 @@ async def test_home(hass: HomeAssistant, layout: None) -> None:
     # Chips from the right without gaps
     assert (items["c1"]["icon"], items["c1"]["card"]) == ("mdi:lamp", "chips")
     assert "c2" not in items
+    # The editor shows the chosen chip that is hidden now as well, faint and in its own order
+    editor = await _items(hass, settings, editor=True)
+    assert (editor["c2"]["icon"], editor["c2"]["color"]) == ("mdi:lamp", items["c1"]["color"])
+    assert editor["c1"]["card"] == "chips" and editor["c1"]["color"] not in (ACCENT, MUTED)
+    assert "c3" not in editor
     hass.states.async_set("climate.a", "cool", {"hvac_action": "cooling"})
     chip = (await _items(hass, {**settings, "climate_entity": "climate.a"}))["c2"]
     assert (chip["icon"], chip["card"], chip["entity"]) == ("mdi:snowflake", "climate", "climate.a")

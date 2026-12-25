@@ -824,8 +824,8 @@ class _Screen:
 
 
 def _replay(calls: list[cf.Call]) -> dict[str, Any]:
-    """What the panel remembers of the actions: texts, values, chips, slots, titles and the bars set for it."""
-    state: dict[str, Any] = {"texts": {}, "values": {}, "chips": [], "slots": {}, "titles": {}, "bars": {}}
+    """What the panel remembers of the actions: texts, values, slots, titles and the bars set for it."""
+    state: dict[str, Any] = {"texts": {}, "values": {}, "slots": {}, "titles": {}, "bars": {}}
     for action, data in calls:
         if action == "home_text":
             state["texts"][data["field"]] = data["value"]
@@ -833,8 +833,6 @@ def _replay(calls: list[cf.Call]) -> dict[str, Any]:
             state["values"][data["index"]] = ("", data["value"], -1)
         elif action == "home_value_label" and (value := state["values"].get(data["index"])):
             state["values"][data["index"]] = (data["label"], value[1], data["color"])
-        elif action == "chip" and data["icon"]:
-            state["chips"].append((data["icon"], data["color"]))
         elif action == "slot" and (data["icon"] or data["label"]):
             state["slots"].setdefault(data["page"], {})[data["slot"]] = dict(data)
         elif action == "slot_info":
@@ -1069,6 +1067,10 @@ async def async_render(
             )
             if _before(panel, SMALL_CHIP_VERSION):
                 screen.comps |= {f"c{n}": {**screen.comps[f"c{n}"], "font": "Icons32"} for n in range(1, 9)}
+            # In the editor a chip that was chosen is always there, faint while the panel does not show it.
+            faint = _mix(screen.color["bg"], screen.color["muted"], 60) if panel.get("editor") else None
+            chips = [chip for chip in cf.chips(settings, get_state, get_attr, get_icon, faint) if chip[1]]
+            panel_state["chips"] = [(icon, color) for _entity, icon, color in chips]
             if bluetooth:  # it takes the first place, the chips move up
                 panel_state["chips"].insert(0, (icon_char("mdi:bluetooth"), screen.color["muted"]))
                 if not _before(panel, SMALL_BLUETOOTH_VERSION):
@@ -1103,10 +1105,9 @@ async def async_render(
 
     links = _links(settings, page, tiles, links_to)
     if page == "home":  # the chip of the main climate entity has its own card
-        chips = [entity for entity, icon, _color in cf.chips(settings, get_state, get_attr, get_icon) if icon]
         first = 2 if bluetooth else 1
         links |= {f"c{number}": {"card": "chips"} for number in range(first, first + len(chips))}
-        for number, entity in enumerate(chips, start=first):
+        for number, (entity, _icon, _color) in enumerate(chips, start=first):
             if entity == climate_entity(settings):
                 links[f"c{number}"] = {"card": "climate", "entity": entity}
     items = []

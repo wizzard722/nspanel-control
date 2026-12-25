@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **A chip you choose is always in the drawing of the settings.** A chip shows on the panel only while its entity is on,
+  and the drawing left it out too, so it seemed not to be saved. Now it is there, faint while the panel does not show it.
+
 ## v1.0.4 – See which panels a profile has
 
 - **A closed group on the NSPanels page names its panels.** After you deleted a profile, its panels moved to the profile

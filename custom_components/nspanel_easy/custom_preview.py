@@ -1115,6 +1115,9 @@ async def async_render(
             links.get(item["name"]) or links.get(re.sub(r"(?<=^[gv]\d)[a-z]$", "", item["name"])) or links.get("", {})
         )
         items.append({**item, **{k: v for k, v in link.items() if v}})
+    spots = places(layout, page, shown_buttons)
+    if bluetooth and "chips" in spots:  # the first place is the Bluetooth icon's
+        spots["chips"][2] -= 32
     return {
         "page": page,
         "background": rgb565_hex(screen.color["bg"]),
@@ -1125,6 +1128,6 @@ async def async_render(
         "housing": housing_color(settings),
         "font": "Inter",
         "items": items,
-        "places": places(layout, page, shown_buttons),
+        "places": spots,
         "entities": sorted(e for e in entities if is_entity(e)),
     }

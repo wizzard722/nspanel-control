@@ -11,6 +11,7 @@
 - **A chip you choose is always there** on panels with the custom firmware, on the panel and in the drawing of the
   settings: in colour while its entity is on, grey while it is not. Until now it was left out while the entity was off,
   so it seemed not to be saved. Panels on NSPanel Easy keep hiding it.
+- In the drawing of the settings the place for the chips no longer covers the Bluetooth icon.
 
 ## v1.0.4 – See which panels a profile has
 

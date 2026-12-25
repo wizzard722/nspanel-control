@@ -328,6 +328,7 @@ entity's state: its name and icon, the value and slider, the buttons it supports
 | `nspanel_easy/page/settings` | General settings of the page | everyone (admins only when limited) |
 | `nspanel_easy/page/settings/update` | Change `admin_only` or `custom_roomcontrol` | admins |
 | `nspanel_easy/profiles` | All profiles with their settings and panels, plus the card groups | everyone (admins only when limited) |
+| `nspanel_easy/profiles/unused` | The profiles without a panel; `same_as` names a profile that stays with the same settings, `like` and `differs` what is different (ADR 0052) | admins |
 | `nspanel_easy/profiles/create` | New profile (`name`, optional `copy_from`) | admins |
 | `nspanel_easy/profiles/save` | Rename a profile and/or change `settings` | admins |
 | `nspanel_easy/profiles/delete` | Delete a profile; `move_to` is required when panels use it | admins |
@@ -336,7 +337,7 @@ entity's state: its name and icon, the value and slider, the buttons it supports
 | `nspanel_easy/roomcontrol` | What RoomControl fills in for an `entry_id` or `profile_id`, optionally with unsaved `settings`: per part its pages, buttons and lines (ADR 0041) | everyone (admins only when limited) |
 | `nspanel_easy/panel/set_profile` | Give `entry_ids` a profile; `clear_overrides` removes their own settings | admins |
 | `nspanel_easy/import/blueprints` | The NSPanel Easy blueprint automations with panel and what can be taken over | admins |
-| `nspanel_easy/import/blueprints/apply` | Make profiles of `automation_ids`; `assign` gives the panels their profile, `disable` turns the automations off | admins |
+| `nspanel_easy/import/blueprints/apply` | Make profiles of `automation_ids`, or use the one an earlier take-over made; `assign` gives the panels their profile, `disable` turns the automations off | admins |
 | `nspanel_easy/panel/diagnostics` | Versions, status and the recent happenings of an `entry_id` | everyone (admins only when limited) |
 | `nspanel_easy/panel/live` | What a panel shows now (`page` draws another page) | everyone (admins only when limited) |
 | `nspanel_easy/panel/tap` | A tap (`hold`) on a drawn part (`page`, `name`), carried out as on the panel | everyone (admins only when limited) |

@@ -542,6 +542,7 @@ class NSPanelEasyPanel extends HTMLElement {
     this._applying = false;
     this._profiles = null;
     this._import = null;
+    this._unused = null; // the profiles without a panel, while that card is open (ADR 0052)
     this._builds = {};
   }
 
@@ -1290,6 +1291,7 @@ class NSPanelEasyPanel extends HTMLElement {
       ${this._renderRoomControl()}
       ${this._renderRelease()}
       ${this._renderImport()}
+      ${this._renderUnused()}
       ${this._renderHmiEditor()}
       ${this._renderBackup()}
       <p class="empty">${esc(this._t("version", { v: VERSION }))}</p>`;
@@ -1430,6 +1432,7 @@ class NSPanelEasyPanel extends HTMLElement {
             a.panel || this._t("imp_no_panel"),
             this._t("imp_counts", { v: a.summary.values, c: a.summary.chips, b: a.summary.buttons }),
             a.enabled ? null : this._t("imp_off"),
+            a.profile ? this._t("imp_taken", { name: a.profile }) : null,
           ]
             .filter(Boolean)
             .join(" \u00b7 ");
@@ -1462,6 +1465,102 @@ class NSPanelEasyPanel extends HTMLElement {
         </button>
         ${open && body ? `<div class="grp-body pinfo">${body}</div>` : ""}
       </div>`;
+  }
+
+  /** Profiles no panel uses: ticked when another profile that stays has the same settings (ADR 0052). */
+  _renderUnused() {
+    const un = this._unused;
+    let body = "";
+    if (un && !un.list) body = `<p class="note">${esc(this._t("loading"))}</p>`;
+    else if (un && !un.list.length) body = `<p class="note">${esc(this._t("un_none"))}</p>`;
+    else if (un) {
+      const rows = un.list
+        .map((p) => `<div class="row imp">
+            <input type="checkbox" data-unused="${esc(p.profile_id)}" aria-label="${esc(p.name)}" ${un.selected.has(p.profile_id) ? "checked" : ""} ${this._busy ? "disabled" : ""} />
+            <span class="row-text"><span class="row-title">${esc(p.name)}</span><span class="row-meta">${esc(this._unusedWhy(p))}</span></span>
+          </div>`)
+        .join("");
+      const n = un.selected.size;
+      body = `<p class="note">${esc(this._t("un_note"))}</p>
+        ${rows}
+        ${un.confirm
+          ? `<div class="confirm"><b>${esc(this._count("un_confirm", n))}</b><p>${esc(this._t("un_undo"))}</p>
+              <div class="actions">
+                <button class="link" data-act="un-cancel">${esc(this._t("cancel"))}</button>
+                <button class="primary danger" data-act="un-delete" ${this._busy ? "disabled" : ""}>${esc(this._t("delete"))}</button>
+              </div></div>`
+          : `<div class="actions">
+              <button class="primary ghost" data-act="bk-download"><ha-icon icon="mdi:download"></ha-icon>${esc(this._t("bk_download"))}</button>
+              <button class="primary danger" data-act="un-ask" ${n ? "" : "disabled"}>${esc(this._t("un_go", { n }))}</button>
+            </div>`}`;
+    }
+    return `
+      <div class="grp ${un ? "open" : ""}">
+        <button class="grp-head" data-act="un-toggle">
+          <span class="tile plain"><ha-icon icon="mdi:broom"></ha-icon></span>
+          <span class="grp-text"><span class="grp-title">${esc(this._t("un_title"))}</span>
+            <span class="grp-sum">${esc(this._t("un_hint"))}</span></span>
+          <ha-icon class="chev" icon="mdi:chevron-down"></ha-icon>
+        </button>
+        ${body ? `<div class="grp-body pinfo">${body}</div>` : ""}
+      </div>`;
+  }
+
+  _unusedWhy(p) {
+    const other = p.same_as || p.like;
+    const panels = (this._panels || []).filter((x) => other && x.profile_id === other).map((x) => x.name).join(", ");
+    const known = this._unused.names[other];
+    const name = panels ? this._t("un_used", { name: known, panels }) : known;
+    const rooms = p.areas.map((id) => this._hass.areas?.[id]?.name || id).join(", ");
+    const cards = cardsOf(p.differs).map((c) => partTitle(this, c));
+    let why = this._t("un_only");
+    if (p.same_as) why = this._t("un_same", { name });
+    else if (p.differs.length) why = this._t("un_differs", { name, cards: cards.join(", ") || this._t("un_other") });
+    else if (other) why = this._t("un_inputs", { name });
+    return rooms ? `${this._t("un_rooms", { rooms })} \u00b7 ${why}` : why;
+  }
+
+  async _loadUnused() {
+    this._unused = { list: null, selected: new Set(), names: {}, confirm: false };
+    this._renderBody();
+    try {
+      const [{ profiles }, all] = await Promise.all([
+        this._hass.connection.sendMessagePromise({ type: "nspanel_easy/profiles/unused" }),
+        this._hass.connection.sendMessagePromise({ type: "nspanel_easy/profiles" }),
+      ]);
+      this._unused = {
+        list: profiles,
+        selected: new Set(profiles.filter((p) => p.same_as).map((p) => p.profile_id)),
+        names: Object.fromEntries(all.profiles.map((p) => [p.profile_id, p.name])),
+        confirm: false,
+      };
+    } catch (err) {
+      this._unused = null;
+      this._toast(this._t("save_failed", { error: err?.message || err?.code || err }));
+    }
+    this._renderBody();
+  }
+
+  async _deleteUnused() {
+    if (this._busy) return;
+    this._busy = true;
+    this._renderBody();
+    let deleted = 0;
+    let kept = 0;
+    let failed = "";
+    for (const profile_id of this._unused.selected) {
+      try {
+        // Without "move_to" Home Assistant refuses a profile that a panel uses by now
+        await this._hass.connection.sendMessagePromise({ type: "nspanel_easy/profiles/delete", profile_id });
+        deleted += 1;
+      } catch (err) {
+        if (err?.code === "in_use") kept += 1;
+        else failed = this._t("save_failed", { error: err?.message || err?.code || err });
+      }
+    }
+    this._busy = false;
+    this._toast([this._count("un_done", deleted), kept && this._t("un_kept", { n: kept }), failed].filter(Boolean).join(" "));
+    await this._loadUnused();
   }
 
   // The HMI editor for the custom firmware (ADR 0029): move, resize and pick fonts on a 480 x 320 canvas.
@@ -1659,7 +1758,7 @@ class NSPanelEasyPanel extends HTMLElement {
       const { automations } = await this._hass.connection.sendMessagePromise({ type: "nspanel_easy/import/blueprints" });
       this._import = {
         list: automations,
-        selected: new Set(automations.filter((a) => a.entry_id).map((a) => a.automation_id)),
+        selected: new Set(automations.filter((a) => a.entry_id && a.enabled && !a.profile).map((a) => a.automation_id)),
         assign: true,
         disable: true,
       };
@@ -1822,6 +1921,16 @@ class NSPanelEasyPanel extends HTMLElement {
         this._import = null;
         this._renderBody();
       } else this._loadImport();
+    } else if (el.dataset.act === "un-toggle") {
+      if (this._unused) {
+        this._unused = null;
+        this._renderBody();
+      } else this._loadUnused();
+    } else if (el.dataset.act === "un-ask" || el.dataset.act === "un-cancel") {
+      this._unused.confirm = el.dataset.act === "un-ask";
+      this._renderBody();
+    } else if (el.dataset.act === "un-delete") {
+      this._deleteUnused();
     } else if (el.dataset.act === "hmi-toggle") {
       if (this._hmi) {
         this._hmi = null;
@@ -1940,6 +2049,14 @@ class NSPanelEasyPanel extends HTMLElement {
         if (!this._tpl.picked) this._tpl.template = "";
       }
       this._previewTemplate();
+      return;
+    }
+    const unused = ev.target.dataset?.unused;
+    if (unused) {
+      if (ev.target.checked) this._unused.selected.add(unused);
+      else this._unused.selected.delete(unused);
+      this._unused.confirm = false; // the question names a number
+      this._renderBody();
       return;
     }
     if (this._import?.list) {
@@ -2235,15 +2352,34 @@ Object.assign(TEXTS.en, {
   imp_none: "No NSPanel Easy blueprint automations found in automations.yaml.",
   imp_no_panel: "panel not set up in the integration",
   imp_off: "off",
+  imp_taken: "already taken over: {name}",
   imp_assign: "Give the panels their new profile (their own settings are removed)",
   imp_disable: "Turn off the blueprint automations, so they don't act on the panels as well",
   imp_go: "Take over ({n})",
-  imp_done: "{p} profiles made from {n} automations.",
-  imp_done_one: "{p} profile made from {n} automations.",
+  imp_done: "{n} automations taken over in {p} profiles.",
+  imp_done_one: "{n} automations taken over in {p} profile.",
   imp_counts: "{v} values \u00b7 {c} chips \u00b7 {b} buttons",
   imp_rest: "All blueprint inputs are taken over, except a few that only matter to the blueprint itself (delays, version checks). All inputs are also kept with the profile.",
   imp_not_taken: "{n} settings not taken over yet",
   imp_not_taken_one: "{n} setting not taken over yet",
+  un_title: "Tidy up unused profiles",
+  un_hint: "Shows the profiles no panel uses. You choose which ones go; a profile a panel uses is never deleted.",
+  un_none: "Every profile is used by a panel.",
+  un_same: "Same as {name}, which stays",
+  un_differs: "Differs from {name}: {cards}",
+  un_inputs: "Same settings as {name}, but with other kept blueprint inputs",
+  un_only: "The only one left with these settings",
+  un_rooms: "Meant for {rooms}",
+  un_used: "{name} (used by {panels})",
+  un_other: "other settings",
+  un_note: "Ticked: profiles that another profile fully replaces. The others have something of their own; tick those only if you no longer need them.",
+  un_go: "Delete ({n})",
+  un_confirm: "Delete {n} profiles?",
+  un_confirm_one: "Delete {n} profile?",
+  un_undo: "Only a backup brings them back.",
+  un_done: "{n} profiles deleted.",
+  un_done_one: "{n} profile deleted.",
+  un_kept: "{n} not deleted: a panel uses it by now.",
 });
 Object.assign(TEXTS.nl, {
   imp_title: "Overnemen uit de blueprint",
@@ -2252,15 +2388,34 @@ Object.assign(TEXTS.nl, {
   imp_none: "Geen NSPanel Easy blueprint-automatiseringen gevonden in automations.yaml.",
   imp_no_panel: "paneel niet ingesteld in de integratie",
   imp_off: "uit",
+  imp_taken: "al overgenomen: {name}",
   imp_assign: "De panelen hun nieuwe profiel geven (hun eigen instellingen vervallen)",
   imp_disable: "De blueprint-automatiseringen uitzetten, zodat ze niet ook de panelen aansturen",
   imp_go: "Overnemen ({n})",
-  imp_done: "{p} profielen gemaakt van {n} automatiseringen.",
-  imp_done_one: "{p} profiel gemaakt van {n} automatiseringen.",
+  imp_done: "{n} automatiseringen overgenomen in {p} profielen.",
+  imp_done_one: "{n} automatiseringen overgenomen in {p} profiel.",
   imp_counts: "{v} waarden \u00b7 {c} chips \u00b7 {b} knoppen",
   imp_rest: "Alle blueprint-instellingen worden overgenomen, behalve een paar die alleen voor de blueprint zelf zijn (vertragingen, versiecontrole). Alle instellingen worden ook bij het profiel bewaard.",
   imp_not_taken: "{n} instellingen nog niet overgenomen",
   imp_not_taken_one: "{n} instelling nog niet overgenomen",
+  un_title: "Ongebruikte profielen opruimen",
+  un_hint: "Toont de profielen die geen paneel gebruikt. Je kiest zelf welke weg mogen; een profiel dat een paneel gebruikt, wordt nooit verwijderd.",
+  un_none: "Elk profiel wordt door een paneel gebruikt.",
+  un_same: "Gelijk aan {name}, dat blijft",
+  un_differs: "Wijkt af van {name}: {cards}",
+  un_inputs: "Zelfde instellingen als {name}, maar met andere bewaarde blueprint-invoer",
+  un_only: "Blijft als enige over met deze instellingen",
+  un_rooms: "Bedoeld voor {rooms}",
+  un_used: "{name} (in gebruik door {panels})",
+  un_other: "andere instellingen",
+  un_note: "Aangevinkt: profielen die een ander profiel volledig vervangt. De andere hebben iets eigens; vink die alleen aan als je ze niet meer nodig hebt.",
+  un_go: "Verwijderen ({n})",
+  un_confirm: "{n} profielen verwijderen?",
+  un_confirm_one: "{n} profiel verwijderen?",
+  un_undo: "Alleen een back-up brengt ze terug.",
+  un_done: "{n} profielen verwijderd.",
+  un_done_one: "{n} profiel verwijderd.",
+  un_kept: "{n} niet verwijderd: een paneel gebruikt het inmiddels.",
 });
 
 // ----- editor: profile and panel screens (v0.3.0) --------------------------
@@ -3396,6 +3551,15 @@ const entityList = (key, max) => ({
 // Ready-made themes of the custom firmware (custom_firmware.THEMES); the light ones suit the white panel.
 const CUSTOM_THEMES = ["graphite", "default-dark", "linen", "frost", "sage", "light", "light-blue", "sand", "canal-houses", "polder", "horizon", "contours", "dunes"];
 
+const cardTitle = (t, card) => (card.n ? t._t(card.title || "card_buttons", { n: card.n }) : t._t(`card_${card.id}`));
+// Where settings differ: one card per setting, all button pages together
+const PART_TITLES = { button_pages: "x_button_pages", entity_pages: "x_lists" };
+const partTitle = (t, card) => {
+  const key = PART_TITLES[card.keys[0]] || { custom: "x_theme", home: "x_home" }[card.id];
+  return key ? t._t(key) : cardTitle(t, card);
+};
+const cardsOf = (keys) => [...new Set([...keys].map((k) => CARDS.find((c) => c.keys.includes(k))).filter(Boolean))];
+
 const CARDS = [
   {
     id: "datetime",
@@ -4225,7 +4389,7 @@ class NSPanelEasyEditor extends HTMLElement {
   }
 
   _cardTitle(card) {
-    return card.n ? this._t(card.title || "card_buttons", { n: card.n }) : this._t(`card_${card.id}`);
+    return cardTitle(this, card);
   }
 
   // The rooms this profile is for: a panel in such a room gets this profile (ADR 0031).
@@ -4702,10 +4866,8 @@ class NSPanelEasyEditor extends HTMLElement {
 
   _xOwn() {
     if (this._mode !== "panel" || !this._own.size || !this._profileName()) return "";
-    const cards = new Set([...this._own].map((k) => CARDS.find((c) => c.keys.includes(k))).filter(Boolean));
-    const title = (c) => (c.keys[0] === "button_pages" ? this._t("x_button_pages") : c.keys[0] === "entity_pages" ? this._t("x_lists") : c.id === "custom" ? this._t("x_theme") : c.id === "home" ? this._t("x_home") : this._cardTitle(c));
-    return `<div class="x-own"><span>${esc(this._t("x_differs", { profile: this._profileName() }))}</span>${[...cards]
-      .map((c) => `<button data-x="follow" data-v="${c.id}" ${this.admin ? "" : "disabled"} title="${esc(this._t("x_follow", { profile: this._profileName() }))}">${esc(title(c))}<ha-icon icon="mdi:undo-variant"></ha-icon></button>`)
+    return `<div class="x-own"><span>${esc(this._t("x_differs", { profile: this._profileName() }))}</span>${cardsOf(this._own)
+      .map((c) => `<button data-x="follow" data-v="${c.id}" ${this.admin ? "" : "disabled"} title="${esc(this._t("x_follow", { profile: this._profileName() }))}">${esc(partTitle(this, c))}<ha-icon icon="mdi:undo-variant"></ha-icon></button>`)
       .join("")}</div>`;
   }
 

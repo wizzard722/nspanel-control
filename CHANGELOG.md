@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Taking over from the blueprint again no longer makes the same profile twice.** The list shows which automations were
+  taken over before and no longer ticks them. When nothing changed, the profile of the first time is used; when something
+  did, the new profile gets a number behind its name (ADR 0052).
+- **Tidy up unused profiles**, in the General tab: the profiles no panel uses, with what makes each one different. Only
+  those that another profile fully replaces are ticked. A profile that a panel uses is never deleted.
+
 ## v1.0.6 – Weather page as the weather card
 
 - **The weather page looks like the weather card of Home Assistant** on panels with the custom firmware v1.0.2: the

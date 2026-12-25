@@ -310,9 +310,25 @@ async def test_import(
     assert stored["automations"]["a1"]["inputs"]["alarm_entity"] == "alarm_control_panel.huis"
 
     msg = await call(type=f"{DOMAIN}/import/blueprints/apply", automation_ids=["a2"], assign=False)
-    assert msg["result"]["profiles"][0]["name"] == "Old panel"
+    assert msg["result"]["profiles"][0]["profile_id"] == profile["profile_id"]  # nothing changed: the same profile
     assert msg["result"]["disabled"] == []
 
+    # Taking over again makes no second profile, unless the first one was changed (ADR 0052)
+    found = (await call(type=f"{DOMAIN}/import/blueprints"))["result"]["automations"]
+    assert [a["profile"] for a in found] == ["NSPanel Werkkamer (+1)"] * 2
+    count = len((await call(type=f"{DOMAIN}/profiles"))["result"]["profiles"])
+    again = (await call(type=f"{DOMAIN}/import/blueprints/apply", automation_ids=["a1", "a2"]))["result"]["profiles"]
+    assert (again[0]["profile_id"], again[0]["name"]) == (profile["profile_id"], "NSPanel Werkkamer (+1)")
+    assert len((await call(type=f"{DOMAIN}/profiles"))["result"]["profiles"]) == count
+    await call(type=f"{DOMAIN}/profiles/save", profile_id=profile["profile_id"], settings={"date_format": "%d"})
+    again = (await call(type=f"{DOMAIN}/import/blueprints/apply", automation_ids=["a1", "a2"]))["result"]["profiles"]
+    assert again[0]["name"] == "NSPanel Werkkamer (+1) (2)"
+    unused = (await call(type=f"{DOMAIN}/profiles/unused"))["result"]["profiles"]
+    changed = next(p for p in unused if p["profile_id"] == profile["profile_id"])
+    assert changed["same_as"] is None  # the panel moved on, but this one has a setting of its own
+
     user = await hass_ws_client(hass, hass_read_only_access_token)
+    await user.send_json_auto_id({"type": f"{DOMAIN}/profiles/unused"})
+    assert (await user.receive_json())["error"]["code"] == "unauthorized"
     await user.send_json_auto_id({"type": f"{DOMAIN}/import/blueprints"})
     assert (await user.receive_json())["error"]["code"] == "unauthorized"

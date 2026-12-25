@@ -19,7 +19,7 @@ from homeassistant.helpers import floor_registry as fr
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.loader import async_get_integration, async_get_loaded_integration
 
-from . import backup, custom_layout, custom_preview, ha_icons, old_profile, templates, upstream
+from . import backup, custom_layout, custom_preview, ha_icons, old_profile, templates, unused_profiles, upstream
 from . import custom_roompages as rp
 from . import esphome_config as esp
 from .blueprint_import import async_find
@@ -73,6 +73,7 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
     async_register_command(hass, ws_page_settings)
     async_register_command(hass, ws_page_settings_update)
     async_register_command(hass, ws_profiles)
+    async_register_command(hass, ws_profiles_unused)
     async_register_command(hass, ws_profile_create)
     async_register_command(hass, ws_template_preview)
     async_register_command(hass, ws_backup)
@@ -303,6 +304,16 @@ async def ws_profiles(hass: HomeAssistant, connection: ActiveConnection, msg: di
     ]
     profiles.sort(key=lambda p: str(p["name"]).casefold())
     connection.send_result(msg["id"], {"profiles": profiles, "groups": GROUPS})
+
+
+@websocket_command({vol.Required("type"): f"{DOMAIN}/profiles/unused"})
+@require_admin
+@async_response
+async def ws_profiles_unused(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    """The profiles without a panel, and whether another profile has the same settings (ADR 0052)."""
+    store = await async_get_profile_store(hass)
+    used = {str(e.data.get(CONF_PROFILE_ID)) for e in _entries(hass)}
+    connection.send_result(msg["id"], {"profiles": unused_profiles.unused(store.profiles, used)})
 
 
 @websocket_command(
@@ -1056,8 +1067,18 @@ def ws_panel_diagnostics(hass: HomeAssistant, connection: ActiveConnection, msg:
 async def ws_import_list(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
     """The NSPanel Easy blueprint automations that can be taken over."""
     found = await async_find(hass)
+    profiles = (await async_get_profile_store(hass)).profiles
     hidden = ("settings", "inputs")
-    connection.send_result(msg["id"], {"automations": [{k: v for k, v in a.items() if k not in hidden} for a in found]})
+    connection.send_result(
+        msg["id"],
+        {
+            "automations": [
+                {k: v for k, v in a.items() if k not in hidden}
+                | {"profile": unused_profiles.taken_as(profiles, a["automation_id"])}
+                for a in found
+            ]
+        },
+    )
 
 
 @websocket_command(
@@ -1073,6 +1094,7 @@ async def ws_import_list(hass: HomeAssistant, connection: ActiveConnection, msg:
 async def ws_import_apply(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
     """Make profiles from blueprint automations; identical settings share one profile.
 
+    Taking over again what did not change gives the profile of the first time, not a second one (ADR 0052).
     With "assign" the panels of the automations get their profile (their own settings removed); with
     "disable" the automations are turned off, so they no longer act on the panels next to the integration.
     """
@@ -1095,7 +1117,10 @@ async def ws_import_apply(hass: HomeAssistant, connection: ActiveConnection, msg
         blueprint = {
             "automations": {a["automation_id"]: {"name": a["name"], "inputs": a["inputs"]} for a in group},
         }
-        profile_id = await store.async_create(name, group[0]["settings"], blueprint)
+        profile_id = unused_profiles.same_import(store.profiles, group)
+        if profile_id is None:
+            name = unused_profiles.free_name(store.profiles, name)
+            profile_id = await store.async_create(name, group[0]["settings"], blueprint)
         panels = []
         if msg["assign"]:
             for automation in group:
@@ -1114,7 +1139,7 @@ async def ws_import_apply(hass: HomeAssistant, connection: ActiveConnection, msg
         profiles.append(
             {
                 "profile_id": profile_id,
-                "name": name,
+                "name": store.name(profile_id),
                 "automations": [a["automation_id"] for a in group],
                 "panels": panels,
             }

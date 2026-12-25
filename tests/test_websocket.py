@@ -18,6 +18,7 @@ from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 from custom_components.nspanel_easy import page
 from custom_components.nspanel_easy.const import DOMAIN
 from custom_components.nspanel_easy.profiles import async_get_profile_store
+from custom_components.nspanel_easy.settings import BLANK
 
 from .conftest import PREFIX
 
@@ -361,6 +362,23 @@ async def test_profiles_and_panel_editing(
     )
     assert config_entry.options["overrides"] == {}
     assert config_entry.data["profile_id"] == new_id
+
+    # Empty one panel: it leaves its profile, which stays; a profile picked later works in full.
+    profiles = (await call(type=f"{DOMAIN}/profiles"))["result"]["profiles"]
+    await call(type=f"{DOMAIN}/panel/overrides", entry_id=config_entry.entry_id, set={"custom_language": "nl"})
+    result = (await call(type=f"{DOMAIN}/panel/reset", entry_id=config_entry.entry_id))["result"]
+    assert (result["profile_id"], result["overrides"]) == (None, {**BLANK, "custom_language": "nl"})
+    assert (result["effective"]["chips"], result["effective"]["button_pages"]) == ([], [])
+    after = (await call(type=f"{DOMAIN}/profiles"))["result"]["profiles"]
+    assert [p["settings"] for p in after] == [p["settings"] for p in profiles]
+    assert (await call(type=f"{DOMAIN}/panel/reset", entry_id="nope"))["error"]["code"] == "not_found"
+    own = {"custom_roomcontrol": ["room"], "chips": [{"entity": "light.b"}]}
+    await call(type=f"{DOMAIN}/panel/overrides", entry_id=config_entry.entry_id, set=own, reset=["custom_language"])
+    await call(type=f"{DOMAIN}/panel/set_profile", entry_ids=[config_entry.entry_id], profile_id=new_id)
+    assert config_entry.options["overrides"] == own
+    await call(
+        type=f"{DOMAIN}/panel/set_profile", entry_ids=[config_entry.entry_id], profile_id=new_id, clear_overrides=True
+    )
 
     # Delete: unused at once; in use only when its panels move to another profile.
     assert (await call(type=f"{DOMAIN}/profiles/delete", profile_id=copy_id))["result"] == {"moved": []}

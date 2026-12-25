@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 from typing import Any
 
 import voluptuous as vol
@@ -35,7 +36,7 @@ from .const import (
 )
 from .coordinator import NSPanelCoordinator
 from .custom_coordinator import CustomPanelCoordinator
-from .custom_firmware import is_custom_model, rest_times
+from .custom_firmware import CONF_LANGUAGE, is_custom_model, rest_times
 from .custom_layout import LayoutError
 from .custom_release import CUSTOM_REF
 from .firmware import get_manager
@@ -44,7 +45,7 @@ from .page import CONF_ADMIN_ONLY, PAGE_SETTINGS
 from .preview import PAGES, async_get_preview_data, async_render, panel_entities
 from .profiles import ProfileStore, async_get_profile_store
 from .schema import EDITABLE_KEYS, GROUPS, SETTINGS_SCHEMA, editable
-from .settings import merge_settings
+from .settings import BLANK, merge_settings
 from .utilities import CONF_UTILITIES
 
 # The pages of both firmwares; which ones are drawn depends on the panel.
@@ -84,6 +85,7 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
     async_register_command(hass, ws_import_apply)
     async_register_command(hass, ws_panel_get)
     async_register_command(hass, ws_panel_overrides)
+    async_register_command(hass, ws_panel_reset)
     async_register_command(hass, ws_panel_set_profile)
     async_register_command(hass, ws_panel_old_profile)
     async_register_command(hass, ws_roomcontrol)
@@ -468,6 +470,25 @@ async def ws_panel_overrides(hass: HomeAssistant, connection: ActiveConnection, 
     connection.send_result(msg["id"], _panel_settings(entry, profile))
 
 
+@websocket_command({vol.Required("type"): f"{DOMAIN}/panel/reset", vol.Required("entry_id"): str})
+@require_admin
+@async_response
+async def ws_panel_reset(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    """Empty one panel: its own settings go and it leaves its profile, which stays as it is (ADR 0050)."""
+    if (entry := _loaded_entry(hass, connection, msg)) is None:
+        return
+    store = await async_get_profile_store(hass)
+    current = merge_settings(store.get_settings(entry.data.get(CONF_PROFILE_ID)), entry.options.get(CONF_OVERRIDES))
+    language = {CONF_LANGUAGE: current[CONF_LANGUAGE]} if CONF_LANGUAGE in current else {}  # or the date turns English
+    hass.config_entries.async_update_entry(
+        entry,
+        data={**entry.data, CONF_PROFILE_ID: None},
+        options={**entry.options, CONF_OVERRIDES: {**copy.deepcopy(BLANK), **language}},
+    )
+    await _mark_stale(entry)
+    connection.send_result(msg["id"], _panel_settings(entry, {}))
+
+
 @websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/panel/set_profile",
@@ -490,9 +511,14 @@ async def ws_panel_set_profile(hass: HomeAssistant, connection: ActiveConnection
         if entry is None or entry.domain != DOMAIN:
             results[entry_id] = "not_found"
             continue
-        options = {**entry.options, CONF_OVERRIDES: {}} if msg["clear_overrides"] else entry.options
+        overrides = {} if msg["clear_overrides"] else dict(entry.options.get(CONF_OVERRIDES, {}))
+        if entry.data.get(CONF_PROFILE_ID) is None:  # emptied: what the reset stored follows the profile again
+            same = store.get_settings(msg["profile_id"])
+            overrides = {k: v for k, v in overrides.items() if v not in (BLANK.get(k), same.get(k))}
         hass.config_entries.async_update_entry(
-            entry, data={**entry.data, CONF_PROFILE_ID: msg["profile_id"]}, options=options
+            entry,
+            data={**entry.data, CONF_PROFILE_ID: msg["profile_id"]},
+            options={**entry.options, CONF_OVERRIDES: overrides},
         )
         await _mark_stale(entry)
         results[entry_id] = "ok"

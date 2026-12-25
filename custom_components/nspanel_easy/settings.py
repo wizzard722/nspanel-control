@@ -48,6 +48,15 @@ STATE_ICON_DOMAINS = {"alarm_control_panel", "climate", "cover", "lock", "water_
 AttrGetter = Callable[[str, str], Any]
 
 
+# What still fills a panel without any setting, switched off: an emptied panel starts with this (ADR 0050).
+BLANK: dict[str, Any] = {
+    CONF_SHOW_OUTDOOR: False,
+    CONF_SHOW_INDOOR: False,
+    "custom_weather": False,
+    "custom_roomcontrol": [],
+}
+
+
 def merge_settings(profile: Mapping[str, Any] | None, overrides: Mapping[str, Any] | None) -> dict[str, Any]:
     """Effective settings of a panel: defaults, then profile, then panel overrides."""
     result = copy.deepcopy(DEFAULT_SETTINGS)
@@ -64,7 +73,9 @@ def is_entity(value: Any) -> bool:
 
 def resolve_weather(settings: Mapping[str, Any], weather_entities: list[str]) -> str:
     weather = settings.get(CONF_WEATHER) or ""
-    if not weather and weather_entities:
+    # No weather page and no outdoor temperature: then the house's weather is not picked by itself (ADR 0050)
+    unwanted = settings.get("custom_weather") is False and settings.get(CONF_SHOW_OUTDOOR) is False
+    if not weather and weather_entities and not unwanted:
         weather = weather_entities[0]
     return weather
 

@@ -54,3 +54,4 @@ set the status to *Proposed* until it is accepted.
 | [0047](0047-esphome-tab-follows-the-firmware.md) | The ESPHome tab shows what the firmware in the YAML has | Accepted |
 | [0048](0048-one-green-run-per-commit.md) | One green CI run per commit | Accepted |
 | [0049](0049-ask-about-the-old-profile.md) | After a move to the custom firmware, ask about the old profile | Accepted |
+| [0050](0050-empty-one-panel.md) | Empty one panel | Accepted |

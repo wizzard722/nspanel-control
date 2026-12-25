@@ -291,6 +291,11 @@ async def test_alarm_follows_its_entity_and_takes_modes(
     await hass.async_block_till_done()
     assert len(calls["alarm"]) == sent + 1
 
+    # No alarm any more: an empty title takes its page off the panel
+    await store.async_update_settings("p1", {"custom_alarm_entity": ""})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert (calls["alarm"][-1].data["title"], calls["alarm"][-1].data["key1"]) == ("", "")
+
 
 @pytest.fixture
 def custom_calls(hass: HomeAssistant) -> dict[str, list[ServiceCall]]:

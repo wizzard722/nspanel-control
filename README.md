@@ -164,6 +164,8 @@ After installation **NSPanels** appears in the Home Assistant sidebar, with all 
   overview and only administrators can change anything. On: the page disappears from other users' sidebar and
   its websocket commands refuse them. **Take over from the blueprint**: see *Coming from the blueprint*.
   **HMI editor (custom firmware)**: see *Panels with the custom firmware*.
+- **Reset panel** (administrators), at the bottom of a panel's settings: after a question all settings of that
+  panel go except the language, also from its screen. It leaves its profile; the profile and other panels do not change.
 - **Diagnostics** tab: one row per panel with firmware, the API version the panel reports, compatibility, its
   last message, when the settings were last sent and the number of errors. Panels with errors come first; a
   row opens the panel's own Diagnostics tab.

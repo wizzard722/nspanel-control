@@ -74,6 +74,8 @@ def test_resolve_weather() -> None:
     assert s.resolve_weather({"weather_entity": ""}, ["weather.a"]) == "weather.a"
     assert s.resolve_weather({"weather_entity": "weather.b"}, ["weather.a"]) == "weather.b"
     assert s.resolve_weather({}, []) == ""
+    assert s.resolve_weather(s.BLANK, ["weather.a"]) == ""
+    assert s.resolve_weather({**s.BLANK, "weather_entity": "weather.b"}, ["weather.a"]) == "weather.b"
 
 
 def test_subscribe_payload() -> None:

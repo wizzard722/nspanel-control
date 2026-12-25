@@ -376,6 +376,8 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             await self._call(action, data, 0)
         if alarm := ca.alarm_entity(cfg):
             await self._send_alarm(alarm)
+        elif self._has_action("alarm"):  # without a title the page leaves the panel, which keeps it otherwise
+            await self._call(*ca.alarm_call("", None, {}, self._language()), 0)
         if self._has_action(ca.BUTTON_ACTION):
             await self._call(*ca.button_call(cfg), 0)
         if alarm:

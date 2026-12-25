@@ -2687,6 +2687,13 @@ Object.assign(TEXTS.en, {
   area_switch_title: "The panel gets the profile {profile}",
   area_switch: "{area} is a room of the profile {profile}. With this area the panel gets that profile, with its buttons and other settings. The panel keeps its own settings.",
   area_confirm: "Change area and profile",
+  reset_open: "Reset panel (empty everything)",
+  reset_title: "Reset {name}?",
+  reset_what: "All settings of this panel are cleared: buttons, chips, values, pages, lists, thermostat, alarm, QR code, theme and screen times. Only the language stays. The panel then only shows the time and the date.",
+  reset_profile: "The panel leaves the profile {profile}. That profile and other panels do not change. You can pick the profile again in the Overview tab.",
+  reset_undo: "The panel's own settings cannot be brought back.",
+  reset_yes: "Yes, clear everything",
+  reset_done: "{name} is empty.",
   old_title: "Delete the profile {name} of NSPanel Easy?",
   old_new: "This panel now runs the custom firmware. A new profile replaces the old one, with everything that works on this firmware: buttons, chips, values, lists and names.",
   old_other: "This panel now runs the custom firmware. It gets the profile {profile}, with its buttons and other settings, instead of those of {name}.",
@@ -3170,6 +3177,13 @@ Object.assign(TEXTS.nl, {
   area_switch_title: "Het paneel krijgt het profiel {profile}",
   area_switch: "{area} is een ruimte van het profiel {profile}. Met deze ruimte krijgt het paneel dat profiel, met de knoppen en andere instellingen ervan. De eigen instellingen van het paneel blijven.",
   area_confirm: "Ruimte en profiel wijzigen",
+  reset_open: "Paneel resetten (alles leeg)",
+  reset_title: "{name} resetten?",
+  reset_what: "Alle instellingen van dit paneel worden gewist: knoppen, chips, waarden, pagina's, lijsten, thermostaat, alarm, QR-code, thema en schermtijden. Alleen de taal blijft. Het paneel toont daarna alleen de tijd en de datum.",
+  reset_profile: "Het paneel gaat uit het profiel {profile}. Dat profiel en andere panelen veranderen niet. Je kunt het profiel weer kiezen op het tabblad Overzicht.",
+  reset_undo: "De eigen instellingen van het paneel kun je niet terughalen.",
+  reset_yes: "Ja, alles wissen",
+  reset_done: "{name} is leeg.",
   old_title: "Profiel {name} van NSPanel Easy verwijderen?",
   old_new: "Dit paneel draait nu op de eigen firmware. Er komt een nieuw profiel voor in de plaats, met alles wat op deze firmware werkt: knoppen, chips, waarden, lijsten en namen.",
   old_other: "Dit paneel draait nu op de eigen firmware. Het krijgt het profiel {profile}, met de knoppen en andere instellingen daarvan, in plaats van die van {name}.",
@@ -3929,6 +3943,7 @@ class NSPanelEasyEditor extends HTMLElement {
     this._id = id;
     this._tab = tab || "settings";
     this._deleting = false;
+    this._resetting = false;
     this._old = null; // the question about the profile of NSPanel Easy (ADR 0049)
     this._oldTo = "";
     this._area = null; // an area that waits for a yes, because the panel's profile changes with it
@@ -4082,7 +4097,7 @@ class NSPanelEasyEditor extends HTMLElement {
         ${tabs.map(([id, key]) => `<button class="tab ${this._tab === id ? "active" : ""}" data-etab="${id}">${esc(this._t(key))}</button>`).join("")}
       </div>
       ${this.admin ? "" : `<p class="note">${esc(this._t("read_only"))}</p>`}
-      ${["settings", "overview", "panels"].includes(this._tab) ? this._renderOld() : ""}${body}
+      ${["settings", "overview", "panels"].includes(this._tab) ? this._renderOld() : ""}${body}${this._tab === "settings" ? this._renderReset() : ""}
       <div class="savebar ${this.dirty ? "show" : ""}">
         <span>${esc(this._t("unsaved"))}</span>${this._xScope()}
         <button class="link" data-eact="cancel">${esc(this._t("cancel"))}</button>
@@ -4679,7 +4694,7 @@ class NSPanelEasyEditor extends HTMLElement {
   }
 
   _xOwn() {
-    if (this._mode !== "panel" || !this._own.size) return "";
+    if (this._mode !== "panel" || !this._own.size || !this._profileName()) return "";
     const cards = new Set([...this._own].map((k) => CARDS.find((c) => c.keys.includes(k))).filter(Boolean));
     const title = (c) => (c.keys[0] === "button_pages" ? this._t("x_button_pages") : c.keys[0] === "entity_pages" ? this._t("x_lists") : c.id === "custom" ? this._t("x_theme") : c.id === "home" ? this._t("x_home") : this._cardTitle(c));
     return `<div class="x-own"><span>${esc(this._t("x_differs", { profile: this._profileName() }))}</span>${[...cards]
@@ -5687,7 +5702,8 @@ class NSPanelEasyEditor extends HTMLElement {
     const p = this._main._panelById(this._id);
     if (!p) return `<p class="empty">${esc(this._t("not_found"))}</p>`;
     const state = !p.loaded ? "not_loaded" : p.available ? "online_state" : "offline_state";
-    const options = (this._profiles || [])
+    const none = p.profile_id ? "" : `<option value="" selected disabled>${esc(this._t("no_profile"))}</option>`; // else the first looks chosen
+    const options = none + (this._profiles || [])
       .map((pr) => `<option value="${esc(pr.profile_id)}" ${pr.profile_id === p.profile_id ? "selected" : ""}>${esc(pr.name)}</option>`)
       .join("");
     const rows = [
@@ -5710,6 +5726,36 @@ class NSPanelEasyEditor extends HTMLElement {
           <button class="link" data-nav="/config/devices/device/${esc(p.device_id)}">${esc(this._t("device"))}</button>
         </div>
       </div></div>`;
+  }
+
+  /** Empty one panel, on both firmwares; asks first. */
+  _renderReset() {
+    if (this._mode !== "panel" || !this.admin) return "";
+    if (!this._resetting) {
+      return `<div class="actions reset"><button class="link" data-eact="reset"><ha-icon icon="mdi:eraser"></ha-icon>${esc(this._t("reset_open"))}</button></div>`;
+    }
+    const profile = this._profileName();
+    const lines = [this._t("reset_what"), profile && this._t("reset_profile", { profile }), this._t("reset_undo")];
+    return `
+      <div class="confirm reset" role="alertdialog"><b>${esc(this._t("reset_title", { name: this.title() }))}</b>
+        ${lines.filter(Boolean).map((line) => `<p>${esc(line)}</p>`).join("")}
+        <div class="actions"><button class="link" data-eact="reset-cancel">${esc(this._t("cancel"))}</button>
+          <button class="primary danger" data-eact="reset-confirm">${esc(this._t("reset_yes"))}</button></div></div>`;
+  }
+
+  async _reset() {
+    try {
+      await this._ws({ type: "nspanel_easy/panel/reset", entry_id: this._id });
+      this._resetting = false;
+      this._scope = "panel"; // there is no profile to save to any more
+      this._kept = {};
+      this._main._toast(this._t("reset_done", { name: this.title() }));
+      await this._load();
+      if (this._custom) this._openPage("home");
+      this._render();
+    } catch (err) {
+      this._main._toast(this._t("save_failed", { error: err?.message || err?.code || err }));
+    }
   }
 
   /** Moved from NSPanel Easy to the custom firmware: may the old profile go? */
@@ -5861,6 +5907,13 @@ class NSPanelEasyEditor extends HTMLElement {
     } else if (el.dataset.eact === "old-keep" || el.dataset.eact === "old-replace") {
       el.disabled = true; // one answer
       this._answerOld(el.dataset.eact.slice(4)).finally(() => (el.disabled = false));
+    } else if (el.dataset.eact === "reset" || el.dataset.eact === "reset-cancel") {
+      this._resetting = el.dataset.eact === "reset";
+      this._render();
+      this.querySelector(this._resetting ? '[data-eact="reset-cancel"]' : '[data-eact="reset"]')?.focus();
+    } else if (el.dataset.eact === "reset-confirm") {
+      el.disabled = true; // one answer
+      this._reset().finally(() => (el.disabled = false));
     } else if (el.dataset.eact === "area-cancel") {
       this._area = null;
       this._render();
@@ -6145,6 +6198,7 @@ const STYLE = `
   .room-chip .icon { --mdc-icon-size: 16px; padding: 2px; }
   .namerow .namefield { flex: 1; }
   .confirm { padding: 12px 16px; margin-bottom: 12px; border: 1px solid var(--tone-alarm); border-radius: 12px; background: var(--card-background-color); }
+  .reset { margin-top: 16px; }
   .confirm p { margin: 8px 0; color: var(--secondary-text-color); }
   .tablewrap { overflow-x: auto; }
   table.diag { width: 100%; border-collapse: collapse; font-size: 14px; }

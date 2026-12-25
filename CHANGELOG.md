@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Reset a panel** with one button, at the bottom of its settings, on both firmwares. It asks first. All settings of that
+  panel go except the language, also from its screen: it then only shows the time and the date. Its profile and other panels do not change;
+  the panel leaves the profile, which can be picked again in the Overview tab (ADR 0050).
+- An alarm that is taken off a panel with the custom firmware now also leaves its screen.
+- Weather page off and outdoor temperature off, without a weather entity chosen: home no longer shows the weather of the
+  first weather entity in the house.
+
 ## v1.0.4 – See which panels a profile has
 
 - **A closed group on the NSPanels page names its panels.** After you deleted a profile, its panels moved to the profile

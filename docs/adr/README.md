@@ -57,3 +57,4 @@ set the status to *Proposed* until it is accepted.
 | [0050](0050-empty-one-panel.md) | Empty one panel | Accepted |
 | [0051](0051-weather-page-as-the-weather-card.md) | Weather page as the weather card | Accepted |
 | [0052](0052-tidy-up-double-profiles.md) | One profile per take-over, and tidy up unused profiles | Accepted |
+| [0053](0053-no-wake-on-motion-while-armed.md) | No wake on motion while the alarm is on inside | Accepted |

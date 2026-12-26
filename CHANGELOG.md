@@ -4,6 +4,9 @@
 
 - **The weather page is no longer between the pages you swipe through** on panels with the custom firmware v1.0.3 or
   newer: a tap on the weather on home opens it. The drawings and their page dots follow the firmware of the panel.
+- **No light on motion while the alarm is on for the night.** Panels with the custom firmware can leave the screen off on
+  motion while the alarm is *Armed home* or *Armed night*. The switch is below the motion sensor in the settings and is
+  off by default. A tap still turns the screen on. No new firmware needed (ADR 0053).
 
 ## v1.0.8 – Steady list to choose from
 

@@ -18,6 +18,7 @@ CONF_BUTTON_NAME = "custom_alarm_button_name"
 CONF_EXIT_S = "custom_alarm_exit_s"  # seconds of the countdown while arming
 CONF_ENTRY_S = "custom_alarm_entry_s"  # seconds of the countdown while pending (after a trigger)
 CONF_NIGHT_ALARM = "custom_night_alarm"  # dim while the alarm is armed home or night
+CONF_NO_WAKE_ALARM = "custom_no_wake_alarm"  # and no wake on motion while it is
 DEFAULT_DELAY_S = 30
 BUTTON_ACTION = "alarm_button"  # came with the bar of all modes on the alarm page (firmware 0.13.22)
 MODES = 4
@@ -112,7 +113,16 @@ def alarm_entity(settings: Mapping[str, Any]) -> str:
 
 def dims(settings: Mapping[str, Any], get_state: Callable[[str], str | None]) -> bool | None:
     """Whether the alarm dims the screen now, whatever the time; None while its state is not known."""
-    entity = alarm_entity(settings) if settings.get(CONF_NIGHT_ALARM) else ""
+    return _armed_inside(settings, CONF_NIGHT_ALARM, get_state)
+
+
+def stays_dark(settings: Mapping[str, Any], get_state: Callable[[str], str | None]) -> bool | None:
+    """Whether motion leaves the screen off now; None while the alarm's state is not known."""
+    return _armed_inside(settings, CONF_NO_WAKE_ALARM, get_state)
+
+
+def _armed_inside(settings: Mapping[str, Any], option: str, get_state: Callable[[str], str | None]) -> bool | None:
+    entity = alarm_entity(settings) if settings.get(option) else ""
     if not entity:
         return False
     state = get_state(entity)

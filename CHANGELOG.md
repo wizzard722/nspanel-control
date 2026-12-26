@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **No light on motion while the alarm is on for the night.** Panels with the custom firmware can leave the screen off on
+  motion while the alarm is *Armed home* or *Armed night*. The switch is below the motion sensor in the settings and is
+  off by default. A tap still turns the screen on. No new firmware needed (ADR 0053).
+
 ## v1.0.8 – Steady list to choose from
 
 - The list to choose what goes on a place stays where you scrolled to when a state changes

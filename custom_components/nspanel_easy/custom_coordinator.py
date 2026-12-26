@@ -81,6 +81,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         self._details_unsub: Callable[[], None] | None = None
         self._utilities: dict[str, list[int]] = {}
         self._wake: set[str] = set()
+        self._dark = False  # the alarm keeps the screen off on motion
         self._clocks: set[str] = set()
         self._sources: set[str] = set()  # RoomControl's entities behind pages of text
         self._ringing: set[str] = set()
@@ -1132,6 +1133,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         self._rows = cf.entity_rows(cfg)
         self._utilities = cf.utility_entities(cfg)
         self._wake = set(screen.wake_up_sensors(cfg))
+        self._check_dark(cfg)
         self._clocks = set(rc.room_clocks(self.hass, self._area_id()))
         ring = self._ring_entities(cfg)
         self._sources = set(cfg.get(rp.SOURCES, []))
@@ -1158,6 +1160,11 @@ class CustomPanelCoordinator(NSPanelCoordinator):
 
         self._state_unsub = async_track_state_change_event(self.hass, entities, _changed)
 
+    def _check_dark(self, cfg: Mapping[str, Any]) -> None:
+        """An alarm that is unavailable for a moment at night changes nothing: the last known state counts."""
+        if (dark := ca.stays_dark(cfg, self._state)) is not None:
+            self._dark = dark
+
     async def _send_changed(self, entity: str, home_text: bool, home: bool, weather: str) -> None:
         if entity in self._clocks:
             ringing = rc.is_ringing(self.hass, entity)
@@ -1174,7 +1181,8 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             self._resend_later()  # other air conditioners chosen in RoomControl
         if entity in self._sources:
             await self._send_text_pages()
-        if entity in self._wake and self._state(entity) in ON_STATES:
+        self._check_dark(self.settings)
+        if entity in self._wake and self._state(entity) in ON_STATES and not self._dark:
             await self._call("wake", {}, 0)  # wake on motion (firmware ADR 0031)
         tiles = self._has_tiles()
         if slots := self._slots.get(entity):

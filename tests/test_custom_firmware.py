@@ -1062,6 +1062,43 @@ async def test_wake_on_motion_and_night(
     assert len(custom_calls["wake"]) == 1
 
 
+async def test_no_wake_on_motion_while_the_alarm_is_armed_inside(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    custom_device: dr.DeviceEntry,
+    custom_calls: dict[str, list[ServiceCall]],
+    hass_storage_profiles: Any,
+) -> None:
+    for action in ("alarm", "alarm_open", "countdown", "countdown_cancel"):
+        async_mock_service(hass, "esphome", f"{PREFIX}_{action}")
+    motion, alarm = "binary_sensor.motion", "alarm_control_panel.house"
+    settings = {"wake_up_sensors": [motion], "custom_alarm_entity": alarm, "custom_no_wake_alarm": True}
+    hass.states.async_set(alarm, "armed_night")
+    store = await async_get_profile_store(hass)
+    await store.async_update_settings("p1", settings)
+    await _setup(hass, config_entry)
+
+    async def wakes(state: str) -> bool:
+        before = len(custom_calls["wake"])
+        hass.states.async_set(alarm, state)
+        hass.states.async_set(motion, "off")
+        await hass.async_block_till_done(wait_background_tasks=True)
+        hass.states.async_set(motion, "on")
+        await hass.async_block_till_done(wait_background_tasks=True)
+        return len(custom_calls["wake"]) > before
+
+    assert not await wakes("unavailable")  # armed until the alarm says something else
+    assert not await wakes("armed_home")
+    assert await wakes("armed_away")
+    assert await wakes("triggered")
+    assert await wakes("disarmed")
+    assert await wakes("unavailable")
+    assert not await wakes("armed_night")
+    await store.async_update_settings("p1", {"custom_no_wake_alarm": False})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert await wakes("armed_night")
+
+
 async def test_notify_service(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,

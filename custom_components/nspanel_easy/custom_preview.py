@@ -152,6 +152,7 @@ MONTHS = {
 CLIMATE_PULL_VERSION = QR_BUTTON_VERSION = (0, 13, 6)  # the climate page left the page ring; the QR code button came
 BLUETOOTH_ICON_VERSION = (0, 13, 7)
 QR_RING_VERSION = (0, 13, 9)  # the QR code page left the page ring while home has its button
+WEATHER_TAP_VERSION = (1, 0, 3)  # the weather page left the page ring: only a tap on the weather on home opens it
 HUNDREDTHS_VERSION = (0, 13, 12)  # the stopwatch shows them
 DIM_BAR_VERSION = SMALL_BLUETOOTH_VERSION = (0, 13, 14)  # the bar in the button of a lamp; the icon as small as Wi-Fi
 COVER_BAR_VERSION = (0, 13, 15)  # the covered part in the button of a cover (ADR 0044)
@@ -256,6 +257,11 @@ def _alarm_in_ring(settings: Mapping[str, Any], panel: Mapping[str, Any] | None)
     return bool(ca.alarm_entity(settings)) and not _alarm_button(settings, panel)
 
 
+def _weather_in_ring(settings: Mapping[str, Any], panel: Mapping[str, Any] | None, weather: str) -> bool:
+    page = weather and settings.get(cf.CONF_WEATHER_PAGE) is not False
+    return bool(page) and _before(panel, WEATHER_TAP_VERSION)
+
+
 def button_page(page: str) -> str:
     """The page of the settings behind a drawn page of buttons ("home" for the home buttons)."""
     base = page.removesuffix(SECOND)
@@ -278,7 +284,7 @@ def live_pages(settings: Mapping[str, Any], panel: Mapping[str, Any] | None = No
             pages.append(page)
         if (number, 1) in used:
             pages.append(page + SECOND)
-    if weather and settings.get(cf.CONF_WEATHER_PAGE) is not False and draws(WEATHER, panel or {}):
+    if _weather_in_ring(settings, panel, weather) and draws(WEATHER, panel or {}):
         pages.append(WEATHER)
     if settings.get(cf.CONF_TIMER):
         pages.append(TIMER)
@@ -310,7 +316,9 @@ def _example(settings: Mapping[str, Any], page: str) -> str:
 
 def editor_pages(settings: Mapping[str, Any], weather: str = "") -> list[str]:
     """The pages to choose from in the editor: also the button pages that are still empty."""
-    live = live_pages(settings, weather=weather) + [page for page in (DETAILS, COVER) if _example(settings, page)]
+    live = live_pages(settings) + [page for page in (DETAILS, COVER) if _example(settings, page)]
+    if weather and settings.get(cf.CONF_WEATHER_PAGE) is not False:
+        live.append(WEATHER)
     if ca.alarm_entity(settings):
         live.append("alarm")
     if cf.rest_times(settings)[0]:
@@ -360,7 +368,7 @@ def _ring(
     return [
         *buttons,
         *["entities"] * cf.entity_page_count(settings),
-        *[WEATHER] * bool(weather and settings.get(cf.CONF_WEATHER_PAGE) is not False),
+        *[WEATHER] * _weather_in_ring(settings, panel, weather),
         *["utilities"] * bool(utilities_enabled(settings)),
         *[page for page in drawn if page in (TIMER, STOPWATCH, *WAKEUP_PAGES)],
         *["thermostat"] * bool(settings.get(cf.CONF_THERMOSTAT_RELAY) and _before(panel, CLIMATE_PULL_VERSION)),

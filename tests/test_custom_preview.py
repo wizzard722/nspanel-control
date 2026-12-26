@@ -99,8 +99,8 @@ async def test_home(hass: HomeAssistant, layout: None) -> None:
     chip = (await _items(hass, {**settings, "climate_entity": "climate.a"}))["c3"]
     assert (chip["icon"], chip["card"], chip["entity"]) == ("mdi:snowflake", "climate", "climate.a")
     assert "i_close" not in items and items["i_wifi"]["x"] == 420
-    # Home and the weather page
-    assert "dots" in items
+    # The weather page only opens with a tap: no dots for one page
+    assert "dots" not in items
     assert "dots" not in await _items(hass, {**settings, "custom_weather": False})
 
 
@@ -407,7 +407,7 @@ async def test_dots_follow_the_ring(hass: HomeAssistant, layout: None) -> None:
         return dots.index(ACCENT), len(dots)
 
     assert [await shown(page) for page in ("home", "timer", "climate")] == [(0, 5), (2, 5), (3, 5)]
-    assert await shown("timer", old=False) == (2, 4)  # firmware 0.13.6: not the climate page
+    assert await shown("timer", old=False) == (1, 3)  # not the weather and climate page
 
 
 async def test_live_and_tap(
@@ -821,10 +821,15 @@ async def test_weather_page(hass: HomeAssistant, layout: None, theme: str) -> No
     light = theme == "light"
     name = next(n for n, own in cf.THEMES.items() if (cp._luma(rgb565(own["background"])) > 313) == light)
     settings = {"custom_language": "nl", "decimal_separator": ",", "custom_theme": name}
-    assert cp.live_pages(settings, weather="weather.knmi") == ["home", "weather"]
+    # Only a tap on home opens it; before firmware 1.0.3 it was in the page ring too
+    assert cp.live_pages(settings, weather="weather.knmi") == ["home"]
+    assert cp.live_pages(settings, {"firmware": (1, 0, 2)}, "weather.knmi") == ["home", "weather"]
+    assert "dots" in await _items(hass, settings, "weather", firmware=(1, 0, 2))
     assert cp.drawable(settings, "weather", "weather.knmi") and not cp.drawable(settings, "weather")
     assert cp.live_pages(settings, {"firmware": (1, 0, 1)}, "weather.knmi") == ["home"]  # it looked different
-    assert cp.live_pages({**settings, "custom_weather": False}, weather="weather.knmi") == ["home"]
+    off = {**settings, "custom_weather": False}
+    assert cp.live_pages(off, {"firmware": (1, 0, 2)}, "weather.knmi") == ["home"]
+    assert not cp.drawable(off, "weather", "weather.knmi")
     items = await _items(hass, settings, "weather")
     texts = {n: items[n]["text"] for n in ("t_top", "t_source", "t_now", "t_range", "w1d", "w1h", "w1l", "w1p")}
     assert texts == {
@@ -843,7 +848,7 @@ async def test_weather_page(hass: HomeAssistant, layout: None, theme: str) -> No
         colors[color][light] for color in ("cloud_back", "cloud")
     ]
     assert items["w1i"]["icon"] == "mdi:alert-circle-outline"  # without layers: in one colour
-    assert "w2d" not in items and items["dots"]
+    assert "w2d" not in items and "dots" not in items
     assert items["t_now"]["entity"] == "weather.knmi"
 
 

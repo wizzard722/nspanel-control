@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **The weather page is no longer between the pages you swipe through** on panels with the custom firmware v1.0.3 or
+  newer: a tap on the weather on home opens it. The drawings and their page dots follow the firmware of the panel.
+
 ## v1.0.8 – Steady list to choose from
 
 - The list to choose what goes on a place stays where you scrolled to when a state changes

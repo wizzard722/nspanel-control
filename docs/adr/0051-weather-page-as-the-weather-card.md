@@ -16,6 +16,8 @@ top, and five days with coloured icons below it. The page only gets the five day
   outdoor sensor only counts on home.
 - `weather_day` stays as it is. A panel that has `weather_now` gets its temperatures without the unit ("11°").
 - The firmware takes the colours of an icon from the icon itself, so no colour is sent.
+- From firmware 1.0.3 the page is not in the page ring: only a tap on the weather on home opens it (Paul, 2026-12-26).
+  The firmware decides that; the drawing follows the panel's version.
 
 ## Consequences
 

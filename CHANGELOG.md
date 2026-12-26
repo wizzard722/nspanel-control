@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.0.10 – Versions on the page
 
 - The version of NSPanel Control is at the top of the General tab.
 - The settings of a panel with the custom firmware start with its firmware version. When the display file is

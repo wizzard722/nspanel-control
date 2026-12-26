@@ -14,16 +14,18 @@ from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 
 from custom_components.nspanel_easy import custom_firmware as cf
 from custom_components.nspanel_easy.config_flow import _check_device
-from custom_components.nspanel_easy.const import CUSTOM_MODEL, DOMAIN
+from custom_components.nspanel_easy.const import CUSTOM_MODEL, DOMAIN, SIGNAL_PANELS_UPDATED
 from custom_components.nspanel_easy.custom_coordinator import CustomPanelCoordinator
 from custom_components.nspanel_easy.panel_hardware import icon_char
 from custom_components.nspanel_easy.profiles import async_get_profile_store
 from custom_components.nspanel_easy.utilities import rgb565
+from custom_components.nspanel_easy.websocket import async_panels
 
 from .conftest import PREFIX
 
@@ -606,6 +608,39 @@ async def test_hyphen_in_device_name(
     )
     await hass.async_block_till_done()
     assert len(done) == 1
+
+
+async def test_versions_on_the_page(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    custom_device: dr.DeviceEntry,
+    custom_calls: dict[str, list[ServiceCall]],
+    hass_storage_profiles: Any,
+) -> None:
+    """The version of the display file comes from the panel's sensor and stays known while the panel is offline."""
+    sensor = (
+        er.async_get(hass)
+        .async_get_or_create(
+            "sensor", "esphome", "tft", device_id=custom_device.id, suggested_object_id="p_tft_version"
+        )
+        .entity_id
+    )
+    hass.states.async_set(sensor, "1.0.2")
+    await _setup(hass, config_entry)
+    assert async_panels(hass)[0]["tft_version"] == "1.0.2"
+    sent = []
+    async_dispatcher_connect(hass, SIGNAL_PANELS_UPDATED, lambda: sent.append(async_panels(hass)[0]))
+    hass.states.async_set(sensor, "1.0.3")
+    await hass.async_block_till_done()
+    assert sent[-1]["tft_version"] == "1.0.3"
+    dr.async_get(hass).async_update_device(custom_device.id, sw_version="1.0.3")
+    await hass.async_block_till_done()
+    assert sent[-1]["firmware"] == "1.0.3"
+    for state in hass.states.async_all():
+        if state.entity_id == sensor or state.entity_id.endswith("_device_name"):
+            hass.states.async_set(state.entity_id, "unavailable")
+    await hass.async_block_till_done()
+    assert (sent[-1]["available"], sent[-1]["tft_version"]) == (False, "1.0.3")
 
 
 async def test_config_flow_accepts_custom_firmware(hass: HomeAssistant, custom_device: dr.DeviceEntry) -> None:

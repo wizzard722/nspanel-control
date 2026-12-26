@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The version of NSPanel Control is at the top of the General tab.
+- The settings of a panel with the custom firmware start with its firmware version. When the display file is
+  of another version, that one is named too, also in the list of panels. An offline panel keeps showing its firmware version.
+
 ## v1.0.9 – Dark at night, weather with a tap
 
 - **The weather page is no longer between the pages you swipe through** on panels with the custom firmware v1.0.3 or

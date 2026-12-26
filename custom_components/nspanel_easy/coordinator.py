@@ -115,6 +115,7 @@ class NSPanelCoordinator:
         self.last_settings_sent: datetime | None = None
         self.last_event: datetime | None = None
         self.api_version: str | None = None
+        self.tft_version: str | None = None  # of the custom firmware's display file, kept while the panel is offline
         self.errors = 0
         self.log: deque[dict[str, str]] = deque(maxlen=LOG_SIZE)
         self._hw_unsub: Callable[[], None] | None = None

@@ -121,6 +121,7 @@ def _panel(hass: HomeAssistant, entry: NSPanelConfigEntry) -> dict[str, Any]:
         "floor": floor.name if floor else None,
         "floor_level": floor.level if floor else None,
         "firmware": device.sw_version if device else None,
+        "tft_version": coordinator.tft_version if coordinator else None,
         "custom": device is not None and is_custom_model(device.model),
         "profile_id": profile_id,
         "profile_name": profile_name,

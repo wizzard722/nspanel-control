@@ -141,7 +141,7 @@ After installation **NSPanels** appears in the Home Assistant sidebar, with all 
 - **Per profile** or **Per floor**: panels are grouped by profile, or by floor (lowest floor first, sorted by
   area), like RoomControl. The choice is remembered in the browser.
 - Each group is a card with a one-line summary (panels, online, needing attention, settings last sent).
-- Per panel: online or offline, area, firmware, compatibility, when the settings were last sent and how many
+- Per panel: online or offline, area, firmware (and the display file when that is of another version), compatibility, when the settings were last sent and how many
   own settings the panel has.
 - A search field (name, area, profile or firmware) and a **Needs attention** tab with panels that are offline,
   not loaded or not compatible.
@@ -228,7 +228,7 @@ Open a profile with the pencil on its card (grouping *Per profile*), or create o
 
 Open a panel by its name or the cog.
 
-- **Overview** tab: status, compatibility, area, floor, firmware, when the settings were last sent, the
+- **Overview** tab: status, compatibility, area, floor, firmware, display file (custom firmware), when the settings were last sent, the
   **profile** (change it here) and **Send settings again**.
 - **Settings** tab: the same cards as the profile. Each card shows *From profile* or *Own setting*. Turn on
   **Own setting for this panel** to change that card for this panel only; turn it off to go back to the
@@ -262,7 +262,7 @@ Only administrators can change settings; other users see everything read-only.
 ### The settings of a panel with the custom firmware
 
 These panels, and the profiles that only they use, have a settings screen that starts from the panel's own screen
-(ADR 0045):
+(ADR 0045). At the top is the version of the firmware:
 
 - **Tap an empty place** and choose what goes there. The list has everything of the panel's room; the search looks in
   all of Home Assistant. Locks are not offered. Tap a button to rename, move or remove it, or drag it to another place;

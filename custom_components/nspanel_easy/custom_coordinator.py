@@ -55,6 +55,7 @@ OWN_PAGES = {"climate": cs.CLIMATE_PAGE, "media_player": cs.MEDIA_PAGE}
 TIMER_PAGE = "34"
 HOLD_IDLE_S = 10  # back to home this long after the hardware buttons were last used on a lamp's page (ADR 0046)
 DETAIL_SENSOR, PAGE_SENSOR = OPEN_PAGE_SENSORS = ("_detailed_entity", "_current_page")  # what the panel has open
+TFT_SENSOR = "_tft_version"
 SLIDER_CHECK_S = 2  # after a touch of the slider: the value the fan really took, also when its state did not change
 ALARM_CHECK_S = 4  # an alarm that did not react by then has refused the mode or the code
 SETTLE_S = 5  # after a reconnect or a change of RoomControl: one configuration for everything that comes with it
@@ -124,8 +125,9 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             )
         self._unsubs.append(self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._roomcontrol_updated))
         self._unsubs.append(
-            self.hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, self._area_changed, self._own_device)
+            self.hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, self._device_changed, self._own_device)
         )
+        self.tft_version = self._own_sensor(TFT_SENSOR) or None
         self._available = self._panel_online()
         self.health.online_changed(self._available)
         if self.hass.state is CoreState.running:
@@ -142,6 +144,14 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         was = self._available
         super()._panel_state_changed(event)
         old, new = event.data["old_state"], event.data["new_state"]
+        if (
+            event.data["entity_id"].endswith(TFT_SENSOR)
+            and new is not None
+            and new.state not in cf.UNAVAILABLE
+            and new.state != self.tft_version
+        ):
+            self.tft_version = new.state
+            self._notify()
         if (
             self.last_settings_sent is not None
             and event.data["entity_id"].endswith(OPEN_PAGE_SENSORS)
@@ -171,10 +181,14 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         self._resend_unsub = async_call_later(self.hass, SETTLE_S, _resend)
 
     @callback
-    def _area_changed(self, event: Event[dr.EventDeviceRegistryUpdatedData]) -> None:
-        """The panel moved to another room."""
-        if event.data["action"] == "update" and "area_id" in event.data["changes"]:
+    def _device_changed(self, event: Event[dr.EventDeviceRegistryUpdatedData]) -> None:
+        """The panel moved to another room, or got other firmware (the page shows its version)."""
+        if event.data["action"] != "update":
+            return
+        if "area_id" in event.data["changes"]:
             self._resend_later()
+        if "sw_version" in event.data["changes"]:
+            self._notify()
 
     @callback
     def _roomcontrol_updated(self, _event: Event[er.EventEntityRegistryUpdatedData]) -> None:

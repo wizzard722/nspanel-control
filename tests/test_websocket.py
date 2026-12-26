@@ -61,6 +61,7 @@ async def test_panels(
         "floor_level": 0,
         "custom": False,
         "firmware": "2026.12.0 (ESPHome 2026.11.0)",
+        "tft_version": None,
         "profile_id": "p1",
         "profile_name": "Woonruimtes",
         "overrides": [],

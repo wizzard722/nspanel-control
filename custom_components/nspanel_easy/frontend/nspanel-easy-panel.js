@@ -75,7 +75,7 @@ const TEXTS = {
     admin_only: "Only administrators see this page",
     admin_only_hint: "Off: every user sees the overview; only administrators can change settings. On: the page disappears from the sidebar of other users.",
     saved: "Saved",
-    version: "Integration {v}",
+    version: "Version {v}",
     no_area: "No area",
     by_profile: "Per profile",
     by_floor: "Per floor",
@@ -207,6 +207,7 @@ const TEXTS = {
     offline_state: "Offline",
     not_loaded: "Not loaded",
     firmware: "Firmware",
+    tft: "Display file",
     last_sent: "Settings sent",
     never: "not yet",
     overrides_one: "{n} own setting",
@@ -254,7 +255,7 @@ const TEXTS = {
     admin_only: "Alleen beheerders zien deze pagina",
     admin_only_hint: "Uit: iedere gebruiker ziet het overzicht; alleen beheerders kunnen instellingen wijzigen. Aan: de pagina verdwijnt uit de zijbalk van andere gebruikers.",
     saved: "Opgeslagen",
-    version: "Integratie {v}",
+    version: "Versie {v}",
     no_area: "Geen ruimte",
     by_profile: "Per profiel",
     by_floor: "Per etage",
@@ -386,6 +387,7 @@ const TEXTS = {
     offline_state: "Offline",
     not_loaded: "Niet geladen",
     firmware: "Firmware",
+    tft: "Schermbestand",
     last_sent: "Instellingen gestuurd",
     never: "nog niet",
     overrides_one: "{n} eigen instelling",
@@ -1282,6 +1284,13 @@ class NSPanelEasyPanel extends HTMLElement {
     return `
       <div class="grp open">
         <div class="grp-head">
+          <span class="tile plain"><ha-icon icon="mdi:information-outline"></ha-icon></span>
+          <span class="grp-text"><span class="grp-title">NSPanel Control</span>
+            <span class="grp-sum">${esc(this._t("version", { v: VERSION }))}</span></span>
+        </div>
+      </div>
+      <div class="grp open">
+        <div class="grp-head">
           <span class="tile plain"><ha-icon icon="mdi:shield-account"></ha-icon></span>
           <span class="grp-text"><span class="grp-title">${esc(this._t("admin_only"))}</span>
             <span class="grp-sum">${esc(this._t("admin_only_hint"))}</span></span>
@@ -1293,8 +1302,7 @@ class NSPanelEasyPanel extends HTMLElement {
       ${this._renderImport()}
       ${this._renderUnused()}
       ${this._renderHmiEditor()}
-      ${this._renderBackup()}
-      <p class="empty">${esc(this._t("version", { v: VERSION }))}</p>`;
+      ${this._renderBackup()}`;
   }
 
   /** The general choice of RoomControl's parts, for every panel with the custom firmware (ADR 0037). */
@@ -1850,6 +1858,14 @@ class NSPanelEasyPanel extends HTMLElement {
     return Boolean(b && (b.active || (b.finished && Date.now() - new Date(b.finished).getTime() < 600000)));
   }
 
+  /** The firmware of a panel; the display file has the same number, so it is only named when it differs. */
+  _versions(p) {
+    const firmware = p.firmware?.split(" ")[0];
+    return [firmware && `${this._t("firmware")} ${firmware}`, p.tft_version && p.tft_version !== firmware && `${this._t("tft")} ${p.tft_version}`]
+      .filter(Boolean)
+      .join(" \u00b7 ");
+  }
+
   _renderPanel(p, admin) {
     const state = !p.loaded ? "not_loaded" : p.available ? "online_state" : "offline_state";
     const dot = !p.loaded ? "off" : p.available ? "ok" : "warn";
@@ -1858,7 +1874,7 @@ class NSPanelEasyPanel extends HTMLElement {
     const meta = [
       this._groupBy === "floor" ? p.area || this._t("no_area") : p.area,
       this._groupBy === "floor" ? p.profile_name || this._t("no_profile") : null,
-      p.firmware ? `${this._t("firmware")} ${p.firmware.split(" ")[0]}` : null,
+      this._versions(p),
       `${this._t("last_sent")} ${this._ago(p.last_settings_sent)}`,
       p.overrides.length ? this._count("overrides", p.overrides.length) : null,
     ]
@@ -4235,6 +4251,9 @@ class NSPanelEasyEditor extends HTMLElement {
     if (profile && this._data && profile !== this._data.profile_id && !this.dirty) this._load(); // moved to another room
     if (this._tab === "diagnostics") this._loadDiagnostics();
     else if (this._tab !== "settings") this._render();
+    const versions = this.querySelector("#versions"); // the settings are not drawn again while someone types
+    const panel = this._main._panelById(this._id);
+    if (versions && panel) versions.textContent = this._main._versions(panel);
     this._main._renderHead();
   }
 
@@ -4832,6 +4851,7 @@ class NSPanelEasyEditor extends HTMLElement {
     const kinds = this._kinds.size > 1 ? `<div class="pv-pages pv-firmware">${["easy", "custom"].map((fw) => `<button class="${fw === "custom" ? "on" : ""}" data-pv-fw="${fw}">${esc(this._t(`pv_fw_${fw}`))}</button>`).join("")}</div>` : "";
     const card = (id) => this._renderCard(CARDS.find((c) => c.id === id), this._open.has(id));
     return `${name}${kinds}
+      ${panel ? `<p class="note" id="versions">${esc(this._main._versions(panel))}</p>` : ""}
       ${panel && !panel.available ? `<p class="note warn">${esc(this._t("x_offline"))}</p>` : ""}
       <div data-xpart="own"></div>
       <div class="x ${this.admin ? "" : "x-ro"}">
@@ -5889,6 +5909,7 @@ class NSPanelEasyEditor extends HTMLElement {
       ["panel_compat", this._t(`compat_${p.compatibility}`)],
       ["panel_floor", p.floor || this._t("no_floor")],
       ["firmware", p.firmware || "-"],
+      ...(p.custom ? [["tft", p.tft_version || "-"]] : []),
       ["last_sent", this._main._ago(p.last_settings_sent)],
     ];
     return `

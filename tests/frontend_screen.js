@@ -26,7 +26,7 @@ const PARTS = {
 const open = (profile = {}, overrides = {}, rc = { rooms: 1, parts: [] }) => {
   const e = new Editor();
   const effective = { ...profile, ...overrides };
-  e._main = { _panels: [{ entry_id: "x", profile_id: "p", custom: true, area_id: "a" }], _panelById: () => ({}), _t: (k) => k, _toast: (t) => (e.toast = t) };
+  e._main = { _panels: [{ entry_id: "x", profile_id: "p", custom: true, area_id: "a" }], _panelById: () => ({}), _versions: () => "", _t: (k) => k, _toast: (t) => (e.toast = t) };
   Object.assign(e, { _mode: "panel", _id: "x", _page: "home", _part: 0, _slot: null, _open: new Set(), _pvFirmware: null, _query: "", _scope: "panel", _rc: rc, _profiles: [] });
   Object.assign(e, { _hass: { states: {}, entities: {}, devices: {}, areas: {}, user: { is_admin: true } }, _data: { profile_id: "p", profile, overrides }, _base: plain(effective), _draft: plain(effective) });
   Object.assign(e, { _baseOwn: new Set(Object.keys(overrides)), _own: new Set(Object.keys(overrides)), _paint: () => {}, _render: () => {}, _refresh: () => e._touch(), _schedulePreview: () => {} });

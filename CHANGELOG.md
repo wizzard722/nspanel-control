@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The list to choose what goes on a place stays where you scrolled to when a state changes
+- A long state in that list no longer squeezes the name to one letter per line
+- RoomControl is at the top of that list
+
 ## v1.0.7 – Tidy up double profiles
 
 - **Taking over from the blueprint again no longer makes the same profile twice.** The list shows which automations were

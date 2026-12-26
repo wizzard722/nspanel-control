@@ -4140,7 +4140,7 @@ class NSPanelEasyEditor extends HTMLElement {
     const old = this._hass;
     this._hass = hass;
     for (const el of this.querySelectorAll("ha-selector")) el.hass = hass;
-    for (const el of this.querySelectorAll("[data-xicon]")) Object.assign(el, { hass, stateObj: hass.states[el.dataset.xicon] });
+    this._showStates();
     const watched = this._pv?.now?.entities || [];
     if (old && watched.some((e) => old.states[e] !== hass.states[e])) this._schedulePreview(1500);
   }
@@ -4763,7 +4763,7 @@ class NSPanelEasyEditor extends HTMLElement {
       if (!rooms.includes(area)) continue;
       add(this._t(entry?.entity_category ? "x_g_device" : entry?.platform === "roomcontrol" ? "x_g_roomcontrol" : X_DOMAINS[domain] || "x_g_other"), entity);
     }
-    const order = ["x_g_hidden", ...(pg.id === "home" ? ["x_g_values"] : []), ...X_GROUPS, "x_g_roomcontrol", "x_g_other", "x_g_device"].map((g) => this._t(g));
+    const order = ["x_g_roomcontrol", "x_g_hidden", ...(pg.id === "home" ? ["x_g_values"] : []), ...X_GROUPS, "x_g_other", "x_g_device"].map((g) => this._t(g));
     let left = X_MAX;
     return [...groups]
       .sort(([a], [b]) => (words.length ? a.localeCompare(b) : order.indexOf(a) - order.indexOf(b)))
@@ -4781,6 +4781,15 @@ class NSPanelEasyEditor extends HTMLElement {
     return this._hass.formatEntityState?.(state) ?? state.state;
   }
 
+  /** The states in the lists are filled in here and not in the HTML: a list that is drawn again loses its scroll position. */
+  _showStates() {
+    for (const el of this.querySelectorAll("[data-xicon]")) Object.assign(el, { hass: this._hass, stateObj: this._hass.states[el.dataset.xicon] });
+    for (const el of this.querySelectorAll("[data-xstate]")) {
+      const text = this._stateText(el.dataset.xstate);
+      if (el.textContent !== text) el.textContent = text;
+    }
+  }
+
   _icon(entity, own) {
     const state = this._hass.states[entity];
     if (own || !state) return `<ha-icon icon="${esc(own || "mdi:help-circle-outline")}"></ha-icon>`;
@@ -4795,7 +4804,7 @@ class NSPanelEasyEditor extends HTMLElement {
         (g) => `<h3>${esc(g.title)}</h3>${g.items
           .map(
             ({ entity, place }) => `<button class="x-row ${place ? "used" : ""}" data-x="put" data-v="${esc(entity)}">${this._icon(entity)}
-              <span class="grow">${esc(this._name(entity))}</span><small>${esc(place ? this._t("x_on_place", { n: place }) : this._stateText(entity))}</small></button>`,
+              <span class="grow">${esc(this._name(entity))}</span>${place ? `<small>${esc(this._t("x_on_place", { n: place }))}</small>` : `<small data-xstate="${esc(entity)}"></small>`}</button>`,
           )
           .join("")}`,
       )
@@ -4855,10 +4864,7 @@ class NSPanelEasyEditor extends HTMLElement {
       host.innerHTML = html;
       host.scrollTop = top;
     }
-    for (const el of this.querySelectorAll("[data-xicon]")) {
-      el.hass = this._hass;
-      el.stateObj = this._hass.states[el.dataset.xicon];
-    }
+    this._showStates();
     this._mountFields();
     this._fitTexts();
     if (place !== undefined) this.querySelector(`:is(.x-place, .x-key)[data-v="${place}"]`)?.focus();
@@ -5072,13 +5078,13 @@ class NSPanelEasyEditor extends HTMLElement {
     if (at === "chips") return `${back}<h2>${esc(this._t("x_slot_chips"))}</h2><p>${esc(this._t("x_about_chips"))}</p><div class="x-stack">${this._fields("chips", ["chips"])}</div>`;
     if (at === "in") return `${back}<h2>${esc(this._t("x_slot_in"))}</h2><div class="x-stack">${this._fields("home", ["show_indoor_temp", "indoor_temp_entity"])}
       ${this._fields("custom", ["custom_temp_offset"])}<p class="note">${esc(this._t("x_offset_note"))}</p></div>`;
-    const row = (id, icon, name, text) => `<button class="x-row" data-x="slot" data-v="${id}">${icon}<span class="grow">${esc(name)}</span><small>${esc(text)}</small></button>`;
+    const row = (id, icon, name, text, entity) => `<button class="x-row" data-x="slot" data-v="${id}">${icon}<span class="grow">${esc(name)}</span><small${entity ? ` data-xstate="${esc(entity)}"` : ""}>${esc(text)}</small></button>`;
     const values = this._items();
     const free = values.indexOf(null);
     const qr = s.qrcode?.home_button && (s.qrcode.value || s.qrcode.entity);
     return `<h2>${esc(this._t("x_home"))}</h2><h3>${esc(this._t("x_values"))}</h3>
       ${row("in", `<ha-icon icon="mdi:thermometer"></ha-icon>`, this._t("x_slot_in"), this._t(s.show_indoor_temp === false ? "x_off" : "x_on"))}
-      ${values.map((v, i) => !v?.entity ? "" : row(i, this._icon(v.entity, v.icon), v.name || this._name(v.entity), this._stateText(v.entity))).join("")}
+      ${values.map((v, i) => !v?.entity ? "" : row(i, this._icon(v.entity, v.icon), v.name || this._name(v.entity), "", v.entity)).join("")}
       ${free >= 0 ? row(free, `<ha-icon icon="mdi:plus"></ha-icon>`, this._t("x_add_value"), "") : ""}
       <h3>${esc(this._t("x_fixed"))}</h3>
       ${row("chips", `<ha-icon icon="mdi:dots-horizontal-circle-outline"></ha-icon>`, this._t("x_slot_chips"), ids(s.chips).length || this._t("x_off"))}
@@ -5241,7 +5247,7 @@ class NSPanelEasyEditor extends HTMLElement {
       this._query = el.value;
       const list = this.querySelector("[data-xlist]");
       list.innerHTML = this._choiceList(pg);
-      for (const icon of list.querySelectorAll("[data-xicon]")) Object.assign(icon, { hass: this._hass, stateObj: this._hass.states[icon.dataset.xicon] });
+      this._showStates();
     } else if (what === "label") {
       (pg.kind === "b" ? page : epage)(this._draft, pg.n).label = el.value;
       this._refresh();
@@ -6430,6 +6436,7 @@ const STYLE = `
   .x-row ha-icon, .x-row ha-state-icon, .x-line > ha-icon { color: var(--secondary-text-color); flex: none; }
   .x-row .grow, .x-line .grow { min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
   .x-row small, .x-side small { color: var(--secondary-text-color); overflow-wrap: anywhere; }
+  .x-row small { flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .x-row.used { color: var(--secondary-text-color); }
   .x-line { display: flex; align-items: center; gap: 8px; min-height: 48px; }
   .x-line .icon { width: 44px; height: 44px; }

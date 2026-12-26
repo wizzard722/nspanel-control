@@ -202,6 +202,20 @@ const titles = () => plain(e._choices(e._pageNow())).map((g) => g.title);
 assert.deepEqual(titles(), ["x_g_lights", "x_g_values", "x_g_other", "x_g_device"]);
 e._page = "home";
 assert.deepEqual(titles(), ["x_g_values", "x_g_lights", "x_g_other", "x_g_device"]);
+// RoomControl is on top, if it is there
+e._hass.states["switch.rc_dim"] = { state: "off", attributes: {} };
+e._hass.entities["switch.rc_dim"] = { area_id: "a", platform: "roomcontrol" };
+assert.deepEqual(titles(), ["x_g_roomcontrol", "x_g_values", "x_g_lights", "x_g_other", "x_g_device"]);
+// A new state is no new list: drawing it again sends the person who is choosing back to the top
+for (const slot of [0, null]) {
+  e._slot = slot;
+  e._draft.home_values = [null, { entity: "sensor.t" }];
+  const before = e._xSide();
+  assert.ok(before.includes('data-xstate="sensor.t"') || slot === 0);
+  for (const entity of ["sensor.t", "light.a"]) e._hass.states[entity] = { ...e._hass.states[entity], state: "2" };
+  assert.equal(e._xSide(), before);
+  for (const entity of ["sensor.t", "light.a"]) e._hass.states[entity] = { ...e._hass.states[entity], state: "1" };
+}
 e._query = "door";
 assert.deepEqual(plain(e._choices(e._pageNow())), []);
 

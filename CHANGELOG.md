@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.0.8 – Steady list to choose from
 
 - The list to choose what goes on a place stays where you scrolled to when a state changes
 - A long state in that list no longer squeezes the name to one letter per line

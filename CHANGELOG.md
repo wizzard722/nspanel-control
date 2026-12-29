@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **No bar at the bottom of the screen for a button without a relay or light.** On panels with the custom firmware the
+  bar above a hardware button now only shows when something is chosen for that button, both on the panel and in the
+  drawing. To keep the bar of a relay, choose that relay for the button. No new firmware needed.
+
 ## v1.0.10 – Versions on the page
 
 - The version of NSPanel Control is at the top of the General tab.

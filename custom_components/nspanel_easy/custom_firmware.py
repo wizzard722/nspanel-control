@@ -607,17 +607,17 @@ def chip_calls(
     ]
 
 
-def hw_bar_calls(settings: Mapping[str, Any], get_state: StateGetter, relays: Mapping[str, str]) -> list[Call]:
-    """The bars of the hardware buttons on home. A bar of the panel's own relay is left to the panel."""
+def hw_bar_calls(settings: Mapping[str, Any], get_state: StateGetter) -> list[Call]:
+    """The bars of the hardware buttons on home; a button without an entity has none.
+
+    Always sent, also for the panel's own relay: the panel keeps a bar hidden until it gets a new state.
+    """
     hw = hardware_settings(settings)
     on_home = "home" in page_list(hw.get("bars_pages"))
     calls: list[Call] = []
-    for side, relay in (("left", "relay1"), ("right", "relay2")):
+    for side in ("left", "right"):
         button = hw.get(side) or {}
-        entity = button_entity(button)
-        if on_home and (not entity or entity == relays.get(relay)):
-            continue  # the bar follows the relay on the panel itself
-        state = (1 if button_on(button, get_state) else 0) if on_home and entity else -1
+        state = int(button_on(button, get_state)) if on_home and button_entity(button) else -1
         calls.append(("hw_bar", {"side": side, "state": state}))
     return calls
 
@@ -642,13 +642,12 @@ def home_calls(
     get_attr: AttrGetter,
     get_icon: IconGetter,
     get_decimals: DecimalsGetter,
-    relays: Mapping[str, str] | None = None,
     fmt: ValueFormatter | None = None,
 ) -> list[Call]:
     return [
         *home_value_calls(settings, get_state, get_attr, get_icon, get_decimals, fmt),
         *chip_calls(settings, get_state, get_attr, get_icon),
-        *hw_bar_calls(settings, get_state, relays or {}),
+        *hw_bar_calls(settings, get_state),
     ]
 
 
@@ -1078,7 +1077,7 @@ def config_calls(
         *slot_calls(settings, get_state, get_icon, friendly_name, tiles),
         *home_text_calls(settings, weather, get_state, get_attr, tiles),
         ("home_text", {"field": "room", "value": room}),
-        *home_calls(settings, get_state, get_attr, get_icon, get_decimals or (lambda _e: None), relays, fmt),
+        *home_calls(settings, get_state, get_attr, get_icon, get_decimals or (lambda _e: None), fmt),
         screensaver_call(settings),
         night_call(settings),
         *feature_calls(settings),

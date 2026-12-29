@@ -82,8 +82,10 @@ async def test_home(hass: HomeAssistant, layout: None) -> None:
     assert items["t_date"]["text"] == "woensdag, 23.12"
     assert (items["i_weather"]["icon"], items["i_weather"]["color"]) == ("mdi:weather-cloudy", ACCENT)
     assert (items["t_temp_out"]["text"], items["t_temp_out"]["align"]) == ("11°", "right")
-    # The bars follow the panel's relays
-    assert (items["t_hwl"]["box"], items["t_hwr"]["box"]) == (BG, ACCENT)
+    # No bar for a button without an entity, also when its relay is on; with the relay as its entity there is one
+    assert (items["t_hwl"]["box"], items["t_hwr"]["box"]) == (BG, BG)
+    own = await _items(hass, {**settings, "hardware": {"right": {"entity": "switch.r2"}}}, relay2="switch.r2")
+    assert (own["t_hwl"]["box"], own["t_hwr"]["box"]) == (BG, ACCENT)
     # Tiles without gaps: the indoor temperature, then the values in use
     assert (items["v1l"]["text"], items["v1t"]["text"]) == ("Binnen", "18.3°")
     assert (items["v1"]["box"], items["v1"]["radius"], items["v1"]["entity"]) == (TILE, 8, "sensor.own")

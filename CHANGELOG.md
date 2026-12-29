@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.0.11 – Bar only for a chosen button
 
 - The settings of a panel with the custom firmware always open on the home page.
 - **No bar at the bottom of the screen for a button without a relay or light.** On panels with the custom firmware the

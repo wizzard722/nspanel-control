@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The settings of a panel with the custom firmware always open on the home page.
+
 ## v1.0.10 – Versions on the page
 
 - The version of NSPanel Control is at the top of the General tab.

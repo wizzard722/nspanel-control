@@ -5186,15 +5186,6 @@ class NSPanelEasyEditor extends HTMLElement {
     if (r) this._pv = { now: r };
     // Not drawn on purpose (null), or the drawing asked for is not this page: the plain drawing
     this._drawn = { key, r: r && r.page === draw ? r : null };
-    if (!before && this._page === null) {
-      // The first look: a page of buttons, or an empty one to start with
-      const first = this._pageList().find((p) => p.places);
-      if (!first) this._kept.b = 1;
-      this._openPage(first?.id || "b1");
-      this._paint();
-      this._schedulePreview(0);
-      return;
-    }
     this._paint(true);
     // RoomControl's pages came or went: the page in sight can be another one now
     if (!same(before, this._rc) && this._pageNow().draw !== pg.draw) this._schedulePreview(0);

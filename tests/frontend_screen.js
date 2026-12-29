@@ -232,6 +232,12 @@ assert.deepEqual(plain(e._choices(e._pageNow())), []);
     { type: "nspanel_easy/profiles/save", profile_id: "p", settings: { custom_theme: "dunes" } },
     { type: "nspanel_easy/panel/overrides", entry_id: "x", set: {}, reset: ["custom_theme"] },
   ]);
+  // The first look is the home page, also when there are pages of buttons
+  e = open({ button_pages: [{ label: "", buttons: [{ entity: "light.a" }] }] });
+  Object.assign(e, { _page: null, _rc: undefined });
+  e._ws = async (msg) => (msg.type.endsWith("roomcontrol") ? PARTS : { page: msg.page });
+  await e._loadStage();
+  assert.deepEqual([e._pageNow().id, e._drawn.key, plain(e._kept)], ["home", "home:0", {}]);
   // Back to the profile's setting is a reset, not a copy
   e = open({ custom_theme: "linen" }, { custom_theme: "polder" });
   e._follow.add("custom_theme");

@@ -17,7 +17,6 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from homeassistant.const import STATE_ON
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -1112,12 +1111,7 @@ async def async_render(
             )
         elif page == "home":
             own = cf.degrees(get_state(str(panel["temperature"])), settings) if panel.get("temperature") else ""
-            # A bar the integration does not set follows the panel's relay.
-            relays = [str(panel.get(relay) or "") for relay in ("relay1", "relay2")]
-            left, right = (
-                panel_state["bars"].get(side, bool(relay) and get_state(relay) == STATE_ON)
-                for side, relay in zip(("left", "right"), relays, strict=True)
-            )
+            left, right = (panel_state["bars"].get(side, False) for side in ("left", "right"))
             if _before(panel, SMALL_CHIP_VERSION):
                 screen.comps |= {f"c{n}": {**screen.comps[f"c{n}"], "font": "Icons32"} for n in range(1, 9)}
             chips = [chip for chip in cf.chips(settings, get_state, get_attr, get_icon) if chip[1]]

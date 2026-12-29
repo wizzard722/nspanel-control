@@ -282,10 +282,14 @@ def test_home_values_chips_and_bars() -> None:
     on, off = (rgb565(cf.theme({})[key]) for key in ("accent", "muted"))
     assert [chip["color"] for chip in chips] == [on, on, off, 0, 0, 0, 0]
     assert chips[2]["icon"] == icon_char("mdi:window-closed") and chips[3]["icon"] == ""
-    relays = {"relay1": "switch.nspanel_relay_1"}
-    assert cf.hw_bar_calls(settings, get, relays) == [("hw_bar", {"side": "right", "state": 1})]
+    # The panel's own relay is sent too, because the panel keeps a bar hidden until it gets a new state
+    left, right = cf.hw_bar_calls(settings, get)
+    assert (left, right) == (("hw_bar", {"side": "left", "state": 0}), ("hw_bar", {"side": "right", "state": 1}))
+    # No bar for a button without an entity
+    empty = {**settings, "hardware": {"right": {"entity": "light.hal"}}}
+    assert cf.hw_bar_calls(empty, get) == [("hw_bar", {"side": "left", "state": -1}), right]
     hidden = {**settings, "hardware": {**settings["hardware"], "bars_pages": []}}
-    assert cf.hw_bar_calls(hidden, get, relays) == [
+    assert cf.hw_bar_calls(hidden, get) == [
         ("hw_bar", {"side": "left", "state": -1}),
         ("hw_bar", {"side": "right", "state": -1}),
     ]

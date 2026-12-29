@@ -1245,8 +1245,7 @@ class CustomPanelCoordinator(NSPanelCoordinator):
                 group = groups[ut.GROUPS[index - 1]]
                 await self._call(*cf.utility_call(index, group, cfg, self._state, self._get_attr, self._decimals), 0)
         if home:
-            relays = panel_entities(self.hass, self.device_id, self.settings)
             fmt = self._format if tiles else None
-            calls = cf.home_calls(self.settings, self._state, self._get_attr, self._icon, self._decimals, relays, fmt)
+            calls = cf.home_calls(self.settings, self._state, self._get_attr, self._icon, self._decimals, fmt)
             for action, data in self._known(calls):
                 await self._call(action, data, 0)

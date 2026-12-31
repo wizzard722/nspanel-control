@@ -111,7 +111,7 @@ _ROLE_KEYS = {
     "muted": "muted",
     "pressed": "tile_pressed",
 }
-_TIMER_TEXTS = {
+TIMER_TEXTS = {
     "nl": {"title": "Kookwekker", "finished": "Tijd is om", "started": "Kookwekker loopt"},
     "en": {"title": "Timer", "finished": "Time is up", "started": "Timer running"},
 }
@@ -999,7 +999,7 @@ async def async_render(
         clock_state, seconds = panel.get(page) or ("", 0)
         if page == TIMER:
             screen.timer(clock_state, seconds)
-            texts = _TIMER_TEXTS.get(language, _TIMER_TEXTS["en"])
+            texts = TIMER_TEXTS.get(language, TIMER_TEXTS["en"])
             title = texts.get(clock_state, texts["title"])
         else:
             texts = _STOPWATCH_TEXTS.get(language, _STOPWATCH_TEXTS["en"])

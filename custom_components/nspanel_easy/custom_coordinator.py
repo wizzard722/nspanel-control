@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import voluptuous as vol
+from homeassistant.components import persistent_notification
 from homeassistant.const import EVENT_SERVICE_REGISTERED
 from homeassistant.core import CoreState, Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
@@ -297,6 +298,8 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         elif event_type in ("timer", "stopwatch"):
             self._record(event_type, f"{data.get('state') or ''} {data.get('seconds') or ''}".strip())
             self._clock_changed(event_type, data)
+            if (event_type, data.get("state")) == ("timer", "finished"):
+                self._timer_notification()
         elif event_type == "notify_closed":
             await self._message_closed(data)
             self._record("notification", f"{data.get('notify_id') or ''} {data.get('reason') or ''}".strip())
@@ -323,6 +326,14 @@ class CustomPanelCoordinator(NSPanelCoordinator):
             self._timer = (state, seconds, dt_util.utcnow())
         else:
             self._stopwatch = (state, seconds, dt_util.utcnow())
+
+    @callback
+    def _timer_notification(self) -> None:
+        """Tell it in Home Assistant too; the next time on this panel replaces the message."""
+        texts = custom_preview.TIMER_TEXTS.get(self._language(), custom_preview.TIMER_TEXTS["en"])
+        persistent_notification.async_create(
+            self.hass, f"{self.name}: {texts['finished']}", texts["title"], f"{DOMAIN}_timer_{self.device_id}"
+        )
 
     @property
     def kitchen_timer(self) -> tuple[str, int]:

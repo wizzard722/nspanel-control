@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.0.12 – Notification when the kitchen timer ends
+
+- **A notification in Home Assistant when the kitchen timer ends**, with the name of the panel. For panels with the custom
+  firmware; no new firmware needed.
+
 ## v1.0.11 – Bar only for a chosen button
 
 - The settings of a panel with the custom firmware always open on the home page.

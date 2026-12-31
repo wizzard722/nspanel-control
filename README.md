@@ -268,7 +268,8 @@ These panels, and the profiles that only they use, have a settings screen that s
   all of Home Assistant. Locks are not offered. Tap a button to rename, move or remove it, or drag it to another place;
   dragging it off the screen removes it. *Places 7 and 8* are the second part of a page.
 - **+ Page** adds a page of buttons, a list, the alarm clocks, the kitchen timer, the stopwatch or the media player. A
-  page of buttons shows on the panel once it has a button.
+  page of buttons shows on the panel once it has a button. When the kitchen timer ends, Home Assistant shows a
+  notification with the name of the panel.
 - **Remove page** takes a page off the panel. The weather page is there by itself when Home Assistant has a weather
   entity; without it the weather stays on home. Without the alarm clocks page an alarm clock still rings.
 - **Home** has five places for values, of which the indoor temperature takes one, and fixed places for the chips (top right), the QR code and, from firmware 0.13.22, the alarm. The thermostat

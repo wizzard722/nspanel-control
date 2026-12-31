@@ -8,7 +8,7 @@
  * and the profile, panel, preview and diagnostics commands listed in the README.
  */
 
-const VERSION = "1.0.12";
+const VERSION = "1.0.13";
 // What a panel with the custom firmware can show of RoomControl (custom_roompages.py), and the general choice.
 const ROOMCONTROL_PARTS = ["room", "house", "climate", "energy", "upcoming", "departure", "smoke"];
 let roomControlDefault = [];
@@ -2536,7 +2536,8 @@ Object.assign(TEXTS.en, {
   x_climate_note: "Only for a thermostat you choose here.",
   x_about_utilities: "The values of this page are in the cards at the bottom. Once removed, the page can not be added here again.",
   x_about_weather: "The weather now, today and the next four days, from the weather entity you choose on the home page. A tap on the weather on the home page opens it; from firmware 1.0.3 it is no longer between the pages you swipe through. Remove this page and the weather stays on the home page.",
-  x_about_timer: "The kitchen timer has a page of its own. You set the time on the panel.",
+  x_about_timer: "The kitchen timer has a page of its own. You set the time on the panel. When the time is up, Home Assistant shows a notification.",
+  x_timer_note: "The list has the phones and tablets with the Home Assistant app.",
   x_about_stopwatch: "The stopwatch has a page of its own. You start and stop it on the panel.",
   x_about_wakeups: "The RoomControl alarm clocks of this panel's room. You set them on the panel. Remove this page and an alarm clock still rings on the panel.",
   x_about_media: "Shows what is playing, with previous, pause, next and the volume. The page is on the panel once you choose a player.",
@@ -2607,6 +2608,7 @@ Object.assign(TEXTS.en, {
   f_custom_no_wake_alarm: "Stay dark on motion while the alarm is Armed home or Armed night",
   f_custom_weather: "Weather page",
   f_custom_timer: "Kitchen timer page",
+  f_custom_timer_phones: "Time is up: message on these phones",
   f_custom_stopwatch: "Stopwatch page (firmware 0.13.0)",
   f_custom_wakeups: "Alarm clocks page: the RoomControl alarm clocks of the panel's room (firmware 0.13.0)",
   f_custom_roomcontrol: "RoomControl on the panel (not changed: as in the General tab)",
@@ -3027,7 +3029,8 @@ Object.assign(TEXTS.nl, {
   x_climate_note: "Alleen bij een thermostaat die je hier zelf kiest.",
   x_about_utilities: "De waarden van deze pagina staan in de kaarten onderaan. Na het weghalen kun je de pagina hier niet opnieuw toevoegen.",
   x_about_weather: "Het weer van nu, vandaag en de vier dagen erna, van de weerbron die je op de startpagina kiest. Je opent hem met een tik op het weer op de startpagina; vanaf firmware 1.0.3 zit hij niet meer tussen de pagina's waar je doorheen veegt. Haal je deze pagina weg, dan blijft het weer op de startpagina staan.",
-  x_about_timer: "De kookwekker heeft een eigen pagina. De tijd stel je in op het paneel.",
+  x_about_timer: "De kookwekker heeft een eigen pagina. De tijd stel je in op het paneel. Als de tijd om is, toont Home Assistant een melding.",
+  x_timer_note: "In de lijst staan de telefoons en tablets met de app van Home Assistant.",
   x_about_stopwatch: "De stopwatch heeft een eigen pagina. Je start en stopt hem op het paneel.",
   x_about_wakeups: "De RoomControl-wekkers van de kamer van dit paneel. Je stelt ze in op het paneel. Haal je deze pagina weg, dan gaat een wekker nog steeds af op het paneel.",
   x_about_media: "Laat zien wat er speelt, met vorige, pauze, volgende en het volume. De pagina staat op het paneel zodra je een speler kiest.",
@@ -3098,6 +3101,7 @@ Object.assign(TEXTS.nl, {
   f_custom_no_wake_alarm: "Niet aangaan bij beweging als het alarm op Armed Home of Armed Night staat",
   f_custom_weather: "Weerpagina",
   f_custom_timer: "Kookwekkerpagina",
+  f_custom_timer_phones: "Tijd is om: melding op deze telefoons",
   f_custom_stopwatch: "Stopwatchpagina (firmware 0.13.0)",
   f_custom_wakeups: "Wekkerpagina: de RoomControl-wekkers van de kamer van het paneel (firmware 0.13.0)",
   f_custom_roomcontrol: "RoomControl op het paneel (niet gewijzigd: zoals op het tabblad Algemeen)",
@@ -3877,7 +3881,7 @@ const CARDS = [
     id: "custom",
     icon: "mdi:palette-swatch-outline",
     tone: "info",
-    keys: ["custom_theme", "custom_language", "custom_sleep_s", "custom_brightness", "custom_home_after_s", "custom_idle_s", "custom_night_brightness", "custom_night_from", "custom_night_to", "custom_night_alarm", "custom_no_wake_alarm", "custom_weather", "custom_timer", "custom_stopwatch", "custom_wakeups", "custom_roomcontrol", "custom_roomcontrol_layout", "custom_thermostat_relay", "custom_temp_offset", "custom_media_entity", "custom_alarm_entity", "custom_alarm_button", "custom_alarm_button_name", "custom_alarm_exit_s", "custom_alarm_entry_s"],
+    keys: ["custom_theme", "custom_language", "custom_sleep_s", "custom_brightness", "custom_home_after_s", "custom_idle_s", "custom_night_brightness", "custom_night_from", "custom_night_to", "custom_night_alarm", "custom_no_wake_alarm", "custom_weather", "custom_timer", "custom_timer_phones", "custom_stopwatch", "custom_wakeups", "custom_roomcontrol", "custom_roomcontrol_layout", "custom_thermostat_relay", "custom_temp_offset", "custom_media_entity", "custom_alarm_entity", "custom_alarm_button", "custom_alarm_button_name", "custom_alarm_exit_s", "custom_alarm_entry_s"],
     fields: [
       {
         key: "custom_theme",
@@ -3904,6 +3908,12 @@ const CARDS = [
       { ...plain("custom_no_wake_alarm", { boolean: {} }), get: (s) => !!s.custom_no_wake_alarm },
       { ...plain("custom_weather", { boolean: {} }), get: (s) => s.custom_weather !== false },
       { ...plain("custom_timer", { boolean: {} }), get: (s) => !!s.custom_timer },
+      {
+        key: "custom_timer_phones",
+        selector: { device: { multiple: true, filter: { integration: "mobile_app" } } },
+        get: (s) => s.custom_timer_phones || [],
+        set: (s, v) => (s.custom_timer_phones = (Array.isArray(v) ? v : []).filter(Boolean)),
+      },
       { ...plain("custom_stopwatch", { boolean: {} }), get: (s) => !!s.custom_stopwatch },
       { ...plain("custom_wakeups", { boolean: {} }), get: (s) => !!s.custom_wakeups },
       {
@@ -5048,6 +5058,7 @@ class NSPanelEasyEditor extends HTMLElement {
     if (pg.places) return `<h2>${esc(this._t("x_tap"))}</h2><p>${esc(this._t("x_tap_more"))}</p>`;
     const head = `<h2>${esc(pg.label)}</h2><p>${esc(this._t(`x_about_${pg.kind === "e" ? "list" : pg.id}`))}</p>`;
     if (pg.kind === "e") return `${head}<div class="x-stack">${this._fields(`entities_${pg.n}`, ["entities"])}</div>`;
+    if (pg.id === "timer") return `${head}<div class="x-stack">${this._fields("custom", ["custom_timer_phones"])}</div><p class="note">${esc(this._t("x_timer_note"))}</p>`;
     if (pg.id === "media") return `${head}<div class="x-stack">${this._fields("custom", ["custom_media_entity"])}</div>`;
     if (pg.id === "utilities") return `${head}<div class="x-stack">${this._fields("utilities", ["ut_title"])}</div>`;
     if (pg.id === "climate") {

@@ -334,6 +334,18 @@ class CustomPanelCoordinator(NSPanelCoordinator):
         persistent_notification.async_create(
             self.hass, f"{self.name}: {texts['finished']}", texts["title"], f"{DOMAIN}_timer_{self.device_id}"
         )
+        for phone in self.settings.get(cf.CONF_TIMER_PHONES) or []:  # one by one: a phone that is gone stops no other
+            action = {
+                "domain": "mobile_app",
+                "type": "notify",
+                "device_id": phone,
+                "title": texts["title"],
+                "message": f"{self.name}: {texts['finished']}",
+                "data": {"ttl": 0, "priority": "high"},  # Android: now, also while the phone sleeps
+            }
+            self.entry.async_create_background_task(
+                self.hass, self._run_actions(action, "kitchen timer on phone", {}), "nspanel_custom_timer_phone"
+            )
 
     @property
     def kitchen_timer(self) -> tuple[str, int]:

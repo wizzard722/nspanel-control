@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.13 – Kitchen timer on your phone
+
+- **A message on your phone when the kitchen timer ends.** Choose the phones on the *Kitchen timer* page in the settings
+  of the panel or profile. The list has the devices with the Home Assistant app. Without a choice only Home Assistant
+  itself shows the notification. For panels with the custom firmware; no new firmware needed.
+
 ## v1.0.12 – Notification when the kitchen timer ends
 
 - **A notification in Home Assistant when the kitchen timer ends**, with the name of the panel. For panels with the custom

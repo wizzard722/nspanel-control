@@ -110,6 +110,7 @@ GROUPS: dict[str, list[str]] = {
         "custom_no_wake_alarm",
         "custom_weather",
         "custom_timer",
+        "custom_timer_phones",
         "custom_stopwatch",
         "custom_wakeups",
         "custom_roomcontrol",
@@ -425,6 +426,7 @@ SETTINGS_SCHEMA = vol.Schema(
         vol.Optional("custom_no_wake_alarm"): bool,
         vol.Optional("custom_weather"): bool,
         vol.Optional("custom_timer"): bool,
+        vol.Optional("custom_timer_phones"): _KEYS,  # device IDs
         vol.Optional("custom_stopwatch"): bool,
         vol.Optional("custom_wakeups"): bool,
         vol.Optional("custom_roomcontrol"): vol.Any(None, [vol.In(ROOMCONTROL_PARTS)]),  # None: as in general

@@ -58,6 +58,7 @@ CONF_NIGHT_FROM = "custom_night_from"  # "HH:MM"; equal to custom_night_to (or u
 CONF_NIGHT_TO = "custom_night_to"
 CONF_WEATHER_PAGE = "custom_weather"  # weather page in the page ring; on unless it is switched off
 CONF_TIMER = "custom_timer"  # kitchen timer page in the page ring
+CONF_TIMER_PHONES = "custom_timer_phones"  # devices of the Companion app that hear that its time is up
 CONF_STOPWATCH = "custom_stopwatch"  # stopwatch page in the page ring (firmware 0.13.0)
 CONF_THERMOSTAT_RELAY = "custom_thermostat_relay"  # 0 = no thermostat on the panel, 1 or 2 = its relay
 CONF_TEMP_OFFSET = "custom_temp_offset"

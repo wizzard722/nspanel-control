@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- The display file and the drawings now come from custom firmware v1.0.7. Update the firmware of a panel first (it needs
+  ESPHome 2026.11 or newer); **Upload display** refuses a panel with another version.
+- New with that firmware: messages with a ring, an icon and a countdown, a kitchen timer that can start again with the
+  same time, and the display as a light entity, for example to estimate the power use with Powercalc.
+
 ## v1.0.13 – Kitchen timer on your phone
 
 - **A message on your phone when the kitchen timer ends.** Choose the phones on the *Kitchen timer* page in the settings

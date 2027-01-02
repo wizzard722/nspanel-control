@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.0.14 – New look for messages, timer again
 
 - The display file and the drawings now come from custom firmware v1.0.7. Update the firmware of a panel first (it needs
   ESPHome 2026.11 or newer); **Upload display** refuses a panel with another version.

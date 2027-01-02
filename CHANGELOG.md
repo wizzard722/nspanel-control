@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.0.15 – Custom firmware 1.0.8
+
+- The display file and the drawings now come from custom firmware v1.0.8. Update the firmware of a panel first;
+  **Upload display** refuses a panel with another version.
+- That firmware no longer shows the panel's own thermostat as a climate entity in Home Assistant. The thermostat keeps
+  working with *Thermostat on the panel switches*, also when a profile still names the old entity as its climate entity.
+- The light "Display" of a panel is now an ordinary light: turning off all lights of the room turns the screen off too,
+  until a touch.
+
 ## v1.0.14 – New look for messages, timer again
 
 - The display file and the drawings now come from custom firmware v1.0.7. Update the firmware of a panel first (it needs

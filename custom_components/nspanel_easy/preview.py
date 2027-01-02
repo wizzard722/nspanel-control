@@ -49,6 +49,7 @@ from .const import (
     HOME_VALUE_COUNT,
     HOUSING_COLORS,
 )
+from .custom_firmware import CONF_THERMOSTAT_RELAY
 from .entity_pages import (
     CONF_ENTITY_PAGES_ICONS,
     CONF_QRCODE,
@@ -162,6 +163,13 @@ def panel_entities(
         own = (settings or {}).get(conf)
         if isinstance(own, str) and "." in own:
             found[key] = own
+    # Firmware 1.0.8 keeps its thermostat out of Home Assistant. A profile that still names that entity must not put an
+    # empty climate page over the one of the panel.
+    if settings and "thermostat" not in found and settings.get(CONF_THERMOSTAT_RELAY):
+        entity = climate_entity(settings)
+        known = hass.states.get(entity) or er.async_get(hass).async_get(entity)
+        if entity.endswith("_thermostat") and not known:
+            found["thermostat"] = entity
     return found
 
 

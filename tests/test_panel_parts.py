@@ -14,6 +14,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 from custom_components.nspanel_easy import climate_page as cl
 from custom_components.nspanel_easy.blueprint_import import convert, not_taken
 from custom_components.nspanel_easy.const import ESPHOME_EVENT
+from custom_components.nspanel_easy.custom_screens import ring_climate
 from custom_components.nspanel_easy.preview import panel_entities
 from custom_components.nspanel_easy.schema import SETTINGS_SCHEMA
 
@@ -72,6 +73,17 @@ async def test_panel_entity_overrides(hass: HomeAssistant, panel_device: dr.Devi
         )
     found = panel_entities(hass, panel_device.id)
     assert found == {"relay1": "switch.my_relay", "relay2": "switch.my_relay_2", "thermostat": "climate.my_therm"}
+
+
+async def test_thermostat_gone_from_home_assistant(hass: HomeAssistant, panel_device: dr.DeviceEntry) -> None:
+    """Firmware 1.0.8 has no climate entity: the profile that names it still means the panel's own thermostat."""
+    settings = {"climate_entity": "climate.panel_thermostat", "custom_thermostat_relay": 1}
+    own = panel_entities(hass, panel_device.id, settings)
+    assert own == {"thermostat": "climate.panel_thermostat"} and ring_climate(settings, own) == ""
+    assert panel_entities(hass, panel_device.id, {**settings, "custom_thermostat_relay": 0}) == {}
+    assert panel_entities(hass, panel_device.id, {**settings, "climate_entity": "climate.room"}) == {}
+    hass.states.async_set("climate.panel_thermostat", "heat")  # another climate entity, of the house
+    assert panel_entities(hass, panel_device.id, settings) == {}
 
 
 def test_schema_and_import() -> None:
